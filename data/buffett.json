@@ -1,0 +1,2456 @@
+{
+  "id": "buffett",
+  "cik": "1067983",
+  "name": "BERKSHIRE HATHAWAY INC",
+  "observed_at": "2026-11-17",
+  "docs": [
+    {
+      "accession": "0001193125-26-463399",
+      "period": "2026-09-30",
+      "filed": "2026-11-16",
+      "form": "13F-HR",
+      "url": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526463399/0001193125-26-463399.txt",
+      "amendmentType": "",
+      "reportedCount": 89,
+      "parsedCount": 89,
+      "rows": [
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 12561737,
+          "value": 472572546,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 2803875,
+          "value": 105481778,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 4228200,
+          "value": 159064884,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 1707580,
+          "value": 64239160,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 4423608,
+          "value": 166416133,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 1275000,
+          "value": 47965500,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALPHABET INC",
+          "class": "CAP STK CL C",
+          "cusip": "02079K107",
+          "shares": 27188433,
+          "value": 9264186660,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALPHABET INC",
+          "class": "CAP STK CL A",
+          "cusip": "02079K305",
+          "shares": 16700,
+          "value": 5746136,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALPHABET INC",
+          "class": "CAP STK CL A",
+          "cusip": "02079K305",
+          "shares": 6700000,
+          "value": 2305336000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALPHABET INC",
+          "class": "CAP STK CL A",
+          "cusip": "02079K305",
+          "shares": 6250000,
+          "value": 2150500000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALPHABET INC",
+          "class": "CAP STK CL A",
+          "cusip": "02079K305",
+          "shares": 65824467,
+          "value": 22648882605,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "AMERICAN EXPRESS CO",
+          "class": "COM",
+          "cusip": "025816109",
+          "shares": 1149942,
+          "value": 349697362,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "AMERICAN EXPRESS CO",
+          "class": "COM",
+          "cusip": "025816109",
+          "shares": 149061045,
+          "value": 45329463785,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "AMERICAN EXPRESS CO",
+          "class": "COM",
+          "cusip": "025816109",
+          "shares": 1399713,
+          "value": 425652723,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 692000,
+          "value": 230449840,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 3840000,
+          "value": 1278796800,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 34000,
+          "value": 11322680,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 34724000,
+          "value": 11563786480,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 2724000,
+          "value": 907146480,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 15532000,
+          "value": 5172466640,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 61542988,
+          "value": 20495045864,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 7204000,
+          "value": 2399076080,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 14472000,
+          "value": 4819465440,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 80664820,
+          "value": 26862998356,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 2712000,
+          "value": 903150240,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 3776000,
+          "value": 1257483520,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK OF AMER CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 3920000,
+          "value": 213365600,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK OF AMER CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 11900000,
+          "value": 647717000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK OF AMER CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 145500,
+          "value": 7919565,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK OF AMER CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 2100000,
+          "value": 114303000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK OF AMER CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 21000000,
+          "value": 1143030000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK OF AMER CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 281275408,
+          "value": 15309820457,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK OF AMER CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 125720000,
+          "value": 6842939600,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK OF AMER CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 9800000,
+          "value": 533414000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CAPITAL ONE FINL CORP",
+          "class": "COM",
+          "cusip": "14040H105",
+          "shares": 1150000,
+          "value": 222030500,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CHEVRON CORPORATION",
+          "class": "COM",
+          "cusip": "166764100",
+          "shares": 3454258,
+          "value": 705394026,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CHEVRON CORPORATION",
+          "class": "COM",
+          "cusip": "166764100",
+          "shares": 9192171,
+          "value": 1877133240,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CHEVRON CORPORATION",
+          "class": "COM",
+          "cusip": "166764100",
+          "shares": 13477678,
+          "value": 2752276624,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CHEVRON CORPORATION",
+          "class": "COM",
+          "cusip": "166764100",
+          "shares": 58251749,
+          "value": 11895589663,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 800000,
+          "value": 68864000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 371471,
+          "value": 31976224,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 85000,
+          "value": 7316800,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 80283200,
+          "value": 6910777856,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 1824000,
+          "value": 157009920,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 14411200,
+          "value": 1240516096,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 14990400,
+          "value": 1290373632,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 282722729,
+          "value": 24336772512,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 3552000,
+          "value": 305756160,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 960000,
+          "value": 82636800,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "D R HORTON INC",
+          "class": "COM",
+          "cusip": "23331A109",
+          "shares": 3564,
+          "value": 487021,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "DAVITA INC",
+          "class": "COM",
+          "cusip": "23918K108",
+          "shares": 14973608,
+          "value": 2619183511,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "DAVITA INC",
+          "class": "COM",
+          "cusip": "23918K108",
+          "shares": 13723621,
+          "value": 2400535785,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "DELTA AIR LINES INC",
+          "class": "COM NEW",
+          "cusip": "247361702",
+          "shares": 64450000,
+          "value": 5378997000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "JEFFERIES FINANCIAL GROUP IN",
+          "class": "COM",
+          "cusip": "47233W109",
+          "shares": 433558,
+          "value": 19826607,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "KRAFT HEINZ CO",
+          "class": "COM",
+          "cusip": "500754106",
+          "shares": 325634818,
+          "value": 7398423065,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "KROGER CO",
+          "class": "COM",
+          "cusip": "501044101",
+          "shares": 1607090,
+          "value": 94207616,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "KROGER CO",
+          "class": "COM",
+          "cusip": "501044101",
+          "shares": 768531,
+          "value": 45051287,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "KROGER CO",
+          "class": "COM",
+          "cusip": "501044101",
+          "shares": 5367119,
+          "value": 314620516,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "KROGER CO",
+          "class": "COM",
+          "cusip": "501044101",
+          "shares": 27257260,
+          "value": 1597820581,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LENNAR CORP",
+          "class": "CL A",
+          "cusip": "526057104",
+          "shares": 3625000,
+          "value": 295763750,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LENNAR CORP",
+          "class": "CL A",
+          "cusip": "526057104",
+          "shares": 4532087,
+          "value": 369772978,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LENNAR CORP",
+          "class": "CL A",
+          "cusip": "526057104",
+          "shares": 17877349,
+          "value": 1458612905,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LENNAR CORP",
+          "class": "CL B",
+          "cusip": "526057302",
+          "shares": 553000,
+          "value": 44234470,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SER A",
+          "cusip": "530909100",
+          "shares": 1011698,
+          "value": 95747099,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SER A",
+          "cusip": "530909100",
+          "shares": 3284775,
+          "value": 310871106,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SER A",
+          "cusip": "530909100",
+          "shares": 233347,
+          "value": 22083960,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SER A",
+          "cusip": "530909100",
+          "shares": 456768,
+          "value": 43228524,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SHS SER C",
+          "cusip": "530909308",
+          "shares": 3479651,
+          "value": 338396060,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SHS SER C",
+          "cusip": "530909308",
+          "shares": 5507583,
+          "value": 535612447,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SHS SER C",
+          "cusip": "530909308",
+          "shares": 162620,
+          "value": 15814795,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SHS SER C",
+          "cusip": "530909308",
+          "shares": 1437289,
+          "value": 139776355,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LOUISIANA PAC CORP",
+          "class": "COM",
+          "cusip": "546347105",
+          "shares": 1319884,
+          "value": 85198512,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LOUISIANA PAC CORP",
+          "class": "COM",
+          "cusip": "546347105",
+          "shares": 4344909,
+          "value": 280463876,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "MACYS INC",
+          "class": "COM",
+          "cusip": "55616P104",
+          "shares": 635173,
+          "value": 14462889,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "MACYS INC",
+          "class": "COM",
+          "cusip": "55616P104",
+          "shares": 1376226,
+          "value": 31336666,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "MACYS INC",
+          "class": "COM",
+          "cusip": "55616P104",
+          "shares": 5527401,
+          "value": 125858921,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "MOODYS CORP",
+          "class": "COM",
+          "cusip": "615369105",
+          "shares": 72100,
+          "value": 32742773,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "MOODYS CORP",
+          "class": "COM",
+          "cusip": "615369105",
+          "shares": 11973928,
+          "value": 5437719923,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "MOODYS CORP",
+          "class": "COM",
+          "cusip": "615369105",
+          "shares": 12623750,
+          "value": 5732823588,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "NVR INC",
+          "class": "COM",
+          "cusip": "62944T105",
+          "shares": 11112,
+          "value": 68387582,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "NEW YORK TIMES CO MTN BE",
+          "class": "CL A",
+          "cusip": "650111107",
+          "shares": 1400000,
+          "value": 89180000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "NEW YORK TIMES CO MTN BE",
+          "class": "CL A",
+          "cusip": "650111107",
+          "shares": 14300000,
+          "value": 910910000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "NUCOR CORP",
+          "class": "COM",
+          "cusip": "670346105",
+          "shares": 1580776,
+          "value": 369506390,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "OCCIDENTAL PETE CORP",
+          "class": "COM",
+          "cusip": "674599105",
+          "shares": 264941431,
+          "value": 14656559963,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "SIRIUSXM HOLDINGS INC",
+          "class": "COMMON STOCK",
+          "cusip": "829933100",
+          "shares": 15984890,
+          "value": 413688953,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "SIRIUSXM HOLDINGS INC",
+          "class": "COMMON STOCK",
+          "cusip": "829933100",
+          "shares": 108822227,
+          "value": 2816319235,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "VERISIGN INC",
+          "class": "COM",
+          "cusip": "92343E102",
+          "shares": 5922136,
+          "value": 1670101573,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CHUBB LIMITED",
+          "class": "COM",
+          "cusip": "H1467J104",
+          "shares": 34249183,
+          "value": 11139546771,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BENDING SPOONS SPA",
+          "class": "COM SHS",
+          "cusip": "T19377109",
+          "shares": 20689655,
+          "value": 689379305,
+          "option": "",
+          "unit": "SH"
+        }
+      ]
+    },
+    {
+      "accession": "0001193125-26-352200",
+      "period": "2026-06-30",
+      "filed": "2026-08-14",
+      "form": "13F-HR",
+      "url": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526352200/0001193125-26-352200.txt",
+      "amendmentType": "",
+      "reportedCount": 89,
+      "parsedCount": 89,
+      "rows": [
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 12561737,
+          "value": 577211815,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 2803875,
+          "value": 128838056,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 4228200,
+          "value": 194285790,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 1707580,
+          "value": 78463301,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 4423608,
+          "value": 203264788,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 1275000,
+          "value": 58586250,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALPHABET INC",
+          "class": "CAP STK CL C",
+          "cusip": "02079K107",
+          "shares": 27188433,
+          "value": 9606489032,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALPHABET INC",
+          "class": "CAP STK CL A",
+          "cusip": "02079K305",
+          "shares": 16700,
+          "value": 5968079,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALPHABET INC",
+          "class": "CAP STK CL A",
+          "cusip": "02079K305",
+          "shares": 6700000,
+          "value": 2394379000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALPHABET INC",
+          "class": "CAP STK CL A",
+          "cusip": "02079K305",
+          "shares": 6250000,
+          "value": 2233562500,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALPHABET INC",
+          "class": "CAP STK CL A",
+          "cusip": "02079K305",
+          "shares": 65824467,
+          "value": 23523689772,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "AMERICAN EXPRESS CO",
+          "class": "COM",
+          "cusip": "025816109",
+          "shares": 1149942,
+          "value": 388967882,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "AMERICAN EXPRESS CO",
+          "class": "COM",
+          "cusip": "025816109",
+          "shares": 149061045,
+          "value": 50419898471,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "AMERICAN EXPRESS CO",
+          "class": "COM",
+          "cusip": "025816109",
+          "shares": 1399713,
+          "value": 473452922,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 692000,
+          "value": 200237120,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 3840000,
+          "value": 1111142400,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 34000,
+          "value": 9838240,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 34724000,
+          "value": 10047736640,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 2724000,
+          "value": 788216640,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 15532000,
+          "value": 4494339520,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 61542988,
+          "value": 17808079008,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 7204000,
+          "value": 2084549440,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 14472000,
+          "value": 4187617920,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 80664820,
+          "value": 23341172315,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 2712000,
+          "value": 784744320,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 3776000,
+          "value": 1092623360,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK OF AMER CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 3920000,
+          "value": 223361600,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK OF AMER CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 11900000,
+          "value": 678062000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK OF AMER CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 145500,
+          "value": 8290590,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK OF AMER CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 2100000,
+          "value": 119658000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK OF AMER CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 21000000,
+          "value": 1196580000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK OF AMER CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 308808515,
+          "value": 17595909185,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK OF AMER CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 125720000,
+          "value": 7163525600,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK OF AMER CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 9800000,
+          "value": 558404000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CAPITAL ONE FINL CORP",
+          "class": "COM",
+          "cusip": "14040H105",
+          "shares": 1138112,
+          "value": 228328029,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CAPITAL ONE FINL CORP",
+          "class": "COM",
+          "cusip": "14040H105",
+          "shares": 1861888,
+          "value": 373531971,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CHEVRON CORPORATION",
+          "class": "COM",
+          "cusip": "166764100",
+          "shares": 3454258,
+          "value": 572577806,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CHEVRON CORPORATION",
+          "class": "COM",
+          "cusip": "166764100",
+          "shares": 9192171,
+          "value": 1523694265,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CHEVRON CORPORATION",
+          "class": "COM",
+          "cusip": "166764100",
+          "shares": 13477678,
+          "value": 2234059905,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CHEVRON CORPORATION",
+          "class": "COM",
+          "cusip": "166764100",
+          "shares": 58251749,
+          "value": 9655809914,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 800000,
+          "value": 65016000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 371471,
+          "value": 30189448,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 85000,
+          "value": 6907950,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 80283200,
+          "value": 6524615664,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 1824000,
+          "value": 148236480,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 14411200,
+          "value": 1171198224,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 14990400,
+          "value": 1218269808,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 282722729,
+          "value": 22976876186,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 3552000,
+          "value": 288671040,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 960000,
+          "value": 78019200,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "D R HORTON INC",
+          "class": "COM",
+          "cusip": "23331A109",
+          "shares": 3564,
+          "value": 580504,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "DAVITA INC",
+          "class": "COM",
+          "cusip": "23918K108",
+          "shares": 14973608,
+          "value": 3331328308,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "DAVITA INC",
+          "class": "COM",
+          "cusip": "23918K108",
+          "shares": 13906601,
+          "value": 3093940590,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "DELTA AIR LINES INC",
+          "class": "COM NEW",
+          "cusip": "247361702",
+          "shares": 57320000,
+          "value": 5368591200,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "JEFFERIES FINANCIAL GROUP IN",
+          "class": "COM",
+          "cusip": "47233W109",
+          "shares": 433558,
+          "value": 21669229,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "KRAFT HEINZ CO",
+          "class": "COM",
+          "cusip": "500754106",
+          "shares": 325634818,
+          "value": 7691494401,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "KROGER CO",
+          "class": "COM",
+          "cusip": "501044101",
+          "shares": 5607090,
+          "value": 311361708,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "KROGER CO",
+          "class": "COM",
+          "cusip": "501044101",
+          "shares": 768531,
+          "value": 42676526,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "KROGER CO",
+          "class": "COM",
+          "cusip": "501044101",
+          "shares": 5367119,
+          "value": 298036118,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "KROGER CO",
+          "class": "COM",
+          "cusip": "501044101",
+          "shares": 27257260,
+          "value": 1513595648,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LENNAR CORP",
+          "class": "CL A",
+          "cusip": "526057104",
+          "shares": 745392,
+          "value": 67450522,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LENNAR CORP",
+          "class": "CL A",
+          "cusip": "526057104",
+          "shares": 12366349,
+          "value": 1119030921,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LENNAR CORP",
+          "class": "CL B",
+          "cusip": "526057302",
+          "shares": 298117,
+          "value": 26445959,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SER A",
+          "cusip": "530909100",
+          "shares": 1011698,
+          "value": 102444539,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SER A",
+          "cusip": "530909100",
+          "shares": 3284775,
+          "value": 332616317,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SER A",
+          "cusip": "530909100",
+          "shares": 233347,
+          "value": 23628717,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SER A",
+          "cusip": "530909100",
+          "shares": 456768,
+          "value": 46252328,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SHS SER C",
+          "cusip": "530909308",
+          "shares": 3479651,
+          "value": 367590332,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SHS SER C",
+          "cusip": "530909308",
+          "shares": 5507583,
+          "value": 581821068,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SHS SER C",
+          "cusip": "530909308",
+          "shares": 162620,
+          "value": 17179177,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SHS SER C",
+          "cusip": "530909308",
+          "shares": 1437289,
+          "value": 151835210,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LOUISIANA PAC CORP",
+          "class": "COM",
+          "cusip": "546347105",
+          "shares": 1319884,
+          "value": 103822075,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LOUISIANA PAC CORP",
+          "class": "COM",
+          "cusip": "546347105",
+          "shares": 4344909,
+          "value": 341770542,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "MACYS INC",
+          "class": "COM",
+          "cusip": "55616P104",
+          "shares": 443799,
+          "value": 10451466,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "MACYS INC",
+          "class": "COM",
+          "cusip": "55616P104",
+          "shares": 1376226,
+          "value": 32410122,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "MACYS INC",
+          "class": "COM",
+          "cusip": "55616P104",
+          "shares": 5527401,
+          "value": 130170294,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "MOODYS CORP",
+          "class": "COM",
+          "cusip": "615369105",
+          "shares": 72100,
+          "value": 32655532,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "MOODYS CORP",
+          "class": "COM",
+          "cusip": "615369105",
+          "shares": 11973928,
+          "value": 5423231470,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "MOODYS CORP",
+          "class": "COM",
+          "cusip": "615369105",
+          "shares": 12623750,
+          "value": 5717548850,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "NVR INC",
+          "class": "COM",
+          "cusip": "62944T105",
+          "shares": 11112,
+          "value": 75710501,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "NEW YORK TIMES CO MTN BE",
+          "class": "CL A",
+          "cusip": "650111107",
+          "shares": 1400000,
+          "value": 97972000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "NEW YORK TIMES CO MTN BE",
+          "class": "CL A",
+          "cusip": "650111107",
+          "shares": 14300000,
+          "value": 1000714000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "NUCOR CORP",
+          "class": "COM",
+          "cusip": "670346105",
+          "shares": 1857752,
+          "value": 413814258,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "OCCIDENTAL PETE CORP",
+          "class": "COM",
+          "cusip": "674599105",
+          "shares": 264941431,
+          "value": 12868205304,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "SIRIUSXM HOLDINGS INC",
+          "class": "COMMON STOCK",
+          "cusip": "829933100",
+          "shares": 15984890,
+          "value": 472193651,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "SIRIUSXM HOLDINGS INC",
+          "class": "COMMON STOCK",
+          "cusip": "829933100",
+          "shares": 108822227,
+          "value": 3214608586,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "VERISIGN INC",
+          "class": "COM",
+          "cusip": "92343E102",
+          "shares": 972947,
+          "value": 244754547,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "VERISIGN INC",
+          "class": "COM",
+          "cusip": "92343E102",
+          "shares": 8016933,
+          "value": 2016739665,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CHUBB LIMITED",
+          "class": "COM",
+          "cusip": "H1467J104",
+          "shares": 34249183,
+          "value": 11670066615,
+          "option": "",
+          "unit": "SH"
+        }
+      ]
+    },
+    {
+      "accession": "0001193125-26-226661",
+      "period": "2026-03-31",
+      "filed": "2026-05-15",
+      "form": "13F-HR",
+      "url": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526226661/0001193125-26-226661.txt",
+      "amendmentType": "",
+      "reportedCount": 90,
+      "parsedCount": 90,
+      "rows": [
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 12719675,
+          "value": 498992850,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 2803875,
+          "value": 109996016,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 4228200,
+          "value": 165872286,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 3137000,
+          "value": 123064510,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 4836250,
+          "value": 189726088,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALLY FINL INC",
+          "class": "COM",
+          "cusip": "02005N100",
+          "shares": 1275000,
+          "value": 50018250,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALPHABET INC",
+          "class": "CAP STK CL C",
+          "cusip": "02079K107",
+          "shares": 3585215,
+          "value": 1028454775,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALPHABET INC",
+          "class": "CAP STK CL A",
+          "cusip": "02079K305",
+          "shares": 16700,
+          "value": 4802252,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALPHABET INC",
+          "class": "CAP STK CL A",
+          "cusip": "02079K305",
+          "shares": 6700000,
+          "value": 1926652000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALPHABET INC",
+          "class": "CAP STK CL A",
+          "cusip": "02079K305",
+          "shares": 6250000,
+          "value": 1797250000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "ALPHABET INC",
+          "class": "CAP STK CL A",
+          "cusip": "02079K305",
+          "shares": 41283098,
+          "value": 11871367661,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "AMERICAN EXPRESS CO",
+          "class": "COM",
+          "cusip": "025816109",
+          "shares": 1149942,
+          "value": 347834456,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "AMERICAN EXPRESS CO",
+          "class": "COM",
+          "cusip": "025816109",
+          "shares": 149061045,
+          "value": 45087984892,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "AMERICAN EXPRESS CO",
+          "class": "COM",
+          "cusip": "025816109",
+          "shares": 1399713,
+          "value": 423385188,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 692000,
+          "value": 175622680,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 3840000,
+          "value": 974553600,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 34000,
+          "value": 8628860,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 34724000,
+          "value": 8812603960,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 2724000,
+          "value": 691323960,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 15532000,
+          "value": 3941866280,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 61542988,
+          "value": 15618994925,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 7204000,
+          "value": 1828303160,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 14472000,
+          "value": 3672848880,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 80664820,
+          "value": 20471924668,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 2712000,
+          "value": 688278480,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "APPLE INC",
+          "class": "COM",
+          "cusip": "037833100",
+          "shares": 3776000,
+          "value": 958311040,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK AMERICA CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 3920000,
+          "value": 191100000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK AMERICA CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 11900000,
+          "value": 580125000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK AMERICA CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 145500,
+          "value": 7093125,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK AMERICA CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 28238665,
+          "value": 1376634919,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK AMERICA CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 2100000,
+          "value": 102375000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK AMERICA CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 21000000,
+          "value": 1023750000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK AMERICA CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 310800000,
+          "value": 15151500000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK AMERICA CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 125720000,
+          "value": 6128850000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "BANK AMERICA CORP",
+          "class": "COM",
+          "cusip": "060505104",
+          "shares": 9800000,
+          "value": 477750000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CAPITAL ONE FINL CORP",
+          "class": "COM",
+          "cusip": "14040H105",
+          "shares": 1939213,
+          "value": 353770628,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CAPITAL ONE FINL CORP",
+          "class": "COM",
+          "cusip": "14040H105",
+          "shares": 3073787,
+          "value": 560750962,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CAPITAL ONE FINL CORP",
+          "class": "COM",
+          "cusip": "14040H105",
+          "shares": 2137000,
+          "value": 389852910,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CHEVRON CORPORATION",
+          "class": "COM",
+          "cusip": "166764100",
+          "shares": 3454258,
+          "value": 714685980,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CHEVRON CORPORATION",
+          "class": "COM",
+          "cusip": "166764100",
+          "shares": 9192171,
+          "value": 1901860180,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CHEVRON CORPORATION",
+          "class": "COM",
+          "cusip": "166764100",
+          "shares": 13477678,
+          "value": 2788531578,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CHEVRON CORPORATION",
+          "class": "COM",
+          "cusip": "166764100",
+          "shares": 58251749,
+          "value": 12052286868,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 800000,
+          "value": 60840000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 371471,
+          "value": 28250370,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 85000,
+          "value": 6464250,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 80283200,
+          "value": 6105537360,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 1824000,
+          "value": 138715200,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 14411200,
+          "value": 1095971760,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 14990400,
+          "value": 1140019920,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 282722729,
+          "value": 21501063540,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 3552000,
+          "value": 270129600,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "COCA COLA CO",
+          "class": "COM",
+          "cusip": "191216100",
+          "shares": 960000,
+          "value": 73008000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CONSTELLATION BRANDS INC",
+          "class": "CL A",
+          "cusip": "21036P108",
+          "shares": 632890,
+          "value": 94933500,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "DAVITA INC",
+          "class": "COM",
+          "cusip": "23918K108",
+          "shares": 14973608,
+          "value": 2301293814,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "DAVITA INC",
+          "class": "COM",
+          "cusip": "23918K108",
+          "shares": 15126977,
+          "value": 2324865095,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "DELTA AIR LINES INC",
+          "class": "COM NEW",
+          "cusip": "247361702",
+          "shares": 39809456,
+          "value": 2646532635,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "JEFFERIES FINANCIAL GROUP IN",
+          "class": "COM",
+          "cusip": "47233W109",
+          "shares": 433558,
+          "value": 17892939,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "KRAFT HEINZ CO",
+          "class": "COM",
+          "cusip": "500754106",
+          "shares": 325634818,
+          "value": 7323527057,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "KROGER CO",
+          "class": "COM",
+          "cusip": "501044101",
+          "shares": 16107090,
+          "value": 1165509032,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "KROGER CO",
+          "class": "COM",
+          "cusip": "501044101",
+          "shares": 768531,
+          "value": 55610903,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "KROGER CO",
+          "class": "COM",
+          "cusip": "501044101",
+          "shares": 5367119,
+          "value": 388364731,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "KROGER CO",
+          "class": "COM",
+          "cusip": "501044101",
+          "shares": 500000,
+          "value": 36180000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "KROGER CO",
+          "class": "COM",
+          "cusip": "501044101",
+          "shares": 27257260,
+          "value": 1972335334,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LENNAR CORP",
+          "class": "CL A",
+          "cusip": "526057104",
+          "shares": 10099642,
+          "value": 877052911,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LENNAR CORP",
+          "class": "CL B",
+          "cusip": "526057302",
+          "shares": 237703,
+          "value": 19995576,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SER A",
+          "cusip": "530909100",
+          "shares": 1011698,
+          "value": 92712005,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SER A",
+          "cusip": "530909100",
+          "shares": 3284775,
+          "value": 301016781,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SER A",
+          "cusip": "530909100",
+          "shares": 233347,
+          "value": 21383919,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SER A",
+          "cusip": "530909100",
+          "shares": 456768,
+          "value": 41858220,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SHS SER C",
+          "cusip": "530909308",
+          "shares": 3479651,
+          "value": 327469956,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SHS SER C",
+          "cusip": "530909308",
+          "shares": 5507583,
+          "value": 518318636,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SHS SER C",
+          "cusip": "530909308",
+          "shares": 162620,
+          "value": 15304168,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LIBERTY LIVE HOLDINGS INC",
+          "class": "COM SHS SER C",
+          "cusip": "530909308",
+          "shares": 1437289,
+          "value": 135263268,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LOUISIANA PAC CORP",
+          "class": "COM",
+          "cusip": "546347105",
+          "shares": 1319884,
+          "value": 96021561,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "LOUISIANA PAC CORP",
+          "class": "COM",
+          "cusip": "546347105",
+          "shares": 4344909,
+          "value": 316092130,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "MACYS INC",
+          "class": "COM",
+          "cusip": "55616P104",
+          "shares": 1376226,
+          "value": 24895928,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "MACYS INC",
+          "class": "COM",
+          "cusip": "55616P104",
+          "shares": 1662129,
+          "value": 30067914,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "MOODYS CORP",
+          "class": "COM",
+          "cusip": "615369105",
+          "shares": 72100,
+          "value": 31453625,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "MOODYS CORP",
+          "class": "COM",
+          "cusip": "615369105",
+          "shares": 11973928,
+          "value": 5223626090,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "MOODYS CORP",
+          "class": "COM",
+          "cusip": "615369105",
+          "shares": 12623750,
+          "value": 5507110938,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "NVR INC",
+          "class": "COM",
+          "cusip": "62944T105",
+          "shares": 11112,
+          "value": 73226191,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "NEW YORK TIMES CO MTN BE",
+          "class": "CL A",
+          "cusip": "650111107",
+          "shares": 1400000,
+          "value": 117222000,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "NEW YORK TIMES CO MTN BE",
+          "class": "CL A",
+          "cusip": "650111107",
+          "shares": 13746535,
+          "value": 1150997376,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "NUCOR CORP",
+          "class": "COM",
+          "cusip": "670346105",
+          "shares": 3907075,
+          "value": 660686383,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "OCCIDENTAL PETE CORP",
+          "class": "COM",
+          "cusip": "674599105",
+          "shares": 264941431,
+          "value": 17221193015,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "SIRIUSXM HOLDINGS INC",
+          "class": "COMMON STOCK",
+          "cusip": "829933100",
+          "shares": 15984890,
+          "value": 368931261,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "SIRIUSXM HOLDINGS INC",
+          "class": "COMMON STOCK",
+          "cusip": "829933100",
+          "shares": 108822227,
+          "value": 2511616999,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "VERISIGN INC",
+          "class": "COM",
+          "cusip": "92343E102",
+          "shares": 972947,
+          "value": 241641117,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "VERISIGN INC",
+          "class": "COM",
+          "cusip": "92343E102",
+          "shares": 8016933,
+          "value": 1991085480,
+          "option": "",
+          "unit": "SH"
+        },
+        {
+          "name": "CHUBB LTD SWITZ",
+          "class": "COM",
+          "cusip": "H1467J104",
+          "shares": 34249183,
+          "value": 11162836215,
+          "option": "",
+          "unit": "SH"
+        }
+      ]
+    }
+  ]
+}
