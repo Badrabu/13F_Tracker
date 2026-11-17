@@ -1,31 +1,54 @@
 # Filing Watch
 
-A private-preview research dashboard built with React, Express and SQLite. The fixed filing snapshot is separate from visitor-specific watchlists, bookmarks and thresholds.
+A research dashboard with the original React/Express layout preserved. Visitor workspaces and imported sources now persist in the user's Supabase project, **13F dashboard**; the running app is still a private sandbox preview, not permanent hosting.
 
-## Run
+## Run and verify
 
 ```sh
 npm ci
 npm run check
 npx tsx script/verify-research.ts
+npx tsx script/verify-fixes.ts
+npx tsx script/verify-durable.ts
 npm run build
 npm start
 ```
 
-The backend listens on port 5000. Deploy `dist/public` while the backend remains running; the HTML's `__PORT_5000__` placeholder is resolved by the private preview host.
+Deploy `dist/public` while the backend listens on port 5000. The preview host resolves `__PORT_5000__` and supplies `X-Visitor-Id`; visitor identity must not be accepted from arbitrary untrusted clients on a separately hosted server.
 
-## Data and storage
+## Storage and recovery
 
-- `data/*.json` contains parsed SEC documents, row-count validation metadata and original source URLs.
-- `server/research.ts` incorporates additive and replacement amendments, aggregates non-option SH rows by CUSIP, and computes quarter-to-quarter changes.
-- Q1 history is omitted for the Ackman comparison because reporting scope changed.
-- `data.db` stores JSON workspaces scoped to the proxy's `X-Visitor-Id`. It is deliberately excluded from version control.
-- `shared/seed.ts` defines the initial watchlist and significance thresholds.
+- Server-only `.env`: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `FILING_WATCH_DB_TOKEN`. Never commit or expose the backend token in browser code.
+- `public.filing_watch_records` uses RLS with no direct anonymous table access. A narrowly scoped security-definer RPC requires a random backend token, checked against its SHA-256 digest in a private schema.
+- Workspace reads/writes are visitor-scoped. Cloud failures fail the operation rather than falsely reporting a local-only save as durable.
+- Existing SQLite rows are retained. `script/bootstrap-durable.ts` copies only absent cloud records; it never overwrites cloud workspaces.
+- Source snapshots are losslessly gzip-compressed for cloud storage to avoid large-JSON statement timeouts. Missing local source caches hydrate from Supabase.
+- `script/verify-durable.ts` tests recovery with an isolated QA record, visitor separation, denied direct access, and invalid credentials.
+- If the sandbox is lost, recover source code plus server configuration on a new host. The Supabase owner can rotate the private backend token digest through an administrative migration if necessary; rotating it requires updating every active backend.
+- Portable JSON backup/restore covers watchlists, thresholds, bookmarks, and mutes. Source snapshots are stored separately in Supabase.
 
-## Limitations
+## Source refresh
 
-This build does not schedule refreshes, send notifications, automatically ingest newly added names or parse congressional transactions. Preview persistence is server-side and survives page reloads and server restarts, but is not a permanent managed-hosting guarantee.
+- The Refresh sources button checks enabled names. It retains last-good source data on failed imports, reports errors and recovers interrupted status after a server restart.
+- Adding a valid SEC CIK starts an import; additions queue behind an active refresh. Custom datasets are visitor-scoped.
+- `npx tsx script/refresh.ts '<visitor-id>'` uses the running server's refresh lock and that visitor's current watchlist. It defaults to the QA workspace, not the owner's workspace.
+- No recurring automation or notification delivery has been activated. Choose a schedule and notification destination before configuring one.
 
-All numeric results describe imported reported shares, not actual trade receipts. Options and principal-amount rows are excluded; corporate actions and confidential reporting are not independently adjusted. “Full exit” refers only to absence of the matched CUSIP from the compared non-option share table.
+## Interpretation and coverage
 
-Source links are included in the interface and the data files. The reporting reference is the [SEC Form 13F FAQ](https://www.sec.gov/divisions/investment/13ffaq).
+The [SEC Form 13F FAQ](https://www.sec.gov/divisions/investment/13ffaq) documents the reporting framework. The app compares reported non-option SH rows, incorporates additive/replacement amendments, and retains options as context rather than combining them with stock share counts.
+
+Potential split and CUSIP-change flags are heuristics, not verified corporate-action adjustments. Flagged changes are hidden by default and their pattern labels suppressed. A full exit means absence from the matched non-option CUSIP table, not closure of all exposure; weights are within the imported share book, not total AUM.
+
+The [official House disclosure index](https://disclosures-clerk.house.gov/public_disc/financial-pdfs/2026FD.xml) supplies up to six current-year PTRs per supported person. Pelosi's text-based reports are parsed separately from 13F changes; Khanna's scanned reports remain review-needed because OCR did not reliably recover amount checkbox columns.
+
+The [Michael Burry public feed](https://michaeljburry.substack.com/feed) provides article titles, dates, and original links only. No paywall extraction or holdings inference is performed.
+
+## Remaining limits
+
+- No scheduled refresh or notifications.
+- No independently verified corporate-action adjustment engine or full option-risk model.
+- No reliable transaction-level import from the currently scanned Khanna reports.
+- New Congress/commentary names remain source-only unless an adapter supports them.
+- Preview backend uptime is not permanent hosting; cloud data persistence does not change that.
+- An outer Perplexity authentication/human-check page is separate from the app and cannot be fixed by changing its UI.

@@ -10,7 +10,7 @@ export const insertWorkspaceSchema = createInsertSchema(workspaces);
 export type InsertWorkspace = z.infer<typeof insertWorkspaceSchema>;
 export type Workspace = typeof workspaces.$inferSelect;
 export const investorSchema = z.object({
-  id: z.string().min(1).max(80),
+  id: z.string().min(1).max(80).regex(/^[a-zA-Z0-9_-]+$/),
   name: z.string().trim().min(2).max(100),
   firm: z.string().trim().min(2).max(130),
   category: z.enum(["13F", "Congress", "Commentary"]),
@@ -22,6 +22,7 @@ export const settingsSchema = z.object({
   minChange: z.number().min(0).max(10000),
   minWeight: z.number().min(0).max(100),
   includeNew: z.boolean(), includeExits: z.boolean(),
+  includeReview: z.boolean().optional(),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 export const workspaceStateSchema = z.object({
@@ -32,7 +33,7 @@ export const workspaceStateSchema = z.object({
 });
 export type WorkspaceState = z.infer<typeof workspaceStateSchema>;
 export type Holding = { name: string; class: string; cusip: string; shares: number; value: number; option: string; unit: string };
-export type FilingDoc = { accession: string; period: string; filed: string; url: string; amendmentType?: string; reportedCount: number; parsedCount: number; rows: Holding[]; error?: string };
+export type FilingDoc = { accession: string; period: string; filed: string; url: string; amendmentType?: string; reportedCount: number; parsedCount: number; rows: Holding[]; optionRows?:Holding[]; error?: string };
 export type FilingSet = { id: string; cik: string; name: string; observed_at: string; docs: FilingDoc[] };
 export type Move = {
   id: string; investorId: string; company: string; cusip: string; securityClass: string;
@@ -42,6 +43,13 @@ export type Move = {
   pattern: string | null; period: string; previousPeriod: string; filed: string;
   history: { period: string; shares: number }[];
   sources: { label: string; url: string }[];
+  reviewReasons?:string[];
+  optionContext?:string;
 };
 export type Coverage = { investorId: string; status: "Compared" | "Source only"; reason: string; filings: { period: string; filed: string; url: string; amended: boolean }[] };
-export type ResearchData = { observedAt: string; period: string; previousPeriod: string; moves: Move[]; coverage: Coverage[]; filingCount: number };
+export type CongressTrade = { id:string;investorId:string;asset:string;ticker:string;owner:string;direction:string;tradeDate:string;filed:string;amount:string;url:string;reportId:string;details:string };
+export type CongressReport = {investorId:string;reportId:string;filed:string;url:string;status:"Parsed"|"Needs review";rows:number;reason?:string};
+export type CongressData = {checkedAt:string;trades:CongressTrade[];reports:CongressReport[];error?:string;parserVersion?:number};
+export type RefreshState = {running:boolean;startedAt?:string;finishedAt?:string;current:string;completed:number;total:number;results:{id:string;status:"Updated"|"Unchanged"|"Error";message:string}[]};
+export type CommentaryData = {checkedAt:string;items:{id:string;title:string;published:string;url:string}[];error?:string};
+export type ResearchData = { observedAt: string; period: string; previousPeriod: string; moves: Move[]; coverage: Coverage[]; filingCount: number; congress?:CongressData;commentary?:CommentaryData };

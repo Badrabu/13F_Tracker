@@ -1,38 +1,48 @@
-# Filing Watch acceptance and QA
+# Filing Watch fix verification
 
 ## Scope
-- Default: real SEC snapshot, Q3 2026 versus Q2 2026. Three-quarter history where comparable.
-- All 15 agreed names, with explicit compared / source-only coverage.
-- Feed: search, investor and category filters, move-type filters, saved-only, sort, pagination, detail sheet.
-- Watchlist: add HTTPS source, reject invalid fields and duplicates, prioritize, pause/resume, mute/unmute, remove with in-page confirmation, restore.
-- Thresholds: save and restore defaults, new/exit switches, numeric validation.
-- Signals: bookmark/unbookmark, mute/unmute security; persist via backend across reloads.
-- Cross-investor: same CUSIP, reporting period and non-option share exposure only; shared additions, reductions and opposing changes.
-- Sources: original filings and amendments, parsing completeness, snapshot versus live status.
-- Explicit exclusions: live ingestion, background schedule, notification delivery, congressional transaction parsing, option analysis, trade recommendations.
 
-## Checks
-- Data: parsed entry counts equal reported totals, amendment handling, duplicate-row aggregation, no unchanged shares flagged, match identifiers not issuer names.
-- Use real controls for every flow above. Negative cases: invalid source URL, duplicate investor, impossible thresholds, empty search, all paused.
-- Desktop 1440x1000 and 375x812, all views, detail sheet, add form, short window, horizontal overflow.
-- Verify source popup destination, backend mutations and reload in hosted preview.
-- Check console errors and test visitor isolation.
-- Verify no false live status, investment performance, market prices or trading action claims.
+The existing five-view layout, original 15-name watchlist, significance rules and visitor preferences are preserved. `FLOWS.md` is the regression inventory; this record describes checks actually run, not a claim that every financial interpretation is independently verified.
 
-## Completed local QA
-- TypeScript and production build pass.
-- Real-control tests pass: bookmark/save filter, security mute/unmute, threshold and switch persistence, reset fields, investor priority/pause/mute, remove/cancel/restore, add-name validation, duplicate and HTTP rejection, searches, move-type filters, all cross-investor modes, pagination and evidence modal.
-- Watchlist and preference changes survive reloads; state survives the production server restart.
-- Separate visitor headers receive isolated workspace records. Invalid server thresholds return 400; invalid browser thresholds are blocked.
-- Representative original-evidence link opened the expected SEC URL in a popup.
-- All five views inspected at desktop and 375px with no page overflow. Settled mobile evidence and add dialogs, scrolling evidence actions, and a short desktop window inspected.
-- No runtime page errors observed during these checks.
-- Hosted-preview checks are performed after deployment.
+## Data and backend checks
 
-## Hosted signoff
-- Deployed app: Filing Watch, asset `6b03cbaf-0cdc-4e09-b8c7-7e9377464075`.
-- Deployed signed-preview route tested in a fresh browser context: backend reads, bookmark write/reload, evidence popup, threshold write/reload and reset all pass.
-- Opaque sandbox iframe tested: backend reads, priority toggle and reverse toggle, iframe reload and SEC-source popup all pass.
-- No app runtime errors observed in hosted testing. The outer Perplexity app page presented a Cloudflare check to the unauthenticated test browser; app testing used the deployment-provided signed preview route.
-- Local exploratory tests additionally cover all-compared-names-paused empty state and resume cycle, priority/mute reversal, failed-load state and successful retry.
-- Default thresholds and watchlist restored after tests. No recurring monitor or notifications configured.
+- TypeScript check and production build pass. Build retains a non-blocking large-JavaScript-chunk warning.
+- 38 complete SEC documents across 12 default managers pass count validation, amendment handling, option separation, weight and history checks. 10,822 unique raw share changes are generated before user filters.
+- PTR parser tests cover blank/scanned input, ranges, full-sale labels, and page-header cleanup. Current parsed dataset has 29 Pelosi household transactions; six Khanna reports remain review-needed.
+- Public commentary imports 12 titles, dates and original links, without holdings inference.
+- Invalid CIK hosts are rejected; custom imports are isolated; failed-import validation retains previous local data.
+- Potential corporate/identifier changes suppress pattern claims. Option rows remain separate context.
+- Full cloud-backed manual refresh completed 14/14 tasks with no source errors. Review-needed scanned reports are a coverage limitation, not a successfully parsed source.
+- A subsequent congressional parser refresh and a queued new-name import completed. The new name showed Compared and a qualifying change; the QA name was then removed by restoring the original backup.
+
+## Managed storage
+
+- Existing `13F dashboard` project inspected; public schema was empty before the additive migration.
+- Six existing SQLite workspaces copied without deleting local rows or overwriting pre-existing cloud records.
+- Fourteen shared source datasets persisted. The largest uncompressed filing initially exceeded the statement timeout; lossless source compression resolved that failure.
+- Cloud write/read, missing-local-source recovery, visitor isolation, denied direct-table access, and invalid-backend-token denial all pass.
+- Browser save/reload and backup restore pass with managed storage active.
+- Backend credentials are server-only and excluded from Git and the deployed public directory.
+- Cloud data persistence is not a guarantee of sandbox backend uptime.
+
+## Browser regression
+
+- Changes: search, empty/reset, all move kinds, three sorts, pagination, saved-only and bookmark cycle.
+- Evidence: source popup, option context, security mute and unmute.
+- Watchlist: search, priority/pause/mute cycles, removal cancellation, remove/restore, invalid CIK rejection, real new-name automatic import.
+- Cross-investor: search, all four modes, constituent evidence.
+- Preferences: threshold validation, save/reload, new/exit switches, review toggle, reset, backup export, cancel/confirm restore, repeated same-file selection, invalid-backup rejection.
+- Sources: visible coverage and original destinations. Removed custom imports no longer inflate displayed source totals.
+- Real popup checks: SEC filing, House PDF and Burry article.
+- Desktop 1440×1000, mobile 375×812 and short desktop 1280×500 inspected. Five views exercised; no horizontal page overflow found. Selected mobile navigation remains in view after resizing.
+- No app runtime errors recorded in the regression browser.
+- QA workspaces restored to the original settings/watchlist after testing.
+
+## Remaining limitations
+
+- Khanna's scanned transaction/amount checkbox tables require reviewed extraction. OCR was attempted and did not reliably recover amounts; no guessed trades were promoted.
+- Corporate-action flags are heuristics, not verified adjustments. Option context is not an option-risk model.
+- Newly added unsupported Congress/commentary sources remain source-only.
+- No recurring monitor or notifications have been activated.
+- Permanent app hosting still requires a deployment decision.
+- Hosted-preview retest is recorded after deployment; the outer Perplexity authentication/human-check wrapper is outside app control.

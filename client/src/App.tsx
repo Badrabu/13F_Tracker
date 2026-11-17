@@ -1,159 +1,1669 @@
 import { useEffect, useMemo, useState } from "react";
-import { QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
+import {
+  QueryClientProvider,
+  useMutation,
+  useQuery,
+} from "@tanstack/react-query";
 import { queryClient, apiRequest } from "./lib/queryClient";
-import { Activity, Users, GitCompareArrows, FileText, SlidersHorizontal, Search, Plus, ArrowUpRight, ArrowDownRight, ArrowRight, Bookmark, Star, Pause, Play, VolumeX, Volume2, Trash2, X, Check, ExternalLink, ChevronRight, ShieldCheck, Clock3, BellOff, RotateCcw, ListFilter, Info, Loader2 } from "lucide-react";
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Activity,
+  Users,
+  GitCompareArrows,
+  FileText,
+  SlidersHorizontal,
+  Search,
+  Plus,
+  ArrowUpRight,
+  ArrowDownRight,
+  ArrowRight,
+  Bookmark,
+  Star,
+  Pause,
+  Play,
+  VolumeX,
+  Volume2,
+  Trash2,
+  X,
+  Check,
+  ExternalLink,
+  ChevronRight,
+  ShieldCheck,
+  Clock3,
+  BellOff,
+  RotateCcw,
+  ListFilter,
+  Info,
+  Loader2,
+} from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
 import { useForm } from "react-hook-form";
-import type { Investor, Move, ResearchData, Settings, WorkspaceState } from "@shared/schema";
+import type {
+  Investor,
+  Move,
+  ResearchData,
+  Settings,
+  WorkspaceState,
+} from "@shared/schema";
+import {
+  SourceRefresh,
+  ImportButton,
+  BackupControls,
+  CongressFeed,
+  CommentaryFeed,
+} from "./components/SourceTools";
 
-const num = (n:number) => n.toLocaleString("en-US");
-const pct = (n:number) => `${n.toFixed(2)}%`;
-const quarter = (s:string) => `Q${Math.ceil(Number(s.slice(5,7))/3)} ${s.slice(0,4)}`;
-const shortName = (s:string) => s === "Warren Buffett / Berkshire" ? "Buffett / Berkshire" : s;
-const initials = (s:string) => s.split(" ").filter(x=>x!=="/").slice(0,2).map(x=>x[0]).join("");
-const tone = (m:Move) => ["Addition","New position"].includes(m.kind) ? "up" : "down";
-const changeLabel = (m:Move) => m.change === null ? "NEW" : `${m.change>0?"+":""}${m.change.toFixed(1)}%`;
-function LinkOut({url,children}:{url:string;children:React.ReactNode}) { return <a data-testid="link-source" href={url} target="_blank" rel="noopener noreferrer">{children}<ExternalLink size={13}/></a>; }
-function App(){return <QueryClientProvider client={queryClient}><Dashboard/></QueryClientProvider>}
+const num = (n: number) => n.toLocaleString("en-US");
+const pct = (n: number) => `${n.toFixed(2)}%`;
+const quarter = (s: string) =>
+  `Q${Math.ceil(Number(s.slice(5, 7)) / 3)} ${s.slice(0, 4)}`;
+const shortName = (s: string) =>
+  s === "Warren Buffett / Berkshire" ? "Buffett / Berkshire" : s;
+const initials = (s: string) =>
+  s
+    .split(" ")
+    .filter((x) => x !== "/")
+    .slice(0, 2)
+    .map((x) => x[0])
+    .join("");
+const tone = (m: Move) =>
+  ["Addition", "New position"].includes(m.kind) ? "up" : "down";
+const changeLabel = (m: Move) =>
+  m.change === null
+    ? "NEW"
+    : `${m.change > 0 ? "+" : ""}${m.change.toFixed(1)}%`;
+function LinkOut({
+  url,
+  children,
+}: {
+  url: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <a
+      data-testid="link-source"
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {children}
+      <ExternalLink size={13} />
+    </a>
+  );
+}
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <Dashboard />
+    </QueryClientProvider>
+  );
+}
 
-function Dashboard(){
-  const [view,setView]=useState("Changes");
-  const [search,setSearch]=useState("");
-  const [kind,setKind]=useState("All moves");
-  const [investorFilter,setInvestorFilter]=useState("all");
-  const [category,setCategory]=useState("All sources");
-  const [savedOnly,setSavedOnly]=useState(false);
-  const [sort,setSort]=useState("relevance");
-  const [limit,setLimit]=useState(25);
-  const [selected,setSelected]=useState<Move|null>(null);
-  const [addOpen,setAddOpen]=useState(false);
-  const [removeId,setRemoveId]=useState<string|null>(null);
-  const [notice,setNotice]=useState("");
-  const [overlapMode,setOverlapMode]=useState("All patterns");
-  const workspace=useQuery<WorkspaceState>({queryKey:["/api/workspace"]});
-  const research=useQuery<ResearchData>({queryKey:["/api/research"]});
-  const mutation=useMutation({
-    mutationFn:async(s:WorkspaceState)=>(await apiRequest("PUT","/api/workspace",s)).json(),
-    onSuccess:(data:WorkspaceState)=>{queryClient.setQueryData(["/api/workspace"],data);setNotice("Saved to your workspace.");},
-    onError:()=>setNotice("Could not save. Your previous settings are unchanged. Please try again."),
+function Dashboard() {
+  const [view, setView] = useState("Changes");
+  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState("All moves");
+  const [investorFilter, setInvestorFilter] = useState("all");
+  const [category, setCategory] = useState("All sources");
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [sort, setSort] = useState("relevance");
+  const [limit, setLimit] = useState(25);
+  const [selected, setSelected] = useState<Move | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [removeId, setRemoveId] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+  const [overlapMode, setOverlapMode] = useState("All patterns");
+  useEffect(()=>{
+    const reveal=()=>{if(window.innerWidth<=700)document.querySelector(".nav-item.selected")?.scrollIntoView({block:"nearest",inline:"nearest"});};
+    reveal();window.addEventListener("resize",reveal);return()=>window.removeEventListener("resize",reveal);
+  },[view]);
+  const workspace = useQuery<WorkspaceState>({ queryKey: ["/api/workspace"] });
+  const research = useQuery<ResearchData>({ queryKey: ["/api/research"] });
+  const mutation = useMutation({
+    mutationFn: async (s: WorkspaceState) =>
+      (await apiRequest("PUT", "/api/workspace", s)).json(),
+    onSuccess: (data: WorkspaceState) => {
+      queryClient.setQueryData(["/api/workspace"], data);
+      setNotice("Saved to your workspace.");
+    },
+    onError: () =>
+      setNotice(
+        "Could not save. Your previous settings are unchanged. Please try again.",
+      ),
   });
-  const state=workspace.data, data=research.data;
-  function navigate(v:string){setView(v);setSearch("");setLimit(25);setNotice("");}
-  function save(s:WorkspaceState){setNotice("");mutation.mutate(s);}
-  function updateInvestor(id:string,patch:Partial<Investor>){if(state)save({...state,investors:state.investors.map(i=>i.id===id?{...i,...patch}:i)});}
-  const investors=state?.investors.filter(i=>!i.removed)||[];
-  const investorMap=Object.fromEntries((state?.investors||[]).map(i=>[i.id,i]));
-  const eligible=useMemo(()=>!data||!state?[]:data.moves.filter(m=>{
-    const i=state.investors.find(x=>x.id===m.investorId);
-    if(!i||i.removed||i.paused||i.muted||state.mutedSecurities.includes(m.cusip))return false;
-    if(m.relevance<state.settings.minWeight)return false;
-    if(m.kind==="New position")return state.settings.includeNew;
-    if(m.kind==="Full exit")return state.settings.includeExits;
-    return Math.abs(m.change||0)>=state.settings.minChange;
-  }),[data,state]);
-  const filtered=useMemo(()=>eligible.filter(m=>{
-    const i=investorMap[m.investorId];
-    return (investorFilter==="all"||m.investorId===investorFilter)
-      && (category==="All sources"||i.category===category)
-      && (kind==="All moves"||m.kind===kind||(kind==="Patterns"&&m.pattern))
-      && (!savedOnly||state?.saved.includes(m.id))
-      && `${m.company} ${m.cusip} ${i.name} ${i.firm}`.toLowerCase().includes(search.toLowerCase());
-  }).sort((a,b)=>sort==="change"?Math.abs(b.change??100)-Math.abs(a.change??100):sort==="recent"?b.filed.localeCompare(a.filed)||b.relevance-a.relevance:b.relevance-a.relevance),[eligible,investorFilter,category,kind,savedOnly,search,sort,state]);
-  const groups=useMemo(()=>{
-    const map=new Map<string,Move[]>();
-    for(const m of eligible){map.set(m.cusip,[...(map.get(m.cusip)||[]),m]);}
-    return [...map.values()].filter(ms=>new Set(ms.map(m=>m.investorId)).size>=2).map(ms=>{
-      const up=ms.filter(m=>tone(m)==="up").length,down=ms.length-up;
-      return {moves:ms,name:ms[0].company,cusip:ms[0].cusip,up,down,label:up&&down?"Opposing moves":up?"Shared additions":"Shared reductions"};
-    }).sort((a,b)=>b.moves.length-a.moves.length);
-  },[eligible]);
-  useEffect(()=>{setLimit(25)},[search,kind,category,investorFilter,savedOnly]);
-  function toggleSaved(m:Move){if(state)save({...state,saved:state.saved.includes(m.id)?state.saved.filter(id=>id!==m.id):[...state.saved,m.id]});}
-  function muteSecurity(m:Move){if(state){save({...state,mutedSecurities:[...state.mutedSecurities,m.cusip]});setSelected(null);}}
-  if(workspace.isLoading||research.isLoading)return <div className="boot"><Activity size={28}/><h1>Filing Watch</h1><p>Loading your research workspace…</p></div>;
-  if(!state||!data)return <div className="boot"><h1>Workspace unavailable</h1><p>We couldn’t load the saved snapshot. No data has been replaced.</p><button data-testid="retry-load" className="primary" onClick={()=>{workspace.refetch();research.refetch()}}>Try again</button></div>;
-  const compared=data.coverage.filter(c=>c.status==="Compared"&&investors.some(i=>i.id===c.investorId)).length;
-  const tabs=[["Changes",Activity],["Cross-investor",GitCompareArrows],["Watchlist",Users],["Sources",FileText],["Preferences",SlidersHorizontal]] as const;
-  return <div className="app-shell">
-    <a href="#main" className="skip-link">Skip to content</a>
-    <aside className="sidebar">
-      <div className="wordmark">Filing Watch<span>RESEARCH WORKSPACE</span></div>
-      <div className="nav-label">DISCOVER</div>
-      <nav aria-label="Primary">{tabs.map(([label,Icon])=><button data-testid={`nav-${label}`} key={label} aria-current={view===label?"page":undefined} className={`nav-item ${view===label?"selected":""}`} onClick={()=>navigate(label)}><Icon size={18}/>{label}{label==="Watchlist"&&<span className="nav-count">{investors.length}</span>}</button>)}</nav>
-      <div className="priority-nav"><div className="nav-label">PRIORITY NAMES</div>{investors.filter(i=>i.priority).slice(0,6).map(i=><button key={i.id} data-testid={`priority-${i.id}`} onClick={()=>{navigate("Changes");setInvestorFilter(i.id);setCategory("All sources")}}><span className="initial">{initials(i.name)}</span><span>{shortName(i.name)}</span></button>)}</div>
-      <div className="sidebar-bottom"><div className="snapshot-status"><span className="status-dot"/>Research snapshot</div><p>Captured Nov 17, 2026<br/>Not a live trade feed</p><button data-testid="view-coverage" onClick={()=>navigate("Sources")}>View data coverage<ArrowUpRight size={16}/></button></div>
-    </aside>
-    <div className="workspace">
-      <header className="topbar"><div className="breadcrumb">Research <ChevronRight size={14}/><strong>{view}</strong></div><div className="top-meta"><span>Q3 2026 filing season</span><span className="tiny-divider"/><span className="private-label"><ShieldCheck size={15}/>Private preview</span></div></header>
-      <main id="main">
-        <div className="page-heading"><div><div className="eyebrow">{view==="Changes"?"THE SIGNAL, NOT THE SIZE":"YOUR RESEARCH DESK"}</div><h1>{view==="Changes"?"Meaningful moves":view==="Cross-investor"?"Where investors converge":view==="Watchlist"?"Your investor watchlist":view==="Sources"?"Evidence & coverage":"Make the signal yours"}</h1><p>{view==="Changes"?"New positions. Full exits. Changes worth a closer look.":view==="Cross-investor"?"Compare disclosed share changes, not assumed intentions.":view==="Watchlist"?"Follow the names you care about. Change them anytime.":view==="Sources"?"Know what’s included, when it was filed, and what’s missing.":"Tune your feed without changing the underlying research."}</p></div>{view==="Watchlist"?<button data-testid="add-investor" className="primary" onClick={()=>setAddOpen(true)}><Plus size={17}/>Add investor</button>:view==="Changes"?<button data-testid="edit-watchlist" className="button" onClick={()=>navigate("Watchlist")}><Users size={16}/>Edit watchlist</button>:null}</div>
-        {notice&&<div role="status" className={`notice ${mutation.isError?"error":""}`} data-testid="save-status">{notice}<button aria-label="Dismiss notification" data-testid="dismiss-notice" onClick={()=>setNotice("")}><X size={16}/></button></div>}
-        {view==="Changes"&&<>
-          <div className="metrics-strip">
-            <div><span>Following</span><strong data-testid="metric-following">{investors.length}<small>names</small></strong></div>
-            <div><span>Filings compared</span><strong>{compared}<small>managers</small></strong></div>
-            <div><span>Meaningful changes</span><strong data-testid="metric-moves">{eligible.length}<small>meet your rules</small></strong></div>
-            <div><span>Cross-investor signals</span><strong>{groups.length}<small>shared securities</small></strong></div>
+  const state = workspace.data,
+    data = research.data;
+  function navigate(v: string) {
+    setView(v);
+    setSearch("");
+    setLimit(25);
+    setNotice("");
+  }
+  function save(s: WorkspaceState) {
+    setNotice("");
+    mutation.mutate(s);
+  }
+  function updateInvestor(id: string, patch: Partial<Investor>) {
+    if (state)
+      save({
+        ...state,
+        investors: state.investors.map((i) =>
+          i.id === id ? { ...i, ...patch } : i,
+        ),
+      });
+  }
+  const investors = state?.investors.filter((i) => !i.removed) || [];
+  const investorMap = Object.fromEntries(
+    (state?.investors || []).map((i) => [i.id, i]),
+  );
+  const eligible = useMemo(
+    () =>
+      !data || !state
+        ? []
+        : data.moves.filter((m) => {
+            const i = state.investors.find((x) => x.id === m.investorId);
+            if (
+              !i ||
+              i.removed ||
+              i.paused ||
+              i.muted ||
+              state.mutedSecurities.includes(m.cusip)
+            )
+              return false;
+            if (m.reviewReasons?.length && !state.settings.includeReview)
+              return false;
+            if (m.relevance < state.settings.minWeight) return false;
+            if (m.kind === "New position") return state.settings.includeNew;
+            if (m.kind === "Full exit") return state.settings.includeExits;
+            return Math.abs(m.change || 0) >= state.settings.minChange;
+          }),
+    [data, state],
+  );
+  const filtered = useMemo(
+    () =>
+      eligible
+        .filter((m) => {
+          const i = investorMap[m.investorId];
+          return (
+            (investorFilter === "all" || m.investorId === investorFilter) &&
+            (category === "All sources" || i.category === category) &&
+            (kind === "All moves" ||
+              m.kind === kind ||
+              (kind === "Patterns" && m.pattern)) &&
+            (!savedOnly || state?.saved.includes(m.id)) &&
+            `${m.company} ${m.cusip} ${i.name} ${i.firm}`
+              .toLowerCase()
+              .includes(search.toLowerCase())
+          );
+        })
+        .sort((a, b) =>
+          sort === "change"
+            ? Math.abs(b.change ?? 100) - Math.abs(a.change ?? 100)
+            : sort === "recent"
+              ? b.filed.localeCompare(a.filed) || b.relevance - a.relevance
+              : b.relevance - a.relevance,
+        ),
+    [eligible, investorFilter, category, kind, savedOnly, search, sort, state],
+  );
+  const groups = useMemo(() => {
+    const map = new Map<string, Move[]>();
+    for (const m of eligible) {
+      const key = `${m.period}:${m.cusip}`;
+      map.set(key, [...(map.get(key) || []), m]);
+    }
+    return [...map.values()]
+      .filter((ms) => new Set(ms.map((m) => m.investorId)).size >= 2)
+      .map((ms) => {
+        const up = ms.filter((m) => tone(m) === "up").length,
+          down = ms.length - up;
+        return {
+          moves: ms,
+          name: ms[0].company,
+          cusip: ms[0].cusip,
+          up,
+          down,
+          label:
+            up && down
+              ? "Opposing moves"
+              : up
+                ? "Shared additions"
+                : "Shared reductions",
+        };
+      })
+      .sort((a, b) => b.moves.length - a.moves.length);
+  }, [eligible]);
+  useEffect(() => {
+    setLimit(25);
+  }, [search, kind, category, investorFilter, savedOnly]);
+  function toggleSaved(m: Move) {
+    if (state)
+      save({
+        ...state,
+        saved: state.saved.includes(m.id)
+          ? state.saved.filter((id) => id !== m.id)
+          : [...state.saved, m.id],
+      });
+  }
+  function muteSecurity(m: Move) {
+    if (state) {
+      save({ ...state, mutedSecurities: [...state.mutedSecurities, m.cusip] });
+      setSelected(null);
+    }
+  }
+  if (workspace.isLoading || research.isLoading)
+    return (
+      <div className="boot">
+        <Activity size={28} />
+        <h1>Filing Watch</h1>
+        <p>Loading your research workspace…</p>
+      </div>
+    );
+  if (!state || !data)
+    return (
+      <div className="boot">
+        <h1>Workspace unavailable</h1>
+        <p>We couldn’t load the saved snapshot. No data has been replaced.</p>
+        <button
+          data-testid="retry-load"
+          className="primary"
+          onClick={() => {
+            workspace.refetch();
+            research.refetch();
+          }}
+        >
+          Try again
+        </button>
+      </div>
+    );
+  const compared = data.coverage.filter(
+    (c) =>
+      c.status === "Compared" && investors.some((i) => i.id === c.investorId),
+  ).length;
+  const tabs = [
+    ["Changes", Activity],
+    ["Cross-investor", GitCompareArrows],
+    ["Watchlist", Users],
+    ["Sources", FileText],
+    ["Preferences", SlidersHorizontal],
+  ] as const;
+  return (
+    <div className="app-shell">
+      <a href="#main" className="skip-link">
+        Skip to content
+      </a>
+      <aside className="sidebar">
+        <div className="wordmark">
+          Filing Watch<span>RESEARCH WORKSPACE</span>
+        </div>
+        <div className="nav-label">DISCOVER</div>
+        <nav aria-label="Primary">
+          {tabs.map(([label, Icon]) => (
+            <button
+              data-testid={`nav-${label}`}
+              key={label}
+              aria-current={view === label ? "page" : undefined}
+              className={`nav-item ${view === label ? "selected" : ""}`}
+              onClick={() => navigate(label)}
+            >
+              <Icon size={18} />
+              {label}
+              {label === "Watchlist" && (
+                <span className="nav-count">{investors.length}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+        <div className="priority-nav">
+          <div className="nav-label">PRIORITY NAMES</div>
+          {investors
+            .filter((i) => i.priority)
+            .slice(0, 6)
+            .map((i) => (
+              <button
+                key={i.id}
+                data-testid={`priority-${i.id}`}
+                onClick={() => {
+                  navigate("Changes");
+                  setInvestorFilter(i.id);
+                  setCategory(i.category === "13F" ? "All sources" : i.category);
+                }}
+              >
+                <span className="initial">{initials(i.name)}</span>
+                <span>{shortName(i.name)}</span>
+              </button>
+            ))}
+        </div>
+        <div className="sidebar-bottom">
+          <div className="snapshot-status">
+            <span className="status-dot" />
+            Research snapshot
           </div>
-          <div className="scope-line"><ShieldCheck size={16}/><span>SEC-sourced snapshot · {quarter(data.previousPeriod)} → {quarter(data.period)} · Non-option shares only</span><button data-testid="scope-details" onClick={()=>navigate("Sources")}>Scope & limitations<ArrowUpRight size={14}/></button></div>
-          <div className="feed-layout"><section className="feed-panel" aria-label="Changes feed">
-            <div className="feed-tools"><label className="searchbox"><Search size={17}/><input data-testid="search-moves" aria-label="Search companies or investors" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search company, investor or CUSIP"/></label><button data-testid="toggle-saved" className={`button ${savedOnly?"active":""}`} aria-pressed={savedOnly} onClick={()=>setSavedOnly(!savedOnly)}><Bookmark size={16} fill={savedOnly?"currentColor":"none"}/>Saved</button></div>
-            <div className="filter-row"><select data-testid="filter-investor" aria-label="Filter investor" value={investorFilter} onChange={e=>setInvestorFilter(e.target.value)}><option value="all">All investors</option>{investors.map(i=><option key={i.id} value={i.id}>{shortName(i.name)}</option>)}</select><select data-testid="filter-category" aria-label="Filter disclosure category" value={category} onChange={e=>setCategory(e.target.value)}><option>All sources</option><option value="13F">Institutional 13F</option><option value="Congress">Congressional</option><option value="Commentary">Commentary</option></select><select data-testid="sort-moves" aria-label="Sort moves" value={sort} onChange={e=>setSort(e.target.value)}><option value="relevance">Position relevance</option><option value="change">Share change</option><option value="recent">Recently filed</option></select></div>
-            <div className="move-tabs" aria-label="Move types">{["All moves","New position","Full exit","Addition","Reduction","Patterns"].map(k=><button key={k} data-testid={`kind-${k}`} aria-pressed={kind===k} className={kind===k?"selected":""} onClick={()=>setKind(k)}>{k==="New position"?"New positions":k==="Full exit"?"Full exits":k}</button>)}</div>
-            <div className="result-line"><span data-testid="result-count">{filtered.length} qualifying changes</span><span>Share count, not price movement</span></div>
-            {filtered.length===0?<div className="empty"><ListFilter size={30}/><h2>{category==="Congress"||category==="Commentary"?"Source links, not parsed trades":savedOnly?"Your research shortlist starts here":"No changes match these filters"}</h2><p>{category==="Congress"||category==="Commentary"?"These names are on your watchlist. Their transactions and commentary have not been imported into this snapshot.":savedOnly?"Save a change with the bookmark button to revisit it here.":"Try another investor or adjust your thresholds. An empty feed is not proof of no trading activity."}</p><button className="button" data-testid="reset-filters" onClick={()=>{setSearch("");setKind("All moves");setInvestorFilter("all");setCategory("All sources");setSavedOnly(false)}}>Reset filters</button></div>:<div className="move-list">{filtered.slice(0,limit).map(m=><article className="move-card" key={m.id} data-testid={`move-${m.id}`}>
-              <div className="move-top"><div className="investor-byline"><span className="mini-initial">{initials(investorMap[m.investorId].name)}</span>{shortName(investorMap[m.investorId].name)}<span className="source-type">13F</span></div><button disabled={mutation.isPending} data-testid={`save-${m.id}`} aria-label={`${state.saved.includes(m.id)?"Unsave":"Save"} ${m.company}`} className={`icon-button ${state.saved.includes(m.id)?"bookmarked":""}`} onClick={()=>toggleSaved(m)}><Bookmark size={18} fill={state.saved.includes(m.id)?"currentColor":"none"}/></button></div>
-              <button className="move-open" data-testid={`open-${m.id}`} onClick={()=>setSelected(m)}><div><h2>{m.company}</h2><span className="security-class">{m.securityClass} · CUSIP {m.cusip}</span></div><div className={`move-delta ${tone(m)}`}><strong>{changeLabel(m)}</strong><span>reported shares</span></div></button>
-              <div className="move-bottom"><div className="tags"><span className={`tag ${tone(m)}`}>{tone(m)==="up"?<ArrowUpRight size={13}/>:<ArrowDownRight size={13}/>} {m.kind}</span>{m.pattern&&<span className="tag neutral">{m.pattern}</span>}</div><span className="weight-label">{pct(m.kind==="Full exit"?m.weightBefore:m.weightAfter)} <span>{m.kind==="Full exit"?"prior":"current"} share-book weight</span></span></div>
-              <div className="move-evidence"><span><Check size={13}/> Filing-derived · Filed {m.filed}</span><button data-testid={`detail-${m.id}`} onClick={()=>setSelected(m)}>View evidence<ArrowRight size={14}/></button></div>
-            </article>)}</div>}
-            {filtered.length>limit&&<button className="load-more" data-testid="load-more" onClick={()=>setLimit(limit+25)}>Show 25 more <span>({filtered.length-limit} remaining)</span></button>}
-          </section>
-          <aside className="context-rail">
-            <section className="rail-section"><div className="section-label"><GitCompareArrows size={16}/>CROSS-INVESTOR RADAR</div><h2>Look for the overlap.</h2><p>Shared changes can be a useful starting point, not a consensus recommendation.</p>{groups.slice(0,3).map(g=><button className="radar-row" key={g.cusip} data-testid={`radar-${g.cusip}`} onClick={()=>{navigate("Cross-investor");setSearch(g.name)}}><span><strong>{g.name}</strong><small>{g.moves.length} investors · {g.label}</small></span><ChevronRight size={16}/></button>)}<button className="text-link" data-testid="all-overlaps" onClick={()=>navigate("Cross-investor")}>Explore all overlaps<ArrowRight size={15}/></button></section>
-            <section className="rail-section"><div className="section-label"><SlidersHorizontal size={16}/>YOUR SIGNAL RULES</div><div className="rule"><span>Share-count change</span><strong>≥ {state.settings.minChange}%</strong></div><div className="rule"><span>Position relevance</span><strong>≥ {state.settings.minWeight}%</strong></div><div className="rule"><span>New positions / full exits</span><strong>{state.settings.includeNew?"On":"Off"} / {state.settings.includeExits?"On":"Off"}</strong></div><p className="fine">Relevance uses the larger of prior and current non-option share-book weights.</p><button data-testid="edit-rules" className="text-link" onClick={()=>navigate("Preferences")}>Adjust your rules<ArrowRight size={15}/></button></section>
-            <section className="quiet-note"><Clock3 size={19}/><h2>A disclosure is a snapshot.</h2><p>Newly filed does not mean newly traded. Exact trade dates and motives are not supplied by these 13F comparisons.</p><LinkOut url="https://www.sec.gov/divisions/investment/13ffaq">SEC reporting guide</LinkOut></section>
-          </aside></div>
-        </>}
-        {view==="Watchlist"&&<>
-          <div className="watchlist-toolbar"><label className="searchbox"><Search size={17}/><input data-testid="search-watchlist" aria-label="Search watchlist" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find an investor"/></label><span>{investors.filter(i=>!i.paused).length} unpaused · {investors.filter(i=>i.priority).length} priority</span></div>
-          <div className="watchlist-grid">{investors.filter(i=>`${i.name} ${i.firm}`.toLowerCase().includes(search.toLowerCase())).map(i=>{
-            const c=data.coverage.find(c=>c.investorId===i.id);
-            return <article className={`investor-card ${i.paused?"paused":""}`} data-testid={`investor-${i.id}`} key={i.id}><div className="investor-head"><span className="avatar">{initials(i.name)}</span><button disabled={mutation.isPending} data-testid={`star-${i.id}`} className={`icon-button ${i.priority?"starred":""}`} aria-label={`${i.priority?"Remove priority from":"Prioritize"} ${i.name}`} aria-pressed={i.priority} onClick={()=>updateInvestor(i.id,{priority:!i.priority})}><Star size={19} fill={i.priority?"currentColor":"none"}/></button></div><h2>{i.name}</h2><p>{i.firm}</p><div className="tags"><span className="tag neutral">{i.category==="13F"?"Institutional 13F":i.category==="Congress"?"Congressional":"Commentary"}</span><span className={`tag ${c?.status==="Compared"?"up":"neutral"}`}>{c?.status||"Source only"}</span>{i.paused&&<span className="tag neutral">Paused</span>}{i.muted&&<span className="tag neutral">Muted</span>}</div><div className="investor-footer"><LinkOut url={i.url}>Source</LinkOut><div className="actions"><button disabled={mutation.isPending} data-testid={`pause-${i.id}`} className="icon-button" title={i.paused?"Resume feed":"Pause feed"} aria-label={`${i.paused?"Resume":"Pause"} ${i.name}`} onClick={()=>updateInvestor(i.id,{paused:!i.paused})}>{i.paused?<Play size={16}/>:<Pause size={16}/>}</button><button disabled={mutation.isPending} data-testid={`mute-${i.id}`} className="icon-button" title={i.muted?"Unmute":"Mute feed"} aria-label={`${i.muted?"Unmute":"Mute"} ${i.name}`} onClick={()=>updateInvestor(i.id,{muted:!i.muted})}>{i.muted?<Volume2 size={16}/>:<VolumeX size={16}/>}</button><button disabled={mutation.isPending} data-testid={`remove-${i.id}`} className="icon-button" aria-label={`Remove ${i.name}`} onClick={()=>setRemoveId(i.id)}><Trash2 size={16}/></button></div></div></article>;
-          })}</div>
-          {state.investors.some(i=>i.removed)&&<section className="removed-list"><h2>Removed names</h2><p>History is retained. Restore a name anytime.</p>{state.investors.filter(i=>i.removed).map(i=><div key={i.id}><span>{i.name}</span><button data-testid={`restore-${i.id}`} className="button" disabled={mutation.isPending} onClick={()=>updateInvestor(i.id,{removed:false})}><RotateCcw size={15}/>Restore</button></div>)}</section>}
-          <div className="scope-line"><Info size={16}/><span>Adding a name saves its source and preferences. It does not automatically import filings.</span></div>
-        </>}
-        {view==="Cross-investor"&&<>
-          <div className="scope-line"><Info size={16}/><span>Same CUSIP · Same reporting quarter · Your current thresholds · Unpaused, unmuted names only</span></div><div className="feed-tools"><label className="searchbox"><Search size={17}/><input data-testid="search-overlap" aria-label="Search overlaps" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search security or CUSIP"/></label><select aria-label="Overlap pattern" data-testid="overlap-filter" value={overlapMode} onChange={e=>setOverlapMode(e.target.value)}>{["All patterns","Shared additions","Shared reductions","Opposing moves"].map(p=><option key={p}>{p}</option>)}</select></div>
-          <div className="overlap-grid">{groups.filter(g=>(overlapMode==="All patterns"||g.label===overlapMode)&&`${g.name} ${g.cusip}`.toLowerCase().includes(search.toLowerCase())).map(g=><section key={g.cusip} className="overlap-card"><div className="overlap-heading"><div><span className="section-label">{g.moves.length} INVESTORS</span><h2>{g.name}</h2><small>CUSIP {g.cusip}</small></div><span className="tag neutral">{g.label}</span></div>{g.moves.map(m=><button className="overlap-row" key={m.id} data-testid={`overlap-move-${m.id}`} onClick={()=>setSelected(m)}><span>{shortName(investorMap[m.investorId].name)}<small>{m.kind}</small></span><strong className={tone(m)}>{changeLabel(m)}</strong><ChevronRight size={15}/></button>)}</section>)}</div>
-          {!groups.some(g=>(overlapMode==="All patterns"||g.label===overlapMode)&&`${g.name} ${g.cusip}`.toLowerCase().includes(search.toLowerCase()))&&<div className="empty"><GitCompareArrows size={30}/><h2>No overlaps in this view</h2><p>Broaden the filters or lower your relevance threshold. Only imported, qualifying changes are compared.</p></div>}
-        </>}
-        {view==="Sources"&&<><div className="source-summary"><ShieldCheck size={22}/><div><h2>Source-backed. Snapshot-based.</h2><p>{data.filingCount} SEC documents imported across {data.coverage.filter(c=>c.status==="Compared").length} managers. Captured {data.observedAt}. No scheduled refresh or notification delivery is running.</p></div></div><div className="source-table">{investors.map(i=>{const c=data.coverage.find(c=>c.investorId===i.id);return <article key={i.id}><div><h2>{i.name}</h2><p>{i.firm}</p><span className={`tag ${c?.status==="Compared"?"up":"neutral"}`}>{c?.status||"Source only"}</span></div><div><p>{c?.reason||(i.category==="Congress"?"Household disclosures linked; transaction extraction not loaded. Ownership and trade direction must be checked in each report.":i.category==="Commentary"?"Commentary is not a verified holdings feed. No current Scion 13F comparison is implied.":"No filing comparison imported for this name.")}</p><div className="filing-links">{c?.filings.map(f=><LinkOut key={f.url} url={f.url}>{quarter(f.period)}{f.amended?" amendment":""} · filed {f.filed}</LinkOut>)}{(!c||!c.filings.length)&&<LinkOut url={i.url}>Open source record</LinkOut>}</div></div></article>})}</div><section className="methodology"><h2>How to read the research</h2><div className="method-grid"><div><h3>Changes, not trade receipts</h3><p>Share counts are matched by CUSIP and summed across reporting rows. New and full-exit labels mean appearance or disappearance from the compared non-option share tables, not a confirmed purchase or sale.</p></div><div><h3>A deliberately limited denominator</h3><p>Share-book weight is a position’s reported value divided by all imported non-option SH holdings in that filing. It is not total AUM, net exposure or cash allocation. Dollar trade sizes are not inferred.</p></div><div><h3>Options stay out of the signal</h3><p>Put/call rows and principal-amount positions are excluded. A reported-share exit can coexist with options exposure. A 13F does not report short stock positions.</p><LinkOut url="https://www.sec.gov/divisions/investment/13ffaq">SEC 13F FAQ</LinkOut></div><div><h3>What still requires judgment</h3><p>Splits, mergers, CUSIP changes, confidential holdings and reporting-scope changes can affect comparisons. Patterns are mechanical observations, not statements of investor intent. Check the source before acting.</p></div></div></section></>}
-        {view==="Preferences"&&<div className="preferences-layout"><SettingsForm settings={state.settings} busy={mutation.isPending} onSave={settings=>save({...state,settings})}/><aside><section className="rail-section"><div className="section-label"><BellOff size={17}/>DELIVERY STATUS</div><h2>Monitoring is not scheduled.</h2><p>This version is a research snapshot. Email, push alerts and recurring refreshes are not enabled.</p><div className="tag neutral">No notifications sent</div></section><section className="rail-section"><h2>Muted securities</h2><p>Muted securities stay in the source data.</p>{state.mutedSecurities.length===0?<span className="fine">Nothing muted.</span>:state.mutedSecurities.map(c=><div className="muted-row" key={c}><span>{data.moves.find(m=>m.cusip===c)?.company||c}</span><button disabled={mutation.isPending} data-testid={`unmute-security-${c}`} className="icon-button" aria-label={`Unmute ${c}`} onClick={()=>save({...state,mutedSecurities:state.mutedSecurities.filter(x=>x!==c)})}><Volume2 size={17}/></button></div>)}</section><section className="rail-section"><h2>Your workspace storage</h2><p>Watchlist, thresholds, saved items and mutes are stored server-side for this browser’s workspace. They survive reloads. This sandbox preview is not a permanent hosted service.</p></section></aside></div>}
-        <footer className="footer"><span>Filing Watch · Research, not trade instructions</span><span>Snapshot: November 17, 2026</span></footer>
-      </main>
+          <p>
+            Data checked {data.observedAt.slice(0,10)}
+            <br />
+            Not a live trade feed
+          </p>
+          <button
+            data-testid="view-coverage"
+            onClick={() => navigate("Sources")}
+          >
+            View data coverage
+            <ArrowUpRight size={16} />
+          </button>
+        </div>
+      </aside>
+      <div className="workspace">
+        <header className="topbar">
+          <div className="breadcrumb">
+            Research <ChevronRight size={14} />
+            <strong>{view}</strong>
+          </div>
+          <div className="top-meta">
+            <span>{quarter(data.period)} filing comparisons</span>
+            <span className="tiny-divider" />
+            <span className="private-label">
+              <ShieldCheck size={15} />
+              Private preview
+            </span>
+          </div>
+        </header>
+        <main id="main">
+          <div className="page-heading">
+            <div>
+              <div className="eyebrow">
+                {view === "Changes"
+                  ? "THE SIGNAL, NOT THE SIZE"
+                  : "YOUR RESEARCH DESK"}
+              </div>
+              <h1>
+                {view === "Changes"
+                  ? "Meaningful moves"
+                  : view === "Cross-investor"
+                    ? "Where investors converge"
+                    : view === "Watchlist"
+                      ? "Your investor watchlist"
+                      : view === "Sources"
+                        ? "Evidence & coverage"
+                        : "Make the signal yours"}
+              </h1>
+              <p>
+                {view === "Changes"
+                  ? "New positions. Full exits. Changes worth a closer look."
+                  : view === "Cross-investor"
+                    ? "Compare disclosed share changes, not assumed intentions."
+                    : view === "Watchlist"
+                      ? "Follow the names you care about. Change them anytime."
+                      : view === "Sources"
+                        ? "Know what’s included, when it was filed, and what’s missing."
+                        : "Tune your feed without changing the underlying research."}
+              </p>
+            </div>
+            {view === "Watchlist" ? (
+              <button
+                data-testid="add-investor"
+                className="primary"
+                onClick={() => setAddOpen(true)}
+              >
+                <Plus size={17} />
+                Add investor
+              </button>
+            ) : view === "Changes" ? (
+              <button
+                data-testid="edit-watchlist"
+                className="button"
+                onClick={() => navigate("Watchlist")}
+              >
+                <Users size={16} />
+                Edit watchlist
+              </button>
+            ) : null}
+          </div>
+          <SourceRefresh />
+          {notice && (
+            <div
+              role="status"
+              className={`notice ${mutation.isError ? "error" : ""}`}
+              data-testid="save-status"
+            >
+              {notice}
+              <button
+                aria-label="Dismiss notification"
+                data-testid="dismiss-notice"
+                onClick={() => setNotice("")}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
+          {view === "Changes" && (
+            <>
+              <div className="metrics-strip">
+                <div>
+                  <span>Following</span>
+                  <strong data-testid="metric-following">
+                    {investors.length}
+                    <small>names</small>
+                  </strong>
+                </div>
+                <div>
+                  <span>Filings compared</span>
+                  <strong>
+                    {compared}
+                    <small>managers</small>
+                  </strong>
+                </div>
+                <div>
+                  <span>Meaningful changes</span>
+                  <strong data-testid="metric-moves">
+                    {eligible.length}
+                    <small>meet your rules</small>
+                  </strong>
+                </div>
+                <div>
+                  <span>Cross-investor signals</span>
+                  <strong>
+                    {groups.length}
+                    <small>shared securities</small>
+                  </strong>
+                </div>
+              </div>
+              <div className="scope-line">
+                <ShieldCheck size={16} />
+                <span>
+                  SEC-sourced snapshot · {quarter(data.previousPeriod)} →{" "}
+                  {quarter(data.period)} · Non-option shares only
+                </span>
+                <button
+                  data-testid="scope-details"
+                  onClick={() => navigate("Sources")}
+                >
+                  Scope & limitations
+                  <ArrowUpRight size={14} />
+                </button>
+              </div>
+              <div className="feed-layout">
+                <section className="feed-panel" aria-label="Changes feed">
+                  <div className="feed-tools">
+                    <label className="searchbox">
+                      <Search size={17} />
+                      <input
+                        data-testid="search-moves"
+                        aria-label="Search companies or investors"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Search company, investor or CUSIP"
+                      />
+                    </label>
+                    <button
+                      data-testid="toggle-saved"
+                      disabled={category==="Congress"||category==="Commentary"}
+                      className={`button ${savedOnly ? "active" : ""}`}
+                      aria-pressed={savedOnly}
+                      onClick={() => setSavedOnly(!savedOnly)}
+                    >
+                      <Bookmark
+                        size={16}
+                        fill={savedOnly ? "currentColor" : "none"}
+                      />
+                      Saved
+                    </button>
+                  </div>
+                  <div className="filter-row">
+                    <select
+                      data-testid="filter-investor"
+                      aria-label="Filter investor"
+                      value={investorFilter}
+                      onChange={(e) => {setInvestorFilter(e.target.value);const i=investorMap[e.target.value];if(i)setCategory(i.category==="13F"?"All sources":i.category);}}
+                    >
+                      <option value="all">All investors</option>
+                      {investors.map((i) => (
+                        <option key={i.id} value={i.id}>
+                          {shortName(i.name)}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      data-testid="filter-category"
+                      aria-label="Filter disclosure category"
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                    >
+                      <option value="All sources">Institutional 13F</option>
+                      <option value="Congress">Congressional</option>
+                      <option value="Commentary">Commentary</option>
+                    </select>
+                    <select
+                      data-testid="sort-moves"
+                      disabled={category==="Congress"||category==="Commentary"}
+                      aria-label="Sort moves"
+                      value={sort}
+                      onChange={(e) => setSort(e.target.value)}
+                    >
+                      <option value="relevance">Position relevance</option>
+                      <option value="change">Share change</option>
+                      <option value="recent">Recently filed</option>
+                    </select>
+                  </div>
+                  <div className="move-tabs" aria-label="Move types">
+                    {[
+                      "All moves",
+                      "New position",
+                      "Full exit",
+                      "Addition",
+                      "Reduction",
+                      "Patterns",
+                    ].map((k) => (
+                      <button
+                        key={k}
+                        disabled={category==="Congress"||category==="Commentary"}
+                        data-testid={`kind-${k}`}
+                        aria-pressed={kind === k}
+                        className={kind === k ? "selected" : ""}
+                        onClick={() => setKind(k)}
+                      >
+                        {k === "New position"
+                          ? "New positions"
+                          : k === "Full exit"
+                            ? "Full exits"
+                            : k}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="result-line">
+                    <span data-testid="result-count">
+                      {category==="Congress"?"Household transactions":category==="Commentary"?"Public commentary":`${filtered.length} qualifying changes`}
+                    </span>
+                    <span>Share count, not price movement</span>
+                  </div>
+                  {category==="Congress"?<CongressFeed data={data.congress} investors={investors} search={search} filter={investorFilter}/>:category==="Commentary"?<CommentaryFeed data={data.commentary} search={search} enabled={investors.some(i=>i.id==="burry"&&!i.paused&&!i.muted)&&(investorFilter==="all"||investorFilter==="burry")}/>:filtered.length === 0 ? (
+                    <div className="empty">
+                      <ListFilter size={30} />
+                      <h2>
+                        {savedOnly
+                            ? "Your research shortlist starts here"
+                            : "No changes match these filters"}
+                      </h2>
+                      <p>
+                        {savedOnly
+                            ? "Save a change with the bookmark button to revisit it here."
+                            : "Try another investor or adjust your thresholds. An empty feed is not proof of no trading activity."}
+                      </p>
+                      <button
+                        className="button"
+                        data-testid="reset-filters"
+                        onClick={() => {
+                          setSearch("");
+                          setKind("All moves");
+                          setInvestorFilter("all");
+                          setCategory("All sources");
+                          setSavedOnly(false);
+                        }}
+                      >
+                        Reset filters
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="move-list">
+                      {filtered.slice(0, limit).map((m) => (
+                        <article
+                          className="move-card"
+                          key={m.id}
+                          data-testid={`move-${m.id}`}
+                        >
+                          <div className="move-top">
+                            <div className="investor-byline">
+                              <span className="mini-initial">
+                                {initials(investorMap[m.investorId].name)}
+                              </span>
+                              {shortName(investorMap[m.investorId].name)}
+                              <span className="source-type">13F</span>
+                            </div>
+                            <button
+                              disabled={mutation.isPending}
+                              data-testid={`save-${m.id}`}
+                              aria-label={`${state.saved.includes(m.id) ? "Unsave" : "Save"} ${m.company}`}
+                              className={`icon-button ${state.saved.includes(m.id) ? "bookmarked" : ""}`}
+                              onClick={() => toggleSaved(m)}
+                            >
+                              <Bookmark
+                                size={18}
+                                fill={
+                                  state.saved.includes(m.id)
+                                    ? "currentColor"
+                                    : "none"
+                                }
+                              />
+                            </button>
+                          </div>
+                          <button
+                            className="move-open"
+                            data-testid={`open-${m.id}`}
+                            onClick={() => setSelected(m)}
+                          >
+                            <div>
+                              <h2>{m.company}</h2>
+                              <span className="security-class">
+                                {m.securityClass} · CUSIP {m.cusip}
+                              </span>
+                            </div>
+                            <div className={`move-delta ${tone(m)}`}>
+                              <strong>{changeLabel(m)}</strong>
+                              <span>reported shares</span>
+                            </div>
+                          </button>
+                          <div className="move-bottom">
+                            <div className="tags">
+                              <span className={`tag ${tone(m)}`}>
+                                {tone(m) === "up" ? (
+                                  <ArrowUpRight size={13} />
+                                ) : (
+                                  <ArrowDownRight size={13} />
+                                )}{" "}
+                                {m.kind}
+                              </span>
+                              {m.pattern && (
+                                <span className="tag neutral">{m.pattern}</span>
+                              )}
+                              {!!m.reviewReasons?.length&&<span className="tag neutral">Review required</span>}
+                            </div>
+                            <span className="weight-label">
+                              {pct(
+                                m.kind === "Full exit"
+                                  ? m.weightBefore
+                                  : m.weightAfter,
+                              )}{" "}
+                              <span>
+                                {m.kind === "Full exit" ? "prior" : "current"}{" "}
+                                share-book weight
+                              </span>
+                            </span>
+                          </div>
+                          <div className="move-evidence">
+                            <span>
+                              <Check size={13} /> Filing-derived · Filed{" "}
+                              {m.filed}
+                            </span>
+                            <button
+                              data-testid={`detail-${m.id}`}
+                              onClick={() => setSelected(m)}
+                            >
+                              View evidence
+                              <ArrowRight size={14} />
+                            </button>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                  {filtered.length > limit && (
+                    <button
+                      className="load-more"
+                      data-testid="load-more"
+                      onClick={() => setLimit(limit + 25)}
+                    >
+                      Show 25 more{" "}
+                      <span>({filtered.length - limit} remaining)</span>
+                    </button>
+                  )}
+                </section>
+                <aside className="context-rail">
+                  <section className="rail-section">
+                    <div className="section-label">
+                      <GitCompareArrows size={16} />
+                      CROSS-INVESTOR RADAR
+                    </div>
+                    <h2>Look for the overlap.</h2>
+                    <p>
+                      Shared changes can be a useful starting point, not a
+                      consensus recommendation.
+                    </p>
+                    {groups.slice(0, 3).map((g) => (
+                      <button
+                        className="radar-row"
+                        key={g.cusip}
+                        data-testid={`radar-${g.cusip}`}
+                        onClick={() => {
+                          navigate("Cross-investor");
+                          setSearch(g.name);
+                        }}
+                      >
+                        <span>
+                          <strong>{g.name}</strong>
+                          <small>
+                            {g.moves.length} investors · {g.label}
+                          </small>
+                        </span>
+                        <ChevronRight size={16} />
+                      </button>
+                    ))}
+                    <button
+                      className="text-link"
+                      data-testid="all-overlaps"
+                      onClick={() => navigate("Cross-investor")}
+                    >
+                      Explore all overlaps
+                      <ArrowRight size={15} />
+                    </button>
+                  </section>
+                  <section className="rail-section">
+                    <div className="section-label">
+                      <SlidersHorizontal size={16} />
+                      YOUR SIGNAL RULES
+                    </div>
+                    <div className="rule">
+                      <span>Share-count change</span>
+                      <strong>≥ {state.settings.minChange}%</strong>
+                    </div>
+                    <div className="rule">
+                      <span>Position relevance</span>
+                      <strong>≥ {state.settings.minWeight}%</strong>
+                    </div>
+                    <div className="rule">
+                      <span>New positions / full exits</span>
+                      <strong>
+                        {state.settings.includeNew ? "On" : "Off"} /{" "}
+                        {state.settings.includeExits ? "On" : "Off"}
+                      </strong>
+                    </div>
+                    <p className="fine">
+                      Relevance uses the larger of prior and current non-option
+                      share-book weights.
+                    </p>
+                    <button
+                      data-testid="edit-rules"
+                      className="text-link"
+                      onClick={() => navigate("Preferences")}
+                    >
+                      Adjust your rules
+                      <ArrowRight size={15} />
+                    </button>
+                  </section>
+                  <section className="quiet-note">
+                    <Clock3 size={19} />
+                    <h2>A disclosure is a snapshot.</h2>
+                    <p>
+                      Newly filed does not mean newly traded. Exact trade dates
+                      and motives are not supplied by these 13F comparisons.
+                    </p>
+                    <LinkOut url="https://www.sec.gov/divisions/investment/13ffaq">
+                      SEC reporting guide
+                    </LinkOut>
+                  </section>
+                </aside>
+              </div>
+            </>
+          )}
+          {view === "Watchlist" && (
+            <>
+              <div className="watchlist-toolbar">
+                <label className="searchbox">
+                  <Search size={17} />
+                  <input
+                    data-testid="search-watchlist"
+                    aria-label="Search watchlist"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Find an investor"
+                  />
+                </label>
+                <span>
+                  {investors.filter((i) => !i.paused).length} unpaused ·{" "}
+                  {investors.filter((i) => i.priority).length} priority
+                </span>
+              </div>
+              <div className="watchlist-grid">
+                {investors
+                  .filter((i) =>
+                    `${i.name} ${i.firm}`
+                      .toLowerCase()
+                      .includes(search.toLowerCase()),
+                  )
+                  .map((i) => {
+                    const c = data.coverage.find((c) => c.investorId === i.id);
+                    return (
+                      <article
+                        className={`investor-card ${i.paused ? "paused" : ""}`}
+                        data-testid={`investor-${i.id}`}
+                        key={i.id}
+                      >
+                        <div className="investor-head">
+                          <span className="avatar">{initials(i.name)}</span>
+                          <button
+                            disabled={mutation.isPending}
+                            data-testid={`star-${i.id}`}
+                            className={`icon-button ${i.priority ? "starred" : ""}`}
+                            aria-label={`${i.priority ? "Remove priority from" : "Prioritize"} ${i.name}`}
+                            aria-pressed={i.priority}
+                            onClick={() =>
+                              updateInvestor(i.id, { priority: !i.priority })
+                            }
+                          >
+                            <Star
+                              size={19}
+                              fill={i.priority ? "currentColor" : "none"}
+                            />
+                          </button>
+                        </div>
+                        <h2>{i.name}</h2>
+                        <p>{i.firm}</p>
+                        <div className="tags">
+                          <span className="tag neutral">
+                            {i.category === "13F"
+                              ? "Institutional 13F"
+                              : i.category === "Congress"
+                                ? "Congressional"
+                                : "Commentary"}
+                          </span>
+                          <span
+                            className={`tag ${c?.status === "Compared" ? "up" : "neutral"}`}
+                          >
+                            {c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?data.congress.trades.some(t=>t.investorId===i.id)?"Transactions + review":"Reports need review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
+                          </span>
+                          {i.paused && (
+                            <span className="tag neutral">Paused</span>
+                          )}
+                          {i.muted && (
+                            <span className="tag neutral">Muted</span>
+                          )}
+                        </div>
+                        <div className="investor-footer">
+                          <LinkOut url={i.id==="burry"?"https://michaeljburry.substack.com/":i.url}>Source</LinkOut>
+                          <div className="actions">
+                            <ImportButton id={i.id}/>
+                            <button
+                              disabled={mutation.isPending}
+                              data-testid={`pause-${i.id}`}
+                              className="icon-button"
+                              title={i.paused ? "Resume feed" : "Pause feed"}
+                              aria-label={`${i.paused ? "Resume" : "Pause"} ${i.name}`}
+                              onClick={() =>
+                                updateInvestor(i.id, { paused: !i.paused })
+                              }
+                            >
+                              {i.paused ? (
+                                <Play size={16} />
+                              ) : (
+                                <Pause size={16} />
+                              )}
+                            </button>
+                            <button
+                              disabled={mutation.isPending}
+                              data-testid={`mute-${i.id}`}
+                              className="icon-button"
+                              title={i.muted ? "Unmute" : "Mute feed"}
+                              aria-label={`${i.muted ? "Unmute" : "Mute"} ${i.name}`}
+                              onClick={() =>
+                                updateInvestor(i.id, { muted: !i.muted })
+                              }
+                            >
+                              {i.muted ? (
+                                <Volume2 size={16} />
+                              ) : (
+                                <VolumeX size={16} />
+                              )}
+                            </button>
+                            <button
+                              disabled={mutation.isPending}
+                              data-testid={`remove-${i.id}`}
+                              className="icon-button"
+                              aria-label={`Remove ${i.name}`}
+                              onClick={() => setRemoveId(i.id)}
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+              </div>
+              {state.investors.some((i) => i.removed) && (
+                <section className="removed-list">
+                  <h2>Removed names</h2>
+                  <p>History is retained. Restore a name anytime.</p>
+                  {state.investors
+                    .filter((i) => i.removed)
+                    .map((i) => (
+                      <div key={i.id}>
+                        <span>{i.name}</span>
+                        <button
+                          data-testid={`restore-${i.id}`}
+                          className="button"
+                          disabled={mutation.isPending}
+                          onClick={() =>
+                            updateInvestor(i.id, { removed: false })
+                          }
+                        >
+                          <RotateCcw size={15} />
+                          Restore
+                        </button>
+                      </div>
+                    ))}
+                </section>
+              )}
+              <div className="scope-line">
+                <Info size={16} />
+                <span>
+                  New institutional names start a SEC import automatically. Use
+                  the refresh icon to retry; existing results are retained if a source fails.
+                </span>
+              </div>
+            </>
+          )}
+          {view === "Cross-investor" && (
+            <>
+              <div className="scope-line">
+                <Info size={16} />
+                <span>
+                  Same CUSIP · Same reporting quarter · Your current thresholds
+                  · Unpaused, unmuted names only
+                </span>
+              </div>
+              <div className="feed-tools">
+                <label className="searchbox">
+                  <Search size={17} />
+                  <input
+                    data-testid="search-overlap"
+                    aria-label="Search overlaps"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search security or CUSIP"
+                  />
+                </label>
+                <select
+                  aria-label="Overlap pattern"
+                  data-testid="overlap-filter"
+                  value={overlapMode}
+                  onChange={(e) => setOverlapMode(e.target.value)}
+                >
+                  {[
+                    "All patterns",
+                    "Shared additions",
+                    "Shared reductions",
+                    "Opposing moves",
+                  ].map((p) => (
+                    <option key={p}>{p}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="overlap-grid">
+                {groups
+                  .filter(
+                    (g) =>
+                      (overlapMode === "All patterns" ||
+                        g.label === overlapMode) &&
+                      `${g.name} ${g.cusip}`
+                        .toLowerCase()
+                        .includes(search.toLowerCase()),
+                  )
+                  .map((g) => (
+                    <section key={g.cusip} className="overlap-card">
+                      <div className="overlap-heading">
+                        <div>
+                          <span className="section-label">
+                            {g.moves.length} INVESTORS
+                          </span>
+                          <h2>{g.name}</h2>
+                          <small>CUSIP {g.cusip}</small>
+                        </div>
+                        <span className="tag neutral">{g.label}</span>
+                      </div>
+                      {g.moves.map((m) => (
+                        <button
+                          className="overlap-row"
+                          key={m.id}
+                          data-testid={`overlap-move-${m.id}`}
+                          onClick={() => setSelected(m)}
+                        >
+                          <span>
+                            {shortName(investorMap[m.investorId].name)}
+                            <small>{m.kind}</small>
+                          </span>
+                          <strong className={tone(m)}>{changeLabel(m)}</strong>
+                          <ChevronRight size={15} />
+                        </button>
+                      ))}
+                    </section>
+                  ))}
+              </div>
+              {!groups.some(
+                (g) =>
+                  (overlapMode === "All patterns" || g.label === overlapMode) &&
+                  `${g.name} ${g.cusip}`
+                    .toLowerCase()
+                    .includes(search.toLowerCase()),
+              ) && (
+                <div className="empty">
+                  <GitCompareArrows size={30} />
+                  <h2>No overlaps in this view</h2>
+                  <p>
+                    Broaden the filters or lower your relevance threshold. Only
+                    imported, qualifying changes are compared.
+                  </p>
+                </div>
+              )}
+            </>
+          )}
+          {view === "Sources" && (
+            <>
+              <div className="source-summary">
+                <ShieldCheck size={22} />
+                <div>
+                  <h2>Source-backed. Snapshot-based.</h2>
+                  <p>
+                    {data.coverage.filter(c=>c.status==="Compared"&&investors.some(i=>i.id===c.investorId)).reduce((n,c)=>n+c.filings.length,0)} SEC documents imported across{" "}
+                    {
+                      data.coverage.filter((c) => c.status === "Compared"&&investors.some(i=>i.id===c.investorId))
+                        .length
+                    }{" "}
+                    managers. Last data check {data.observedAt.slice(0,10)}. Manual refresh is enabled; no scheduled refresh
+                    or notification delivery is running.
+                  </p>
+                </div>
+              </div>
+              <div className="source-table">
+                {investors.map((i) => {
+                  const c = data.coverage.find((c) => c.investorId === i.id);
+                  return (
+                    <article key={i.id}>
+                      <div>
+                        <h2>{i.name}</h2>
+                        <p>{i.firm}</p>
+                        <span
+                          className={`tag ${c?.status === "Compared" ? "up" : "neutral"}`}
+                        >
+                          {c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?"PTR coverage / review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
+                        </span>
+                      </div>
+                      <div>
+                        <p>
+                          {c?.reason ||
+                            (i.category === "Congress"
+                              ? "Official PTR reports are indexed separately. Select Congressional in the Changes source filter for parsed transactions and explicit review-needed reports. Scanned/ambiguous records are not promoted to verified trades."
+                              : i.category === "Commentary"
+                                ? "Commentary is not a verified holdings feed. No current Scion 13F comparison is implied."
+                                : "No filing comparison imported for this name.")}
+                        </p>
+                        <div className="filing-links">
+                          {c?.filings.map((f) => (
+                            <LinkOut key={f.url} url={f.url}>
+                              {quarter(f.period)}
+                              {f.amended ? " amendment" : ""} · filed {f.filed}
+                            </LinkOut>
+                          ))}
+                          {(!c || !c.filings.length) && (
+                            <LinkOut url={i.id==="burry"?"https://michaeljburry.substack.com/":i.url}>Open source record</LinkOut>
+                          )}
+                          {i.category==="Congress"&&data.congress?.reports.filter(r=>r.investorId===i.id).map(r=><LinkOut key={r.reportId} url={r.url}>Filed {r.filed} · {r.status} · {r.rows} rows</LinkOut>)}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+              <section className="methodology">
+                <h2>How to read the research</h2>
+                <div className="method-grid">
+                  <div>
+                    <h3>Changes, not trade receipts</h3>
+                    <p>
+                      Share counts are matched by CUSIP and summed across
+                      reporting rows. New and full-exit labels mean appearance
+                      or disappearance from the compared non-option share
+                      tables, not a confirmed purchase or sale.
+                    </p>
+                  </div>
+                  <div>
+                    <h3>A deliberately limited denominator</h3>
+                    <p>
+                      Share-book weight is a position’s reported value divided
+                      by all imported non-option SH holdings in that filing. It
+                      is not total AUM, net exposure or cash allocation. Dollar
+                      trade sizes are not inferred.
+                    </p>
+                  </div>
+                  <div>
+                    <h3>Options stay out of the signal</h3>
+                    <p>
+                      Put/call rows and principal-amount positions are excluded.
+                      A reported-share exit can coexist with options exposure. A
+                      13F does not report short stock positions.
+                    </p>
+                    <LinkOut url="https://www.sec.gov/divisions/investment/13ffaq">
+                      SEC 13F FAQ
+                    </LinkOut>
+                  </div>
+                  <div>
+                    <h3>What still requires judgment</h3>
+                    <p>
+                      Splits, mergers, CUSIP changes, confidential holdings and
+                      reporting-scope changes can affect comparisons. Patterns
+                      are mechanical observations, not statements of investor
+                      intent. Check the source before acting.
+                    </p>
+                  </div>
+                </div>
+              </section>
+            </>
+          )}
+          {view === "Preferences" && (
+            <div className="preferences-layout">
+              <SettingsForm
+                settings={state.settings}
+                busy={mutation.isPending}
+                onSave={(settings) => save({ ...state, settings })}
+              />
+              <aside>
+                <BackupControls busy={mutation.isPending} onRestore={restored=>save(restored)}/>
+                <section className="rail-section">
+                  <div className="section-label">
+                    <BellOff size={17} />
+                    DELIVERY STATUS
+                  </div>
+                  <h2>Monitoring is not scheduled.</h2>
+                  <p>
+                    Refresh sources checks the official feeds now. A durable
+                    schedule and its notification timing still need to be configured.
+                  </p>
+                  <div className="tag neutral">No notifications sent</div>
+                </section>
+                <section className="rail-section">
+                  <h2>Muted securities</h2>
+                  <p>Muted securities stay in the source data.</p>
+                  {state.mutedSecurities.length === 0 ? (
+                    <span className="fine">Nothing muted.</span>
+                  ) : (
+                    state.mutedSecurities.map((c) => (
+                      <div className="muted-row" key={c}>
+                        <span>
+                          {data.moves.find((m) => m.cusip === c)?.company || c}
+                        </span>
+                        <button
+                          disabled={mutation.isPending}
+                          data-testid={`unmute-security-${c}`}
+                          className="icon-button"
+                          aria-label={`Unmute ${c}`}
+                          onClick={() =>
+                            save({
+                              ...state,
+                              mutedSecurities: state.mutedSecurities.filter(
+                                (x) => x !== c,
+                              ),
+                            })
+                          }
+                        >
+                          <Volume2 size={17} />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </section>
+                <section className="rail-section">
+                  <h2>Your workspace storage</h2>
+                  <p>
+                    Watchlist, thresholds, saved items and mutes are stored
+                    server-side for this browser’s workspace. They survive
+                    reloads. This sandbox preview is not a permanent hosted
+                    service.
+                  </p>
+                </section>
+              </aside>
+            </div>
+          )}
+          <footer className="footer">
+            <span>Filing Watch · Research, not trade instructions</span>
+            <span>Data check: {data.observedAt.slice(0,10)}</span>
+          </footer>
+        </main>
+      </div>
+      <Dialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
+        <DialogContent className="evidence-dialog">
+          {selected && (
+            <>
+              <DialogTitle>{selected.company}</DialogTitle>
+              <DialogDescription>
+                {investorMap[selected.investorId]?.name} ·{" "}
+                {selected.securityClass} · CUSIP {selected.cusip}
+              </DialogDescription>
+              <div className="tags">
+                <span className={`tag ${tone(selected)}`}>{selected.kind}</span>
+                <span className="tag neutral">Filing-derived</span>
+                {selected.pattern && (
+                  <span className="tag neutral">{selected.pattern}</span>
+                )}
+              </div>
+              <div className="detail-numbers">
+                <div>
+                  <span>Previous shares</span>
+                  <strong>{num(selected.previous)}</strong>
+                </div>
+                <ArrowRight size={20} />
+                <div>
+                  <span>Current shares</span>
+                  <strong>{num(selected.current)}</strong>
+                </div>
+              </div>
+              <div className="detail-callout">
+                <h3>Why it was flagged</h3>
+                <p>
+                  {selected.kind === "New position"
+                    ? "Absent in the prior non-option share table; present in this one."
+                    : selected.kind === "Full exit"
+                      ? "Present in the prior non-option share table; absent in this one."
+                      : `Reported share count ${selected.change! > 0 ? "increased" : "decreased"} ${Math.abs(selected.change!).toFixed(1)}%.`}{" "}
+                  Position relevance is {pct(selected.relevance)} of the
+                  reported share book.
+                </p>
+              </div>
+              <p className="caveat"><Info size={16}/>{selected.optionContext}</p>
+              {!!selected.reviewReasons?.length&&<div className="review-warning"><h3>Review required</h3>{selected.reviewReasons.map(reason=><p key={reason}>{reason}</p>)}</div>}
+              <h3>Reported share history</h3>
+              <div className="history-bars">
+                {selected.history.map((h) => (
+                  <div key={h.period}>
+                    <span>{quarter(h.period)}</span>
+                    <div className="bar-track">
+                      <div
+                        style={{
+                          width: `${(h.shares / Math.max(...selected.history.map((x) => x.shares), 1)) * 100}%`,
+                        }}
+                      />
+                    </div>
+                    <strong>{num(h.shares)}</strong>
+                  </div>
+                ))}
+              </div>
+              <div className="detail-facts">
+                <div>
+                  <span>Reporting period</span>
+                  <strong>{selected.period}</strong>
+                </div>
+                <div>
+                  <span>Disclosure date</span>
+                  <strong>{selected.filed}</strong>
+                </div>
+                <div>
+                  <span>Exact trade dates</span>
+                  <strong>Not disclosed</strong>
+                </div>
+                <div>
+                  <span>Share-book weight</span>
+                  <strong>
+                    {pct(selected.weightBefore)} → {pct(selected.weightAfter)}
+                  </strong>
+                </div>
+              </div>
+              <h3>Original evidence</h3>
+              <div className="filing-links">
+                {selected.sources.map((s) => (
+                  <LinkOut key={s.url} url={s.url}>
+                    {s.label}
+                  </LinkOut>
+                ))}
+              </div>
+              <p className="caveat">
+                <Info size={16} />
+                Share-change calculations exclude options, shorts and other assets.
+                Option context is checked separately. Splits, corporate actions and reporting changes
+                have not been independently adjusted. This is not proof of trade
+                timing or motive.
+              </p>
+              <div className="dialog-actions">
+                <button
+                  data-testid="detail-save"
+                  disabled={mutation.isPending}
+                  className="primary"
+                  onClick={() => toggleSaved(selected)}
+                >
+                  <Bookmark size={16} />
+                  {state.saved.includes(selected.id)
+                    ? "Unsave change"
+                    : "Save for research"}
+                </button>
+                <button
+                  disabled={mutation.isPending}
+                  data-testid="mute-security"
+                  className="button"
+                  onClick={() => muteSecurity(selected)}
+                >
+                  <VolumeX size={16} />
+                  Mute security
+                </button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+      <InvestorForm
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        existing={state.investors}
+        busy={mutation.isPending}
+        onAdd={(i) => {
+          mutation.mutate(
+            { ...state, investors: [...state.investors, i] },
+            { onSuccess: () => setAddOpen(false) },
+          );
+        }}
+      />
+      <Dialog open={!!removeId} onOpenChange={(o) => !o && setRemoveId(null)}>
+        <DialogContent className="small-dialog">
+          <DialogTitle>Remove from your watchlist?</DialogTitle>
+          <DialogDescription>
+            {investorMap[removeId || ""]?.name} will disappear from your feed.
+            Their history will remain available if you restore them.
+          </DialogDescription>
+          <div className="dialog-actions">
+            <button
+              data-testid="cancel-remove"
+              className="button"
+              onClick={() => setRemoveId(null)}
+            >
+              Keep investor
+            </button>
+            <button
+              data-testid="confirm-remove"
+              className="danger-button"
+              disabled={mutation.isPending}
+              onClick={() => {
+                if (removeId) updateInvestor(removeId, { removed: true });
+                setRemoveId(null);
+              }}
+            >
+              Remove investor
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
-    <Dialog open={!!selected} onOpenChange={o=>!o&&setSelected(null)}><DialogContent className="evidence-dialog">{selected&&<><DialogTitle>{selected.company}</DialogTitle><DialogDescription>{investorMap[selected.investorId]?.name} · {selected.securityClass} · CUSIP {selected.cusip}</DialogDescription><div className="tags"><span className={`tag ${tone(selected)}`}>{selected.kind}</span><span className="tag neutral">Filing-derived</span>{selected.pattern&&<span className="tag neutral">{selected.pattern}</span>}</div><div className="detail-numbers"><div><span>Previous shares</span><strong>{num(selected.previous)}</strong></div><ArrowRight size={20}/><div><span>Current shares</span><strong>{num(selected.current)}</strong></div></div><div className="detail-callout"><h3>Why it was flagged</h3><p>{selected.kind==="New position"?"Absent in the prior non-option share table; present in this one.":selected.kind==="Full exit"?"Present in the prior non-option share table; absent in this one.":`Reported share count ${selected.change!>0?"increased":"decreased"} ${Math.abs(selected.change!).toFixed(1)}%.`} Position relevance is {pct(selected.relevance)} of the reported share book.</p></div><h3>Reported share history</h3><div className="history-bars">{selected.history.map(h=><div key={h.period}><span>{quarter(h.period)}</span><div className="bar-track"><div style={{width:`${h.shares/Math.max(...selected.history.map(x=>x.shares),1)*100}%`}}/></div><strong>{num(h.shares)}</strong></div>)}</div><div className="detail-facts"><div><span>Reporting period</span><strong>{selected.period}</strong></div><div><span>Disclosure date</span><strong>{selected.filed}</strong></div><div><span>Exact trade dates</span><strong>Not disclosed</strong></div><div><span>Share-book weight</span><strong>{pct(selected.weightBefore)} → {pct(selected.weightAfter)}</strong></div></div><h3>Original evidence</h3><div className="filing-links">{selected.sources.map(s=><LinkOut key={s.url} url={s.url}>{s.label}</LinkOut>)}</div><p className="caveat"><Info size={16}/>Reported shares only. Options, shorts and other assets are not captured here. Splits, corporate actions and reporting changes have not been independently adjusted. This is not proof of trade timing or motive.</p><div className="dialog-actions"><button data-testid="detail-save" disabled={mutation.isPending} className="primary" onClick={()=>toggleSaved(selected)}><Bookmark size={16}/>{state.saved.includes(selected.id)?"Unsave change":"Save for research"}</button><button disabled={mutation.isPending} data-testid="mute-security" className="button" onClick={()=>muteSecurity(selected)}><VolumeX size={16}/>Mute security</button></div></>}</DialogContent></Dialog>
-    <InvestorForm open={addOpen} onOpenChange={setAddOpen} existing={state.investors} busy={mutation.isPending} onAdd={i=>{mutation.mutate({...state,investors:[...state.investors,i]},{onSuccess:()=>setAddOpen(false)})}}/>
-    <Dialog open={!!removeId} onOpenChange={o=>!o&&setRemoveId(null)}><DialogContent className="small-dialog"><DialogTitle>Remove from your watchlist?</DialogTitle><DialogDescription>{investorMap[removeId||""]?.name} will disappear from your feed. Their history will remain available if you restore them.</DialogDescription><div className="dialog-actions"><button data-testid="cancel-remove" className="button" onClick={()=>setRemoveId(null)}>Keep investor</button><button data-testid="confirm-remove" className="danger-button" disabled={mutation.isPending} onClick={()=>{if(removeId)updateInvestor(removeId,{removed:true});setRemoveId(null)}}>Remove investor</button></div></DialogContent></Dialog>
-  </div>;
+  );
 }
 
-function InvestorForm({open,onOpenChange,existing,busy,onAdd}:{open:boolean;onOpenChange:(o:boolean)=>void;existing:Investor[];busy:boolean;onAdd:(i:Investor)=>void}){
-  const form=useForm({defaultValues:{name:"",firm:"",category:"13F",url:""}});
-  const [error,setError]=useState("");
-  useEffect(()=>{if(open){form.reset();setError("")}},[open]);
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="small-dialog"><DialogTitle>Add an investor</DialogTitle><DialogDescription>Save a name and its disclosure source. New sources require a separate import before changes appear.</DialogDescription><Form {...form}><form onSubmit={form.handleSubmit(v=>{
-    try{const u=new URL(v.url);if(u.protocol!=="https:")throw Error()}catch{setError("Enter a valid HTTPS source URL.");return}
-    if(existing.some(i=>i.name.toLowerCase()===v.name.trim().toLowerCase())){setError("This name already exists. Restore it if it was removed.");return}
-    onAdd({id:`custom-${Date.now()}`,name:v.name.trim(),firm:v.firm.trim(),category:v.category as Investor["category"],url:v.url.trim(),priority:false,paused:false,muted:false,removed:false});
-  })}><label className="field">Investor name<input data-testid="input-investor-name" maxLength={100} {...form.register("name",{required:true,minLength:2})} required minLength={2}/></label><label className="field">Firm or disclosure owner<input data-testid="input-investor-firm" {...form.register("firm",{required:true,minLength:2})} required minLength={2} maxLength={130}/></label><label className="field">Source category<select data-testid="input-investor-category" {...form.register("category")}><option value="13F">Institutional 13F</option><option value="Congress">Congressional disclosure</option><option value="Commentary">Public commentary</option></select></label><label className="field">Source URL<input data-testid="input-investor-url" type="url" {...form.register("url",{required:true})} required placeholder="https://…" maxLength={1500}/></label>{error&&<p role="alert" className="form-error">{error}</p>}<div className="dialog-actions"><button type="button" className="button" data-testid="cancel-add" onClick={()=>onOpenChange(false)}>Cancel</button><button type="submit" className="primary" data-testid="submit-investor" disabled={busy}>{busy?<Loader2 size={16}/>:<Plus size={16}/>}Add to watchlist</button></div></form></Form></DialogContent></Dialog>;
+function InvestorForm({
+  open,
+  onOpenChange,
+  existing,
+  busy,
+  onAdd,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  existing: Investor[];
+  busy: boolean;
+  onAdd: (i: Investor) => void;
+}) {
+  const form = useForm({
+    defaultValues: { name: "", firm: "", category: "13F", url: "" },
+  });
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (open) {
+      form.reset();
+      setError("");
+    }
+  }, [open]);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="small-dialog">
+        <DialogTitle>Add an investor</DialogTitle>
+        <DialogDescription>
+          Institutional names automatically start an import from an official SEC
+          URL containing its CIK. Other source categories remain source-only unless supported.
+        </DialogDescription>
+        <Form {...form}>
+          <form
+            onSubmit={form.handleSubmit((v) => {
+              try {
+                const u = new URL(v.url);
+                if (u.protocol !== "https:") throw Error();
+              } catch {
+                setError("Enter a valid HTTPS source URL.");
+                return;
+              }
+              if(v.category==="13F"){
+                const u=new URL(v.url);
+                const cik=u.searchParams.get("CIK")||u.searchParams.get("cik")||u.pathname.match(/\/data\/(\d+)\//)?.[1]||u.pathname.match(/CIK(\d+)\.json/)?.[1];
+                if(!["www.sec.gov","sec.gov","data.sec.gov"].includes(u.hostname)||!cik||!/^\d{1,10}$/.test(cik)){setError("Use an official SEC URL with a numeric CIK, such as its EDGAR company page.");return;}
+              }
+              if (
+                existing.some(
+                  (i) => i.name.toLowerCase() === v.name.trim().toLowerCase(),
+                )
+              ) {
+                setError(
+                  "This name already exists. Restore it if it was removed.",
+                );
+                return;
+              }
+              onAdd({
+                id: `custom-${Date.now()}`,
+                name: v.name.trim(),
+                firm: v.firm.trim(),
+                category: v.category as Investor["category"],
+                url: v.url.trim(),
+                priority: false,
+                paused: false,
+                muted: false,
+                removed: false,
+              });
+            })}
+          >
+            <label className="field">
+              Investor name
+              <input
+                data-testid="input-investor-name"
+                maxLength={100}
+                {...form.register("name", { required: true, minLength: 2 })}
+                required
+                minLength={2}
+              />
+            </label>
+            <label className="field">
+              Firm or disclosure owner
+              <input
+                data-testid="input-investor-firm"
+                {...form.register("firm", { required: true, minLength: 2 })}
+                required
+                minLength={2}
+                maxLength={130}
+              />
+            </label>
+            <label className="field">
+              Source category
+              <select
+                data-testid="input-investor-category"
+                {...form.register("category")}
+              >
+                <option value="13F">Institutional 13F</option>
+                <option value="Congress">Congressional disclosure</option>
+                <option value="Commentary">Public commentary</option>
+              </select>
+            </label>
+            <label className="field">
+              Source URL
+              <input
+                data-testid="input-investor-url"
+                type="url"
+                {...form.register("url", { required: true })}
+                required
+                placeholder="https://…"
+                maxLength={1500}
+              />
+            </label>
+            {error && (
+              <p role="alert" className="form-error">
+                {error}
+              </p>
+            )}
+            <div className="dialog-actions">
+              <button
+                type="button"
+                className="button"
+                data-testid="cancel-add"
+                onClick={() => onOpenChange(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="primary"
+                data-testid="submit-investor"
+                disabled={busy}
+              >
+                {busy ? <Loader2 size={16} /> : <Plus size={16} />}Add to
+                watchlist
+              </button>
+            </div>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
 }
-function SettingsForm({settings,busy,onSave}:{settings:Settings;busy:boolean;onSave:(s:Settings)=>void}){
-  const form=useForm<Settings>({defaultValues:settings});
-  useEffect(()=>{form.reset(settings)},[settings]);
-  return <section className="settings-panel"><div className="section-label">MEANINGFUL-MOVE THRESHOLDS</div><h2>Less noise. More intention.</h2><p>Additions and reductions must meet both thresholds. New positions and full exits use the relevance threshold only.</p><Form {...form}><form onSubmit={form.handleSubmit(onSave)}><label className="setting-field"><span><strong>Minimum share-count change</strong><small>Absolute percentage change from prior reported shares.</small></span><div className="number-field"><input data-testid="setting-change" aria-label="Minimum share count change percent" type="number" min={0} max={10000} step={1} required {...form.register("minChange",{valueAsNumber:true,min:0,max:10000,required:true})}/><span>%</span></div></label><label className="setting-field"><span><strong>Minimum position relevance</strong><small>Larger of prior and current non-option share-book weight.</small></span><div className="number-field"><input data-testid="setting-weight" aria-label="Minimum position relevance percent" type="number" min={0} max={100} step={0.1} required {...form.register("minWeight",{valueAsNumber:true,min:0,max:100,required:true})}/><span>%</span></div></label><label className="setting-field"><span><strong>Include new positions</strong><small>Newly reported shares, not necessarily a first-ever investment.</small></span><input className="check-input" data-testid="setting-new" type="checkbox" {...form.register("includeNew")}/></label><label className="setting-field"><span><strong>Include full exits</strong><small>No shares reported for the matched CUSIP in the current table.</small></span><input className="check-input" data-testid="setting-exits" type="checkbox" {...form.register("includeExits")}/></label><div className="dialog-actions"><button className="primary" data-testid="save-settings" type="submit" disabled={busy}><Check size={16}/>Save preferences</button><button className="button" data-testid="reset-settings" type="button" disabled={busy} onClick={()=>{form.reset({minChange:25,minWeight:1,includeNew:true,includeExits:true})}}>Reset fields</button></div></form></Form><p className="fine">Patterns use three imported quarters. Re-entry, reversal and consecutive-addition labels describe reported share counts only.</p></section>;
+function SettingsForm({
+  settings,
+  busy,
+  onSave,
+}: {
+  settings: Settings;
+  busy: boolean;
+  onSave: (s: Settings) => void;
+}) {
+  const form = useForm<Settings>({ defaultValues: settings });
+  useEffect(() => {
+    form.reset(settings);
+  }, [settings]);
+  return (
+    <section className="settings-panel">
+      <div className="section-label">MEANINGFUL-MOVE THRESHOLDS</div>
+      <h2>Less noise. More intention.</h2>
+      <p>
+        Additions and reductions must meet both thresholds. New positions and
+        full exits use the relevance threshold only.
+      </p>
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSave)}>
+          <label className="setting-field">
+            <span>
+              <strong>Minimum share-count change</strong>
+              <small>
+                Absolute percentage change from prior reported shares.
+              </small>
+            </span>
+            <div className="number-field">
+              <input
+                data-testid="setting-change"
+                aria-label="Minimum share count change percent"
+                type="number"
+                min={0}
+                max={10000}
+                step={1}
+                required
+                {...form.register("minChange", {
+                  valueAsNumber: true,
+                  min: 0,
+                  max: 10000,
+                  required: true,
+                })}
+              />
+              <span>%</span>
+            </div>
+          </label>
+          <label className="setting-field">
+            <span>
+              <strong>Minimum position relevance</strong>
+              <small>
+                Larger of prior and current non-option share-book weight.
+              </small>
+            </span>
+            <div className="number-field">
+              <input
+                data-testid="setting-weight"
+                aria-label="Minimum position relevance percent"
+                type="number"
+                min={0}
+                max={100}
+                step={0.1}
+                required
+                {...form.register("minWeight", {
+                  valueAsNumber: true,
+                  min: 0,
+                  max: 100,
+                  required: true,
+                })}
+              />
+              <span>%</span>
+            </div>
+          </label>
+          <label className="setting-field">
+            <span>
+              <strong>Include new positions</strong>
+              <small>
+                Newly reported shares, not necessarily a first-ever investment.
+              </small>
+            </span>
+            <input
+              className="check-input"
+              data-testid="setting-new"
+              type="checkbox"
+              {...form.register("includeNew")}
+            />
+          </label>
+          <label className="setting-field">
+            <span>
+              <strong>Include full exits</strong>
+              <small>
+                No shares reported for the matched CUSIP in the current table.
+              </small>
+            </span>
+            <input
+              className="check-input"
+              data-testid="setting-exits"
+              type="checkbox"
+              {...form.register("includeExits")}
+            />
+          </label>
+          <label className="setting-field"><span><strong>Include review-needed changes</strong><small>Possible splits and CUSIP changes are hidden by default, not automatically adjusted.</small></span><input className="check-input" data-testid="setting-review" type="checkbox" {...form.register("includeReview")}/></label>
+          <div className="dialog-actions">
+            <button
+              className="primary"
+              data-testid="save-settings"
+              type="submit"
+              disabled={busy}
+            >
+              <Check size={16} />
+              Save preferences
+            </button>
+            <button
+              className="button"
+              data-testid="reset-settings"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                form.reset({
+                  minChange: 25,
+                  minWeight: 1,
+                  includeNew: true,
+                  includeExits: true,
+                  includeReview: false,
+                });
+              }}
+            >
+              Reset fields
+            </button>
+          </div>
+        </form>
+      </Form>
+      <p className="fine">
+        Patterns use three imported quarters. Re-entry, reversal and
+        consecutive-addition labels describe reported share counts only.
+      </p>
+    </section>
+  );
 }
 export default App;
