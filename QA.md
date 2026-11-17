@@ -45,4 +45,14 @@ The existing five-view layout, original 15-name watchlist, significance rules an
 - Newly added unsupported Congress/commentary sources remain source-only.
 - No recurring monitor or notifications have been activated.
 - Permanent app hosting still requires a deployment decision.
-- Hosted-preview retest is recorded after deployment; the outer Perplexity authentication/human-check wrapper is outside app control.
+- The outer Perplexity authentication/human-check wrapper is outside app control.
+
+## Hosted retest
+
+The same Filing Watch app asset was updated, not replaced with a new app. In a fresh browser context, the deployment-provided signed preview loaded the new version and confirmed managed storage.
+
+- Hosted threshold save/reload and confirmed backup restore passed; the pre-test workspace was restored.
+- Hosted source popups opened the expected SEC filing, official House PDF and first-party Burry article.
+- A sandboxed opaque-origin iframe loaded the app and passed backup download/restore.
+- No runtime errors were recorded in the hosted app context.
+- The canonical outer Perplexity URL still returned a “Just a moment…” human-check page in the unauthenticated test browser. This was not represented as repaired.
