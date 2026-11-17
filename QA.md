@@ -28,3 +28,11 @@
 - All five views inspected at desktop and 375px with no page overflow. Settled mobile evidence and add dialogs, scrolling evidence actions, and a short desktop window inspected.
 - No runtime page errors observed during these checks.
 - Hosted-preview checks are performed after deployment.
+
+## Hosted signoff
+- Deployed app: Filing Watch, asset `6b03cbaf-0cdc-4e09-b8c7-7e9377464075`.
+- Deployed signed-preview route tested in a fresh browser context: backend reads, bookmark write/reload, evidence popup, threshold write/reload and reset all pass.
+- Opaque sandbox iframe tested: backend reads, priority toggle and reverse toggle, iframe reload and SEC-source popup all pass.
+- No app runtime errors observed in hosted testing. The outer Perplexity app page presented a Cloudflare check to the unauthenticated test browser; app testing used the deployment-provided signed preview route.
+- Local exploratory tests additionally cover all-compared-names-paused empty state and resume cycle, priority/mute reversal, failed-load state and successful retry.
+- Default thresholds and watchlist restored after tests. No recurring monitor or notifications configured.
