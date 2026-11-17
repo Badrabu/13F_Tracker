@@ -1,6 +1,6 @@
 # Filing Watch
 
-A research dashboard with the original React/Express layout preserved. Visitor workspaces and imported sources now persist in the user's Supabase project, **13F dashboard**; the running app is still a private sandbox preview, not permanent hosting.
+A research dashboard with the original React/Express layout preserved. Visitor workspaces and imported sources now persist in the user's Supabase project, **13F dashboard**; the app is published at https://f13watch.pplx.app (set visibility to private in the Publish settings).
 
 ## Run and verify
 
@@ -17,6 +17,8 @@ npm start
 Deploy `dist/public` while the backend listens on port 5000. The preview host resolves `__PORT_5000__` and supplies `X-Visitor-Id`; visitor identity must not be accepted from arbitrary untrusted clients on a separately hosted server.
 
 ## Storage and recovery
+
+- Setup on a new machine: `npm ci`, copy `.env.example` to `.env` and fill it in, then `npm run dev`. Database schema: `supabase/migrations/` (replace the token-hash placeholder before applying to a new project).
 
 - Server-only `.env`: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `FILING_WATCH_DB_TOKEN`. Never commit or expose the backend token in browser code.
 - `public.filing_watch_records` uses RLS with no direct anonymous table access. A narrowly scoped security-definer RPC requires a random backend token, checked against its SHA-256 digest in a private schema.
