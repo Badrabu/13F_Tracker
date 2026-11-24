@@ -6,6 +6,7 @@ import { loadResearch } from "./research";
 import { gzipSync } from "node:zlib";
 import { refreshState,runRefresh,cikFromUrl,writeJson,stateFile,recoverInterruptedRefreshes } from "./ingest";
 import {managedStorage,durableGet,hydrateSources} from "./durable";
+import {searchSec} from "./secSearch";
 function visitor(req:Request):string{
   const id=req.get("X-Visitor-Id");
   if(id)return id.slice(0,200);
@@ -39,6 +40,14 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
    const {status,job}=await runRefresh(id,state.investors,only);
    job.finally(()=>cache.clear());
    res.status(202).json(status);
+ });
+ const searchGate=new Map<string,number>();
+ app.get("/api/sec-search",async(req,res)=>{
+   const id=visitor(req),q=String(req.query.q||"");
+   if(q.length>120)return res.status(400).json({message:"Search is too long."});
+   const now=Date.now();if(now-(searchGate.get(id)||0)<500)return res.status(429).json({message:"Searching too quickly. Pause a moment and try again."});
+   searchGate.set(id,now);if(searchGate.size>500)searchGate.clear();
+   try{res.json({results:await searchSec(q)});}catch(e:any){res.status(e.status||502).json({message:e.message||"SEC search failed."});}
  });
  app.get("/api/storage",async(_req,res)=>{if(managedStorage)await durableGet("system","health");res.json({mode:managedStorage?"managed":"local"});});
  app.get("/api/workspace",async(req,res)=>res.json(await storage.getWorkspace(visitor(req))));

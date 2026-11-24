@@ -1384,6 +1384,11 @@ function Dashboard() {
   );
 }
 
+type SecMatch={cik:string;entity:string;latest13F:{period:string;filed:string;form:string}|null};
+const cikOf=(url:string)=>{try{const u=new URL(url);const raw=u.searchParams.get("CIK")||u.searchParams.get("cik")||u.pathname.match(/\/data\/(\d+)\//)?.[1]||u.pathname.match(/CIK(\d+)\.json/)?.[1];return raw&&/^\d{1,10}$/.test(raw)?String(Number(raw)):null;}catch{return null;}};
+const SUFFIX=new Set(["LLC","LP","L.P.","LTD","LTD.","INC","INC.","CO","CO.","PLC","AG","SA","NV","II","III","IV","LLP"]);
+const niceName=(s:string)=>s.split(/\s+/).map(w=>SUFFIX.has(w.toUpperCase().replace(/,$/,""))?w.toUpperCase():w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join(" ");
+const quarterOf=(d:string)=>{const [y,m]=d.split("-");return `Q${Math.ceil(Number(m)/3)} ${y}`;};
 function InvestorForm({
   open,
   onOpenChange,
@@ -1397,24 +1402,112 @@ function InvestorForm({
   busy: boolean;
   onAdd: (i: Investor) => void;
 }) {
-  const form = useForm({
-    defaultValues: { name: "", firm: "", category: "13F", url: "" },
-  });
+  const [mode, setMode] = useState<"sec" | "other">("sec");
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SecMatch[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searched, setSearched] = useState("");
+  const [picked, setPicked] = useState<SecMatch | null>(null);
+  const [display, setDisplay] = useState("");
   const [error, setError] = useState("");
+  const form = useForm({
+    defaultValues: { name: "", firm: "", category: "Congress", url: "" },
+  });
   useEffect(() => {
     if (open) {
       form.reset();
-      setError("");
+      setMode("sec"); setQuery(""); setResults([]); setPicked(null); setDisplay(""); setError(""); setSearched("");
     }
   }, [open]);
+  useEffect(() => {
+    const q = query.trim();
+    if (mode !== "sec" || picked || (q.length < 3 && !/^\d{1,10}$/.test(q))) { if(!picked){setResults([]);setSearched("");} return; }
+    let live = true;
+    const t = setTimeout(async () => {
+      setSearching(true); setError("");
+      try {
+        const r = await apiRequest("GET", `/api/sec-search?q=${encodeURIComponent(q)}`);
+        const j = await r.json();
+        const all: SecMatch[] = j.results || [], filers = all.filter(r => r.latest13F);
+        if (live) { setResults(filers.length ? filers : all); setSearched(q); }
+      } catch (e) {
+        if (live) setError((e as Error).message.replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, "") || "SEC search failed. Try again.");
+      } finally { if (live) setSearching(false); }
+    }, 550);
+    return () => { live = false; clearTimeout(t); };
+  }, [query, mode, picked]);
+  const existingCiks = new Map(existing.filter(i=>i.category==="13F").map(i => [cikOf(i.url), i] as const));
+  const dup = picked ? existingCiks.get(picked.cik) : undefined;
+  const stale = picked?.latest13F ? Date.now() - new Date(picked.latest13F.filed).getTime() > 200 * 864e5 : false;
+  const addPicked = () => {
+    if (!picked?.latest13F) return;
+    if (dup) { setError(dup.removed ? `${dup.name} was removed earlier. Restore it from the watchlist instead.` : `${dup.name} is already on your watchlist.`); return; }
+    const name = (display.trim() || niceName(picked.entity)).slice(0, 100);
+    if (existing.some(i => !i.removed && i.name.toLowerCase() === name.toLowerCase())) { setError("That display name is already used. Choose a different one."); return; }
+    onAdd({
+      id: `custom-${Date.now()}`, name, firm: niceName(picked.entity).slice(0, 130), category: "13F",
+      url: `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${picked.cik}&type=13F-HR`,
+      priority: false, paused: false, muted: false, removed: false,
+    });
+  };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="small-dialog">
         <DialogTitle>Add an investor</DialogTitle>
         <DialogDescription>
-          Institutional names automatically start an import from an official SEC
-          URL containing its CIK. Other source categories remain source-only unless supported.
+          {mode === "sec"
+            ? "Search SEC EDGAR by fund, manager or SEC ID (CIK). Filings import automatically after you add."
+            : "Congressional and commentary sources are tracked from the link you provide and stay source-only unless supported."}
         </DialogDescription>
+        <div className="add-mode" role="tablist" aria-label="Source type">
+          <button type="button" role="tab" aria-selected={mode === "sec"} data-testid="mode-sec" className={mode === "sec" ? "active" : ""} onClick={() => { setMode("sec"); setError(""); }}>13F fund</button>
+          <button type="button" role="tab" aria-selected={mode === "other"} data-testid="mode-other" className={mode === "other" ? "active" : ""} onClick={() => { setMode("other"); setError(""); }}>Other source</button>
+        </div>
+        {mode === "sec" ? (
+          <div>
+            {!picked ? (
+              <>
+                <label className="field">
+                  Fund, manager or SEC ID
+                  <input data-testid="input-sec-search" autoFocus value={query} maxLength={120} onChange={e => setQuery(e.target.value)} placeholder="e.g. Tiger Global, Icahn or 1167483" />
+                </label>
+                <div className="sec-results" aria-live="polite" data-testid="sec-results">
+                  {searching && <p className="sec-hint"><Loader2 size={14} className="spin" /> Searching SEC EDGAR…</p>}
+                  {!searching && searched && !results.length && !error && <p className="sec-hint">No SEC filers match “{searched}”. Try the fund’s legal name or its SEC ID.</p>}
+                  {!searching && results.map(r => {
+                    const already = existingCiks.get(r.cik);
+                    return (
+                      <button type="button" key={r.cik} data-testid={`sec-result-${r.cik}`} className="sec-result" disabled={!r.latest13F} onClick={() => { setPicked(r); setDisplay(""); setError(""); }}>
+                        <span><strong>{niceName(r.entity)}</strong><small>SEC ID {r.cik}{already ? " · on your watchlist" : ""}</small></span>
+                        <em className={r.latest13F ? "" : "muted"}>{r.latest13F ? `Latest 13F: ${quarterOf(r.latest13F.period)}` : "No 13F filings"}</em>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <div className="sec-picked" data-testid="sec-picked">
+                <div className="sec-picked-head">
+                  <span><strong>{niceName(picked.entity)}</strong><small>SEC ID {picked.cik} · latest 13F {quarterOf(picked.latest13F!.period)}, filed {picked.latest13F!.filed}</small></span>
+                  <button type="button" className="link-button" data-testid="change-pick" onClick={() => { setPicked(null); setError(""); }}>Change</button>
+                </div>
+                <label className="field">
+                  Display name <small className="field-note">Optional, e.g. the manager’s name</small>
+                  <input data-testid="input-display-name" value={display} maxLength={100} onChange={e => setDisplay(e.target.value)} placeholder={niceName(picked.entity)} />
+                </label>
+                {stale && !dup && <p className="sec-warn" data-testid="stale-warning">This filer’s latest 13F is more than six months old, so it may have stopped filing. You can still add it.</p>}
+                {dup && <p className="sec-warn" data-testid="dup-warning">{dup.removed ? `Already in your list as ${dup.name} (removed). Restore it from the watchlist instead.` : `Already on your watchlist as ${dup.name}.`}</p>}
+              </div>
+            )}
+            {error && <p role="alert" className="form-error">{error}</p>}
+            <div className="dialog-actions">
+              <button type="button" className="button" data-testid="cancel-add" onClick={() => onOpenChange(false)}>Cancel</button>
+              <button type="button" className="primary" data-testid="submit-investor" disabled={busy || !picked || !!dup} onClick={addPicked}>
+                {busy ? <Loader2 size={16} /> : <Plus size={16} />}Add to watchlist
+              </button>
+            </div>
+          </div>
+        ) : (
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit((v) => {
@@ -1425,19 +1518,8 @@ function InvestorForm({
                 setError("Enter a valid HTTPS source URL.");
                 return;
               }
-              if(v.category==="13F"){
-                const u=new URL(v.url);
-                const cik=u.searchParams.get("CIK")||u.searchParams.get("cik")||u.pathname.match(/\/data\/(\d+)\//)?.[1]||u.pathname.match(/CIK(\d+)\.json/)?.[1];
-                if(!["www.sec.gov","sec.gov","data.sec.gov"].includes(u.hostname)||!cik||!/^\d{1,10}$/.test(cik)){setError("Use an official SEC URL with a numeric CIK, such as its EDGAR company page.");return;}
-              }
-              if (
-                existing.some(
-                  (i) => i.name.toLowerCase() === v.name.trim().toLowerCase(),
-                )
-              ) {
-                setError(
-                  "This name already exists. Restore it if it was removed.",
-                );
+              if (existing.some((i) => i.name.toLowerCase() === v.name.trim().toLowerCase())) {
+                setError("This name already exists. Restore it if it was removed.");
                 return;
               }
               onAdd({
@@ -1454,73 +1536,34 @@ function InvestorForm({
             })}
           >
             <label className="field">
-              Investor name
-              <input
-                data-testid="input-investor-name"
-                maxLength={100}
-                {...form.register("name", { required: true, minLength: 2 })}
-                required
-                minLength={2}
-              />
+              Name
+              <input data-testid="input-investor-name" maxLength={100} {...form.register("name", { required: true, minLength: 2 })} required minLength={2} />
             </label>
             <label className="field">
-              Firm or disclosure owner
-              <input
-                data-testid="input-investor-firm"
-                {...form.register("firm", { required: true, minLength: 2 })}
-                required
-                minLength={2}
-                maxLength={130}
-              />
+              Office, publication or disclosure owner
+              <input data-testid="input-investor-firm" {...form.register("firm", { required: true, minLength: 2 })} required minLength={2} maxLength={130} />
             </label>
             <label className="field">
-              Source category
-              <select
-                data-testid="input-investor-category"
-                {...form.register("category")}
-              >
-                <option value="13F">Institutional 13F</option>
+              Source type
+              <select data-testid="input-investor-category" {...form.register("category")}>
                 <option value="Congress">Congressional disclosure</option>
                 <option value="Commentary">Public commentary</option>
               </select>
             </label>
             <label className="field">
               Source URL
-              <input
-                data-testid="input-investor-url"
-                type="url"
-                {...form.register("url", { required: true })}
-                required
-                placeholder="https://…"
-                maxLength={1500}
-              />
+              <input data-testid="input-investor-url" type="url" {...form.register("url", { required: true })} required placeholder="https://…" maxLength={1500} />
             </label>
-            {error && (
-              <p role="alert" className="form-error">
-                {error}
-              </p>
-            )}
+            {error && <p role="alert" className="form-error">{error}</p>}
             <div className="dialog-actions">
-              <button
-                type="button"
-                className="button"
-                data-testid="cancel-add"
-                onClick={() => onOpenChange(false)}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="primary"
-                data-testid="submit-investor"
-                disabled={busy}
-              >
-                {busy ? <Loader2 size={16} /> : <Plus size={16} />}Add to
-                watchlist
+              <button type="button" className="button" data-testid="cancel-add" onClick={() => onOpenChange(false)}>Cancel</button>
+              <button type="submit" className="primary" data-testid="submit-investor" disabled={busy}>
+                {busy ? <Loader2 size={16} /> : <Plus size={16} />}Add to watchlist
               </button>
             </div>
           </form>
         </Form>
+        )}
       </DialogContent>
     </Dialog>
   );
