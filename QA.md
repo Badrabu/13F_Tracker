@@ -56,3 +56,9 @@ The same Filing Watch app asset was updated, not replaced with a new app. In a f
 - A sandboxed opaque-origin iframe loaded the app and passed backup download/restore.
 - No runtime errors were recorded in the hosted app context.
 - The canonical outer Perplexity URL still returned a “Just a moment…” human-check page in the unauthenticated test browser. This was not represented as repaired.
+
+## v1.1 – Add investor via SEC search (2026-11-24)
+- SEC search: "tiger global" → Tiger Global Management LLC (1167483) ranked first; "icahn" → Icahn Carl C (921669); "coatue" → Coatue Management LLC; "dalal street" → Dalal Street, LLC; SEC ID lookup; no-match message. First search 2–3 s, repeat instant (6 h cache).
+- Browser (desktop 1366 + mobile 375): search → pick → optional display name → add; card appears, automatic import "3 complete documents; latest period 2026-09-30"; duplicate CIK blocked with message; "Other source" tab keeps manual Congress/Commentary entry. No console errors, no mobile overflow.
+- Regression: verify-research, verify-fixes, verify-durable PASS; Changes 133 moves, New positions tab, Cross-investor, Sources, Preferences save/reload.
+- Script: `node script/qa-add-investor.mjs` (needs server on :5000).
