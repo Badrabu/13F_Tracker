@@ -45,11 +45,23 @@ export type Move = {
   sources: { label: string; url: string }[];
   reviewReasons?:string[];
   optionContext?:string;
+  label?:string;
+  exposure?:{ previous:Exposure; current:Exposure };
 };
+export type Exposure = { shares:number; calls:number; puts:number; net:number };
+export type OptionMove = {
+  id:string; investorId:string; company:string; cusip:string; type:"Call"|"Put";
+  label:string; previous:number; current:number; valueBefore:number; valueAfter:number;
+  sharesBefore:number; sharesAfter:number; period:string; previousPeriod:string; filed:string; url:string;
+};
+export type OptionBook = { investorId:string; period:string; previousPeriod:string; lines:number; callLines:number; putLines:number; callValue:number; putValue:number; highVolume:boolean; note:string; moves:OptionMove[]; truncated:number };
+export type Readout = { id:string; investorId:string; reportId:string; filed:string; url:string; headline:string; details:string[]; flags:string[]; read:string; scanned?:boolean };
+export type ReadoutSummary = { investorId:string; headline:string; text:string; window:string };
+export type ReadoutData = { updatedAt:string; items:Readout[]; summaries:ReadoutSummary[] };
 export type Coverage = { investorId: string; status: "Compared" | "Source only"; reason: string; filings: { period: string; filed: string; url: string; amended: boolean }[] };
 export type CongressTrade = { id:string;investorId:string;asset:string;ticker:string;owner:string;direction:string;tradeDate:string;filed:string;amount:string;url:string;reportId:string;details:string };
 export type CongressReport = {investorId:string;reportId:string;filed:string;url:string;status:"Parsed"|"Needs review";rows:number;reason?:string};
 export type CongressData = {checkedAt:string;trades:CongressTrade[];reports:CongressReport[];error?:string;parserVersion?:number};
 export type RefreshState = {running:boolean;startedAt?:string;finishedAt?:string;current:string;completed:number;total:number;results:{id:string;status:"Updated"|"Unchanged"|"Error";message:string}[]};
 export type CommentaryData = {checkedAt:string;items:{id:string;title:string;published:string;url:string}[];error?:string};
-export type ResearchData = { observedAt: string; period: string; previousPeriod: string; moves: Move[]; coverage: Coverage[]; filingCount: number; congress?:CongressData;commentary?:CommentaryData };
+export type ResearchData = { observedAt: string; period: string; previousPeriod: string; moves: Move[]; coverage: Coverage[]; filingCount: number; congress?:CongressData;commentary?:CommentaryData;options?:OptionBook[];readouts?:ReadoutData };

@@ -62,3 +62,9 @@ The same Filing Watch app asset was updated, not replaced with a new app. In a f
 - Browser (desktop 1366 + mobile 375): search → pick → optional display name → add; card appears, automatic import "3 complete documents; latest period 2026-09-30"; duplicate CIK blocked with message; "Other source" tab keeps manual Congress/Commentary entry. No console errors, no mobile overflow.
 - Regression: verify-research, verify-fixes, verify-durable PASS; Changes 133 moves, New positions tab, Cross-investor, Sources, Preferences save/reload.
 - Script: `node script/qa-add-investor.mjs` (needs server on :5000).
+
+## v1.2 — Readouts, move labels, Options tab
+
+- `npx tsx script/build-readouts.ts [--push]` rebuilds `runtime/readouts.json` from `runtime/congress.json` + `script/readout-notes.json` (agent-written reads) and stores it in Supabase as `public/readouts`. No schema change; it's one new row in the existing table.
+- `node script/qa-item2.mjs` (server on :5000) checks move labels, the Options tab (high-volume toggle), congressional readouts, mobile overflow and console errors.
+- Verified: 11 readouts (5 Pelosi, 6 Khanna scanned), 2 90-day summaries; 18 option changes by default and 138 with Citadel and Point72 included; Leopold Bloom Energy shows Shares→calls with a total exposure of 6,418,608 → 1,405,000; verify-research, verify-fixes and verify-durable PASS.

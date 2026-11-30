@@ -13,6 +13,7 @@ import {
   type WorkspaceState,
   type RefreshState,
   type CongressData,
+  type ReadoutData,
   type CommentaryData,
   type Investor,
 } from "@shared/schema";
@@ -233,11 +234,13 @@ export function BackupControls({
 }
 export function CongressFeed({
   data,
+  readouts,
   investors,
   search,
   filter,
 }: {
   data?: CongressData;
+  readouts?: ReadoutData;
   investors: Investor[];
   search: string;
   filter: string;
@@ -279,6 +282,7 @@ export function CongressFeed({
           person.
         </p>
       </div>
+      <Readouts data={readouts} investors={investors} active={active.map((i) => i.id)} search={search} />
       <div className="result-line">
         <span>{rows.length} parsed transactions</span>
         <span>Checked {stamp(data?.checkedAt)}</span>
@@ -365,6 +369,71 @@ export function CongressFeed({
         </button>
       )}
     </section>
+  );
+}
+function Readouts({ data, investors, active, search }: { data?: ReadoutData; investors: Investor[]; active: string[]; search: string }) {
+  const [open, setOpen] = useState(false);
+  if (!data) return null;
+  const name = (id: string) => investors.find((i) => i.id === id)?.name || id;
+  const q = search.toLowerCase();
+  const items = data.items.filter((r) => active.includes(r.investorId) && `${r.headline} ${r.read} ${r.details.join(" ")}`.toLowerCase().includes(q));
+  const summaries = data.summaries.filter((s) => active.includes(s.investorId));
+  const shown = open ? items : items.slice(0, 4);
+  return (
+    <div className="readouts" data-testid="readouts">
+      {!!summaries.length && (
+        <div className="readout-summaries">
+          {summaries.map((s) => (
+            <article key={s.investorId} className="readout-summary" data-testid={`readout-summary-${s.investorId}`}>
+              <span className="eyebrow">{name(s.investorId)} · Last 90 days</span>
+              <h2>{s.headline}</h2>
+              <p>{s.text}</p>
+              <small>{s.window}</small>
+            </article>
+          ))}
+        </div>
+      )}
+      <div className="result-line">
+        <span>{items.length} filing readouts</span>
+        <span>Plain-English read · updated {stamp(data.updatedAt)}</span>
+      </div>
+      {shown.map((r) => (
+        <article key={r.id} className="move-card readout-card" data-testid={`readout-${r.reportId}`}>
+          <div className="move-top">
+            <span className="investor-byline">
+              {name(r.investorId)} · Filed {r.filed}
+              <span className="source-type">{r.scanned ? "Scanned PTR" : "House PTR"}</span>
+            </span>
+          </div>
+          <h2>{r.headline}</h2>
+          {!!r.flags.length && (
+            <div className="tags">
+              {r.flags.map((f) => (
+                <span key={f} className={`tag ${/non-trades/.test(f) ? "neutral" : "flag"}`}>{f}</span>
+              ))}
+            </div>
+          )}
+          <p className="readout-read">{r.read}</p>
+          {!!r.details.length && (
+            <details className="readout-details">
+              <summary>Details ({r.details.length})</summary>
+              <ul>{r.details.map((d, i) => <li key={i}>{d}</li>)}</ul>
+            </details>
+          )}
+          <div className="move-evidence">
+            <span>{r.scanned ? "Read from scanned filing; check the PDF for exact figures" : `Report #${r.reportId}`}</span>
+            <a href={r.url} target="_blank" rel="noopener noreferrer" data-testid={`readout-pdf-${r.reportId}`}>
+              Original PDF <ExternalLink size={13} />
+            </a>
+          </div>
+        </article>
+      ))}
+      {items.length > 4 && (
+        <button className="load-more" data-testid="more-readouts" onClick={() => setOpen(!open)}>
+          {open ? "Show fewer readouts" : `Show all ${items.length} readouts`}
+        </button>
+      )}
+    </div>
   );
 }
 export function CommentaryFeed({

@@ -34,6 +34,7 @@ import {
   ListFilter,
   Info,
   Loader2,
+  Layers,
 } from "lucide-react";
 import {
   Dialog,
@@ -57,6 +58,7 @@ import {
   CongressFeed,
   CommentaryFeed,
 } from "./components/SourceTools";
+import { OptionsView, ExposureLine } from "./components/OptionsView";
 
 const num = (n: number) => n.toLocaleString("en-US");
 const pct = (n: number) => `${n.toFixed(2)}%`;
@@ -287,6 +289,7 @@ function Dashboard() {
   const tabs = [
     ["Changes", Activity],
     ["Cross-investor", GitCompareArrows],
+    ["Options", Layers],
     ["Watchlist", Users],
     ["Sources", FileText],
     ["Preferences", SlidersHorizontal],
@@ -385,6 +388,8 @@ function Dashboard() {
                   ? "Meaningful moves"
                   : view === "Cross-investor"
                     ? "Where investors converge"
+                    : view === "Options"
+                    ? "Options activity"
                     : view === "Watchlist"
                       ? "Your investor watchlist"
                       : view === "Sources"
@@ -396,6 +401,8 @@ function Dashboard() {
                   ? "New positions. Full exits. Changes worth a closer look."
                   : view === "Cross-investor"
                     ? "Compare disclosed share changes, not assumed intentions."
+                    : view === "Options"
+                    ? "Calls and puts, kept apart from share moves, so a hedge or a switch into calls isn't mistaken for a sale."
                     : view === "Watchlist"
                       ? "Follow the names you care about. Change them anytime."
                       : view === "Sources"
@@ -580,7 +587,7 @@ function Dashboard() {
                     </span>
                     <span>Share count, not price movement</span>
                   </div>
-                  {category==="Congress"?<CongressFeed data={data.congress} investors={investors} search={search} filter={investorFilter}/>:category==="Commentary"?<CommentaryFeed data={data.commentary} search={search} enabled={investors.some(i=>i.id==="burry"&&!i.paused&&!i.muted)&&(investorFilter==="all"||investorFilter==="burry")}/>:filtered.length === 0 ? (
+                  {category==="Congress"?<CongressFeed data={data.congress} readouts={data.readouts} investors={investors} search={search} filter={investorFilter}/>:category==="Commentary"?<CommentaryFeed data={data.commentary} search={search} enabled={investors.some(i=>i.id==="burry"&&!i.paused&&!i.muted)&&(investorFilter==="all"||investorFilter==="burry")}/>:filtered.length === 0 ? (
                     <div className="empty">
                       <ListFilter size={30} />
                       <h2>
@@ -664,7 +671,7 @@ function Dashboard() {
                                 ) : (
                                   <ArrowDownRight size={13} />
                                 )}{" "}
-                                {m.kind}
+                                {m.label || m.kind}
                               </span>
                               {m.pattern && (
                                 <span className="tag neutral">{m.pattern}</span>
@@ -683,6 +690,7 @@ function Dashboard() {
                               </span>
                             </span>
                           </div>
+                          {m.exposure && <ExposureLine exposure={m.exposure} compact />}
                           <div className="move-evidence">
                             <span>
                               <Check size={13} /> Filing-derived · Filed{" "}
@@ -1049,6 +1057,9 @@ function Dashboard() {
               )}
             </>
           )}
+          {view === "Options" && (
+            <OptionsView books={data.options || []} investors={investors} />
+          )}
           {view === "Sources" && (
             <>
               <div className="source-summary">
@@ -1231,7 +1242,7 @@ function Dashboard() {
                 {selected.securityClass} · CUSIP {selected.cusip}
               </DialogDescription>
               <div className="tags">
-                <span className={`tag ${tone(selected)}`}>{selected.kind}</span>
+                <span className={`tag ${tone(selected)}`}>{selected.label || selected.kind}</span>
                 <span className="tag neutral">Filing-derived</span>
                 {selected.pattern && (
                   <span className="tag neutral">{selected.pattern}</span>
@@ -1260,6 +1271,7 @@ function Dashboard() {
                   reported share book.
                 </p>
               </div>
+              {selected.exposure && <ExposureLine exposure={selected.exposure} />}
               <p className="caveat"><Info size={16}/>{selected.optionContext}</p>
               {!!selected.reviewReasons?.length&&<div className="review-warning"><h3>Review required</h3>{selected.reviewReasons.map(reason=><p key={reason}>{reason}</p>)}</div>}
               <h3>Reported share history</h3>

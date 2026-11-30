@@ -30,7 +30,7 @@ async function hydrate(scope:string,visitor?:string){
   for(const row of rows){
    let file:string|undefined;
    if(scope==="public"&&/^filing:[a-z]+$/.test(row.name))file=path.resolve("data",row.name.slice(7)+".json");
-   if(scope==="public"&&["congress","commentary"].includes(row.name))file=path.resolve("runtime",row.name+".json");
+   if(scope==="public"&&["congress","commentary","readouts"].includes(row.name))file=path.resolve("runtime",row.name+".json");
    if(visitor&&/^filing:[a-zA-Z0-9_-]+$/.test(row.name))file=path.resolve("runtime/visitors",createHash("sha256").update(visitor).digest("hex"),"filings",row.name.slice(7)+".json");
    if(file){const stored=row.payload as {encoding?:string;data?:string};const content=stored?.encoding==="gzip-base64"?gunzipSync(Buffer.from(stored.data!,"base64")).toString():JSON.stringify(row.payload);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file+".hydrate",content);fs.renameSync(file+".hydrate",file);}
   }
