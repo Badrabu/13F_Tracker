@@ -9,6 +9,9 @@ export const VIEW_SLUGS: Record<string, string> = {
   Sources: "sources",
   Preferences: "preferences",
 };
+/** Views that can show My Desk (default) or The Floor: #/changes?scope=floor */
+export const SCOPE_VIEWS = ["Changes", "Cross-investor", "Options"];
+export type Scope = "desk" | "floor";
 /** Views whose content depends on the selected quarter. */
 export const QUARTER_VIEWS = ["Changes", "Cross-investor", "Options", "Sources"];
 const QUARTER_END: Record<string, string> = { "1": "03-31", "2": "06-30", "3": "09-30", "4": "12-31" };
@@ -26,7 +29,7 @@ export function periodToQuarter(p: string): string | undefined {
 }
 
 const safeDecode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
-export type Route = { view: string; filer?: string; period?: string; badQuarter?: string };
+export type Route = { view: string; filer?: string; period?: string; badQuarter?: string; scope?: Scope };
 export function parseRoute(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#\/?/, "").split("?");
   const parts = path.split("/").filter(Boolean).map(safeDecode);
@@ -34,7 +37,8 @@ export function parseRoute(hash: string): Route {
     parts[0] === "filers" && parts[1]
       ? { view: "Changes", filer: parts[1] }
       : { view: Object.keys(VIEW_SLUGS).find((v) => VIEW_SLUGS[v] === parts[0]) || "Changes" };
-  const q = new URLSearchParams(query).get("q");
+  const params = new URLSearchParams(query), q = params.get("q");
+  if (params.get("scope") === "floor" && SCOPE_VIEWS.includes(route.view)) route.scope = "floor";
   if (q && QUARTER_VIEWS.includes(route.view)) {
     const period = quarterToPeriod(q);
     if (period) route.period = period;
@@ -42,9 +46,10 @@ export function parseRoute(hash: string): Route {
   }
   return route;
 }
-export function routeHash(view: string, filer?: string, period?: string): string {
+export function routeHash(view: string, filer?: string, period?: string, scope?: Scope): string {
   const base =
     view === "Changes" && filer && filer !== "all" ? `#/filers/${encodeURIComponent(filer)}` : `#/${VIEW_SLUGS[view] || "changes"}`;
   const q = period && QUARTER_VIEWS.includes(view) ? periodToQuarter(period) : undefined;
-  return q ? `${base}?q=${q}` : base;
+  const params = [scope === "floor" && SCOPE_VIEWS.includes(view) ? "scope=floor" : "", q ? `q=${q}` : ""].filter(Boolean);
+  return params.length ? `${base}?${params.join("&")}` : base;
 }

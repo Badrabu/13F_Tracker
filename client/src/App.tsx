@@ -6,7 +6,9 @@ import {
   keepPreviousData,
 } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "./lib/queryClient";
-import { parseRoute, routeHash, QUARTER_VIEWS } from "./lib/routes";
+import { parseRoute, routeHash, QUARTER_VIEWS, SCOPE_VIEWS, type Scope } from "./lib/routes";
+import { FollowButton, EmptyDesk, FollowListTools, FindFiler } from "./components/Follow";
+import { followStatus, followCik, followId, floorInvestors, isBuiltin, type FollowResult } from "@shared/follows";
 
 const badQuarterNote = (q: string) => `"${q}" isn't a quarter like 2026-Q2, so the latest comparison is shown.`;
 import {
@@ -51,6 +53,7 @@ import { useForm } from "react-hook-form";
 import type {
   Investor,
   Move,
+  RefreshState,
   ResearchData,
   RowCounts,
   Settings,
@@ -174,12 +177,17 @@ function Dashboard() {
   const [removeId, setRemoveId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [overlapMode, setOverlapMode] = useState("All patterns");
+  // My Desk (default): only names this viewer follows. The Floor: the shared starter set, as everyone sees it.
+  const [scope, setScope] = useState<Scope>(initialRoute.scope || "desk");
+  const [followPending, setFollowPending] = useState<string | null>(null);
   useEffect(()=>{
     const reveal=()=>{if(window.innerWidth<=700)document.querySelector(".nav-item.selected")?.scrollIntoView({block:"nearest",inline:"nearest"});};
     reveal();window.addEventListener("resize",reveal);return()=>window.removeEventListener("resize",reveal);
   },[view]);
   const workspace = useQuery<WorkspaceState>({ queryKey: ["/api/workspace"] });
   const [period, setPeriod] = useState(initialRoute.period || "");
+  // Same cache entry SourceRefresh polls; read here for the Follow button's Loading / Failed states.
+  const refreshStatus = useQuery<RefreshState>({ queryKey: ["/api/refresh"] });
   const research = useQuery<ResearchData>({
     queryKey: ["/api/research", period],
     queryFn: async () => (await apiRequest("GET", `/api/research${period ? `?period=${period}` : ""}`)).json(),
@@ -217,6 +225,7 @@ function Dashboard() {
       const r = parseRoute(window.location.hash);
       navigate(r.view);
       if (QUARTER_VIEWS.includes(r.view)) setPeriod(r.period || "");
+      if (SCOPE_VIEWS.includes(r.view)) setScope(r.scope || "desk");
       if (r.badQuarter) addNotice(badQuarterNote(r.badQuarter));
       if (r.filer) setPendingFiler(r.filer);
       else if (r.view === "Changes") setInvestorFilter("all");
@@ -228,11 +237,22 @@ function Dashboard() {
   useEffect(() => {
     if (!pendingFiler || !workspace.data) return;
     const inv = workspace.data.investors.find((i) => i.id === pendingFiler && !i.removed);
-    setInvestorFilter(inv ? inv.id : "all");
-    if (inv) setCategory(inv.category === "13F" ? "All sources" : inv.category);
-    else addNotice("That investor isn't on your watchlist, so all investors are shown.");
+    // A starter name you don't follow opens on The Floor, with a Follow button.
+    const floor = !inv ? floorInvestors().find((i) => i.id === pendingFiler) : undefined;
+    const target = inv || floor;
+    setInvestorFilter(target ? target.id : "all");
+    if (target) setCategory(target.category === "13F" ? "All sources" : target.category);
+    if (floor) setScope("floor");
+    else if (!inv) addNotice("That investor isn't on your watchlist, so all investors are shown.");
     setPendingFiler(undefined);
   }, [pendingFiler, workspace.data]);
+  // A filer page for a name you just unfollowed: keep showing it on The Floor (starter names) or widen to all.
+  useEffect(() => {
+    if (pendingFiler || !workspace.data || scope !== "desk" || investorFilter === "all") return;
+    if (workspace.data.investors.some((i) => i.id === investorFilter && !i.removed)) return;
+    if (floorInvestors().some((i) => i.id === investorFilter)) setScope("floor");
+    else setInvestorFilter("all");
+  }, [workspace.data, investorFilter, scope, pendingFiler]);
   // A linked quarter the app doesn't keep: the server answers with the latest comparison, so say so and drop q.
   useEffect(() => {
     if (!period || !research.isSuccess || research.isPlaceholderData || research.data.period === period) return;
@@ -246,14 +266,14 @@ function Dashboard() {
   const lastView = useRef(view);
   useEffect(() => {
     if (pendingFiler) return;
-    const target = routeHash(view, investorFilter, period);
+    const target = routeHash(view, investorFilter, period, scope);
     if (window.location.hash !== target) {
       const url = window.location.pathname + window.location.search + target;
       if (lastView.current !== view) window.history.pushState(null, "", url);
       else window.history.replaceState(null, "", url);
     }
     lastView.current = view;
-  }, [view, investorFilter, period, pendingFiler]);
+  }, [view, investorFilter, period, pendingFiler, scope]);
   function save(s: WorkspaceState) {
     setNotice("");
     mutation.mutate(s);
@@ -268,15 +288,22 @@ function Dashboard() {
       });
   }
   const investors = state?.investors.filter((i) => !i.removed) || [];
-  const investorMap = Object.fromEntries(
-    (state?.investors || []).map((i) => [i.id, i]),
+  const onFloor = scope === "floor" && SCOPE_VIEWS.includes(view);
+  const deskEmpty = SCOPE_VIEWS.includes(view) && !onFloor && !!state && investors.length === 0;
+  const floor = useMemo(() => floorInvestors(), []);
+  /** Names feeding the current view: your follows on My Desk, the starter set on The Floor. */
+  const scoped = onFloor ? floor : investors;
+  const scopedMap: Record<string, Investor> = Object.fromEntries(scoped.map((i) => [i.id, i]));
+  // Name lookups: starter defaults, overridden by this viewer's entries (custom display names, removed names).
+  const investorMap: Record<string, Investor> = Object.fromEntries(
+    [...floor, ...(state?.investors || [])].map((i) => [i.id, i]),
   );
   const eligible = useMemo(
     () =>
       !data || !state
         ? []
         : data.moves.filter((m) => {
-            const i = state.investors.find((x) => x.id === m.investorId);
+            const i = scopedMap[m.investorId];
             if (
               !i ||
               i.removed ||
@@ -292,13 +319,13 @@ function Dashboard() {
             if (m.kind === "Full exit") return state.settings.includeExits;
             return Math.abs(m.change || 0) >= state.settings.minChange;
           }),
-    [data, state],
+    [data, state, scope, onFloor],
   );
   const filtered = useMemo(
     () =>
       eligible
         .filter((m) => {
-          const i = investorMap[m.investorId];
+          const i = scopedMap[m.investorId] || investorMap[m.investorId];
           return (
             (investorFilter === "all" || m.investorId === investorFilter) &&
             (category === "All sources" || i.category === category) &&
@@ -365,6 +392,59 @@ function Dashboard() {
       setSelected(null);
     }
   }
+  /** Follow button state. pendingKey lets a search result show Loading before its watchlist entry exists. */
+  function statusOf(id: string | undefined, pendingKey?: string) {
+    if (followPending && (followPending === id || followPending === pendingKey)) return "Loading" as const;
+    const inv = id ? state?.investors.find((i) => i.id === id) : undefined;
+    return followStatus(inv, { coverage: data?.coverage.find((c) => c.investorId === id), refresh: refreshStatus.data });
+  }
+  function applyFollow(r: FollowResult, key: string) {
+    if (r.action === "already") return;
+    const inv = r.state.investors.find((i) => i.id === r.id)!;
+    setNotice("");
+    setFollowPending(key);
+    mutation.mutate(r.state, {
+      onSuccess: () => {
+        setNotice(
+          inv.category === "13F" && !isBuiltin(inv.id)
+            ? `Following ${inv.name}. Loading its filings from SEC; existing results stay available meanwhile.`
+            : `Following ${inv.name}. Their moves are now on My Desk.`,
+        );
+        queryClient.invalidateQueries({ queryKey: ["/api/refresh"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/research"] });
+      },
+      onSettled: () => setFollowPending(null),
+    });
+  }
+  const followById = (id: string) => state && applyFollow(followId(state, id), id);
+  const followByCik = (m: { cik: string; entity: string }) => state && applyFollow(followCik(state, m), `cik:${m.cik}`);
+  async function retryImport(id: string) {
+    try {
+      queryClient.setQueryData(["/api/refresh"], await (await apiRequest("POST", "/api/refresh", { investorId: id })).json());
+    } catch (e) {
+      setNotice(`Couldn't start the import: ${(e as Error).message.replace(/^\d+:\s*/, "")}`);
+    }
+  }
+  function openFiler(id: string) {
+    const followed = investors.some((i) => i.id === id);
+    if (!followed && !floor.some((i) => i.id === id)) { navigate("Watchlist"); return; }
+    navigate("Changes");
+    setScope(followed ? "desk" : "floor");
+    setInvestorFilter(id);
+    const i = investorMap[id];
+    setCategory(i?.category === "13F" || !i ? "All sources" : i.category);
+  }
+  const followButtonFor = (id: string, testId: string, compact = false) => (
+    <FollowButton
+      status={statusOf(id)}
+      name={investorMap[id]?.name || id}
+      testId={testId}
+      compact={compact}
+      onFollow={() => followById(id)}
+      onUnfollow={() => setRemoveId(id)}
+      onRetry={() => retryImport(id)}
+    />
+  );
   if (workspace.isLoading || research.isLoading)
     return (
       <div className="boot">
@@ -482,6 +562,15 @@ function Dashboard() {
             Research <ChevronRight size={14} />
             <strong>{view}</strong>
           </div>
+          <FindFiler
+            state={state}
+            statusOf={statusOf}
+            onFollowId={followById}
+            onFollowCik={followByCik}
+            onUnfollow={(id) => setRemoveId(id)}
+            onRetry={retryImport}
+            onOpen={openFiler}
+          />
           <div className="top-meta">
             <span>{quarter(data.period)} filing comparisons</span>
             <span className="tiny-divider" />
@@ -530,6 +619,30 @@ function Dashboard() {
                         : "Tune your feed without changing the underlying research."}
               </p>
             </div>
+            <div className="heading-actions">
+            {SCOPE_VIEWS.includes(view) && (
+              <div className="scope-toggle" role="group" aria-label="Whose moves to show">
+                {(["desk", "floor"] as const).map((sc) => (
+                  <button
+                    key={sc}
+                    type="button"
+                    data-testid={`scope-${sc}`}
+                    aria-pressed={scope === sc}
+                    className={scope === sc ? "selected" : ""}
+                    onClick={() => {
+                      setScope(sc);
+                      // A filer you don't follow isn't on My Desk; widen to everyone rather than show an empty feed.
+                      if (sc === "desk" && investorFilter !== "all" && !investors.some((i) => i.id === investorFilter)) setInvestorFilter("all");
+                      if (sc === "floor" && investorFilter !== "all" && !floor.some((i) => i.id === investorFilter)) setInvestorFilter("all");
+                    }}
+                  >
+                    {sc === "desk" ? "My Desk" : "The Floor"}
+                  </button>
+                ))}
+              </div>
+            )}
+            {view === "Changes" && investorFilter !== "all" && investorMap[investorFilter] &&
+              followButtonFor(investorFilter, "follow-filer")}
             {view === "Watchlist" ? (
               <button
                 data-testid="add-investor"
@@ -549,7 +662,14 @@ function Dashboard() {
                 Edit watchlist
               </button>
             ) : null}
+            </div>
           </div>
+          {onFloor && (
+            <p className="floor-note" data-testid="floor-note">
+              <Info size={15} aria-hidden="true" />
+              The Floor shows the {floor.length} starter names for everyone, whether or not you follow them. Your thresholds and muted securities still apply.
+            </p>
+          )}
           <SourceRefresh />
           {notice && (
             <div
@@ -567,7 +687,10 @@ function Dashboard() {
               </button>
             </div>
           )}
-          {view === "Changes" && (
+          {deskEmpty && (
+            <EmptyDesk statusOf={(id) => statusOf(id, id)} onFollow={followById} onFloor={() => setScope("floor")} />
+          )}
+          {view === "Changes" && !deskEmpty && (
             <>
               <div className="metrics-strip">
                 <div>
@@ -614,7 +737,7 @@ function Dashboard() {
                   <ArrowUpRight size={14} />
                 </button>
               </div>
-              <AwaitingNote data={data} investors={investors} />
+              <AwaitingNote data={data} investors={scoped} />
               <div className="feed-layout">
                 <section className="feed-panel" aria-label="Changes feed">
                   <div className="feed-tools">
@@ -650,7 +773,7 @@ function Dashboard() {
                       onChange={(e) => {setInvestorFilter(e.target.value);const i=investorMap[e.target.value];if(i)setCategory(i.category==="13F"?"All sources":i.category);}}
                     >
                       <option value="all">All investors</option>
-                      {investors.map((i) => (
+                      {scoped.map((i) => (
                         <option key={i.id} value={i.id}>
                           {shortName(i.name)}
                         </option>
@@ -709,7 +832,7 @@ function Dashboard() {
                     </span>
                     <span>Share count, not price movement</span>
                   </div>
-                  {category==="Congress"?<CongressFeed data={data.congress} readouts={data.readouts} investors={investors} search={search} filter={investorFilter}/>:category==="Commentary"?<CommentaryFeed data={data.commentary} search={search} enabled={investors.some(i=>i.id==="burry"&&!i.paused&&!i.muted)&&(investorFilter==="all"||investorFilter==="burry")}/>:filtered.length === 0 ? (
+                  {category==="Congress"?<CongressFeed data={data.congress} readouts={data.readouts} investors={scoped} search={search} filter={investorFilter}/>:category==="Commentary"?<CommentaryFeed data={data.commentary} search={search} enabled={scoped.some(i=>i.id==="burry"&&!i.paused&&!i.muted)&&(investorFilter==="all"||investorFilter==="burry")}/>:filtered.length === 0 ? (
                     <div className="empty">
                       <ListFilter size={30} />
                       <h2>
@@ -944,7 +1067,24 @@ function Dashboard() {
                   {investors.filter((i) => !i.paused).length} unpaused ·{" "}
                   {investors.filter((i) => i.priority).length} priority
                 </span>
+                <FollowListTools
+                  state={state}
+                  busy={mutation.isPending}
+                  onApply={(r) => {
+                    setNotice("");
+                    mutation.mutate(r.state, {
+                      onSuccess: () => {
+                        setNotice(`Followed ${r.added.length + r.restored.length} names from the list.${r.skipped.length ? ` ${r.skipped.length} skipped.` : ""} New 13F filers load from SEC in the background.`);
+                        queryClient.invalidateQueries({ queryKey: ["/api/refresh"] });
+                        queryClient.invalidateQueries({ queryKey: ["/api/research"] });
+                      },
+                    });
+                  }}
+                />
               </div>
+              {!investors.length && (
+                <EmptyDesk statusOf={(id) => statusOf(id, id)} onFollow={followById} onFloor={() => { navigate("Changes"); setScope("floor"); }} />
+              )}
               <div className="watchlist-grid">
                 {investors
                   .filter((i) =>
@@ -954,6 +1094,7 @@ function Dashboard() {
                   )
                   .map((i) => {
                     const c = data.coverage.find((c) => c.investorId === i.id);
+                    const fs = statusOf(i.id);
                     return (
                       <article
                         className={`investor-card ${i.paused ? "paused" : ""}`}
@@ -989,9 +1130,11 @@ function Dashboard() {
                                 : "Commentary"}
                           </span>
                           <span
-                            className={`tag ${c?.status === "Compared" ? "up" : "neutral"}`}
+                            className={`tag ${c?.status === "Compared" ? "up" : fs === "Failed" ? "down" : "neutral"}`}
+                            data-testid={`coverage-tag-${i.id}`}
+                            aria-live="polite"
                           >
-                            {c?.status==="Awaiting filing"?`Awaiting filing · compared through ${quarter(c.comparedThrough!)}`:c?.status==="Not retained"?"Not retained · older quarter on EDGAR":c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?data.congress.trades.some(t=>t.investorId===i.id)?"Transactions + review":"Reports need review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
+                            {fs==="Loading"&&!c?<><Loader2 size={12} className="spin" aria-hidden="true"/>Loading filings from SEC…</>:fs==="Failed"?"Import failed · use ↻ to retry":c?.status==="Awaiting filing"?`Awaiting filing · compared through ${quarter(c.comparedThrough!)}`:c?.status==="Not retained"?"Not retained · older quarter on EDGAR":c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?data.congress.trades.some(t=>t.investorId===i.id)?"Transactions + review":"Reports need review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
                           </span>
                           {i.paused && (
                             <span className="tag neutral">Paused</span>
@@ -1084,7 +1227,7 @@ function Dashboard() {
               </div>
             </>
           )}
-          {view === "Cross-investor" && (
+          {view === "Cross-investor" && !deskEmpty && (
             <>
               <div className="scope-line">
                 <Info size={16} />
@@ -1094,7 +1237,7 @@ function Dashboard() {
                 </span>
                 <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData} />
               </div>
-              <AwaitingNote data={data} investors={investors} />
+              <AwaitingNote data={data} investors={scoped} />
               <div className="feed-tools">
                 <label className="searchbox">
                   <Search size={17} />
@@ -1180,7 +1323,7 @@ function Dashboard() {
               )}
             </>
           )}
-          {view === "Options" && (
+          {view === "Options" && !deskEmpty && (
             <>
               <div className="scope-line">
                 <Info size={16} />
@@ -1189,8 +1332,8 @@ function Dashboard() {
                 </span>
                 <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData} />
               </div>
-              <AwaitingNote data={data} investors={investors} />
-              <OptionsView books={data.options || []} investors={investors} />
+              <AwaitingNote data={data} investors={scoped} />
+              <OptionsView books={data.options || []} investors={scoped} />
             </>
           )}
           {view === "Sources" && (

@@ -187,3 +187,44 @@ The same Filing Watch app asset was updated, not replaced with a new app. In a f
     - viewer C sees neither;
     - the 51st follow got a 400 with the cap message, also checked in the browser at 1440 and 390 widths.
   - `npm run verify`, `npm run verify:cloud` and `npm run qa:browser` all pass.
+
+## v1.9 — My Desk / The Floor, Find a filer, Follow button, follow export/import
+
+- **New files:**
+  - `shared/follows.ts`: pure follow logic. It covers the Follow button states, follow by CIK or id without duplicates, the Floor list, the 6 suggestions, the stale-13F check and the export/import merge. `cikFromUrl` moved here, and the server re-exports it.
+  - `client/src/components/Follow.tsx`: `FollowButton`, `EmptyDesk`, `FollowListTools` and `FindFiler`.
+- **`App.tsx`:**
+  - My Desk / The Floor state is kept in the URL through `?scope=floor`.
+  - The feed filters, the Congress feed, the commentary feed, the Options view and the awaiting-filing notes all use the selected scope.
+  - Unfollowing a starter name from its filer page keeps the page open on The Floor.
+  - After a follow, the app refetches research and refresh status.
+- **`routes.ts`:** `SCOPE_VIEWS` and `scope` were added to `parseRoute` and `routeHash`.
+- **Unchanged:** the layout and the light navy theme, the server routes, the Supabase schema, the identity rules and the retention of 3 quarters. No dark theme and no renames; those belong to v1.10 and v1.11.
+- **Tests:**
+  - `verify-desk.ts` checks:
+    - all 4 button states, including paused, cold and Congress names;
+    - following a built-in CIK restores it and following again re-uses the earlier entry, with no duplicates;
+    - The Floor ignores the viewer's pauses, mutes and removals;
+    - there are 6 suggestions, and at least one is a member of Congress;
+    - export holds links and display choices only;
+    - importing on a fresh device follows all 16 names (14 restored, 1 added, plus 1 already followed) and keeps the priority flags;
+    - a second import changes nothing, and an import never unfollows;
+    - the same custom CIK under a different id maps to the existing entry;
+    - bad files are skipped with a reason.
+  - `verify-routes.ts` now covers `?scope=floor`.
+  - `qa-item9.mjs` (local-mode server, Chromium) checks:
+    - at 1280 px:
+      - the desk is the default, and the floor toggle writes `#/changes?scope=floor` and shows the note;
+      - on the Leopold filer page, Following → unfollow → Follow, the page stays on The Floor with its moves, and re-following works;
+      - Find a filer shows the local starter match ("already following") and drops the SEC duplicate of a built-in;
+      - stale and non-13F results are labelled;
+      - following Dalal Street goes Loading → Following through a real SEC import, and Escape closes the results;
+      - the exported follow list has 16 names;
+    - at 375 px:
+      - the empty desk shows 6 suggestions, and following Pelosi clears it;
+      - importing the exported list follows 15 more names (16 in total);
+      - a bad file shows a clear error;
+      - Find a filer spans the width;
+    - at 768 px: no horizontal overflow on the desk, floor, Cross-investor, Options or Watchlist views;
+    - no console errors at any width.
+  - `npm run check`, `verify`, `verify:cloud` and `qa:browser` (v1.2–v1.7 regressions) pass.
