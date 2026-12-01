@@ -1,3 +1,4 @@
+import { optionTag } from "@shared/labels";
 import { useMemo, useState } from "react";
 import { ExternalLink, Info } from "lucide-react";
 import type { Exposure, Investor, OptionBook } from "@shared/schema";
@@ -86,7 +87,8 @@ export function OptionsView({ books, investors }: { books: OptionBook[]; investo
               {active.get(m.investorId)?.name}
               <span className="source-type">13F options</span>
             </span>
-            <span className={`tag ${tone(m.label)}`}>{m.label}</span>
+            <span className={`tag ${tone(m.label)}`} title={m.label} data-testid={`option-tag-${m.id}`}>{optionTag(m.label).text}</span>
+            {optionTag(m.label).detail && <span className="tag neutral">{optionTag(m.label).detail}</span>}
           </div>
           <h2>{m.company}</h2>
           <div className="option-numbers">

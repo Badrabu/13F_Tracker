@@ -8,6 +8,7 @@ import {
 import { queryClient, apiRequest } from "./lib/queryClient";
 import { parseRoute, routeHash, QUARTER_VIEWS, SCOPE_VIEWS, type Scope } from "./lib/routes";
 import { FollowButton, EmptyDesk, FollowListTools, FindFiler } from "./components/Follow";
+import { APP_TAGLINE, viewLabel, CONGRESS_NAME, CONGRESS_SUBTITLE, SNAPSHOT_LINE, LAG_LINE, FOOTER_LINE, awaitingLabel, moveTag } from "@shared/labels";
 import { followStatus, followCik, followId, floorInvestors, isBuiltin, type FollowResult } from "@shared/follows";
 
 const badQuarterNote = (q: string) => `"${q}" isn't a quarter like 2026-Q2, so the latest comparison is shown.`;
@@ -95,10 +96,10 @@ function QuarterPicker({ data, value, onChange, busy }: { data: ResearchData; va
   const periods = data.periods || [data.period];
   return (
     <label className="quarter-picker">
-      <span>Compare</span>
+      <span>Quarter</span>
       <select
         data-testid="quarter-picker"
-        aria-label="Comparison quarter"
+        aria-label="Quarter"
         value={value || data.period}
         onChange={(e) => onChange(e.target.value === data.defaultPeriod ? "" : e.target.value)}
       >
@@ -119,7 +120,7 @@ function AwaitingNote({ data, investors }: { data: ResearchData; investors: Inve
   return (
     <p className="awaiting-note" data-testid="awaiting-note">
       <Clock3 size={14} />
-      {waiting[0].status === "Awaiting filing" ? "Awaiting filing" : "Not retained for this quarter"}:{" "}
+      {waiting[0].status === "Awaiting filing" ? awaitingLabel(data.period) : "Not retained for this quarter"}:{" "}
       {waiting.map((c) => `${name(c.investorId)}${c.status === "Awaiting filing" && c.comparedThrough ? ` (compared through ${quarter(c.comparedThrough)})` : ""}`).join(", ")}. Their moves from other quarters are left out of this view.
     </p>
   );
@@ -497,7 +498,7 @@ function Dashboard() {
       </a>
       <aside className="sidebar">
         <div className="wordmark">
-          Filing Watch<span>RESEARCH WORKSPACE</span>
+          Filing Watch<span className="tagline">{APP_TAGLINE}</span>
         </div>
         <div className="nav-label">DISCOVER</div>
         <nav aria-label="Primary">
@@ -510,7 +511,7 @@ function Dashboard() {
               onClick={() => navigate(label)}
             >
               <Icon size={18} />
-              {label}
+              {viewLabel(label)}
               {label === "Watchlist" && (
                 <span className="nav-count">{investors.length}</span>
               )}
@@ -560,7 +561,7 @@ function Dashboard() {
         <header className="topbar">
           <div className="breadcrumb">
             Research <ChevronRight size={14} />
-            <strong>{view}</strong>
+            <strong>{viewLabel(view)}</strong>
           </div>
           <FindFiler
             state={state}
@@ -580,6 +581,10 @@ function Dashboard() {
             </span>
           </div>
         </header>
+        <p className="snapshot-banner" role="note" data-testid="snapshot-banner">
+          <Info size={14} aria-hidden="true" />
+          <span>{SNAPSHOT_LINE} {LAG_LINE}</span>
+        </p>
         <main id="main" tabIndex={-1}>
           <div className="page-heading">
             <div>
@@ -590,23 +595,29 @@ function Dashboard() {
                     ? "PUBLIC COMMENTARY · LINKED ARTICLES"
                   : view === "Changes"
                   ? `13F SHARE CHANGES · ${quarter(data.previousPeriod)} → ${quarter(data.period)}`
-                  : "YOUR RESEARCH DESK"}
+                  : view === "Cross-investor"
+                    ? "CROWD CHECK · SAME SECURITY, SAME QUARTER"
+                    : "YOUR RESEARCH DESK"}
               </div>
               <h1>
-                {view === "Changes"
-                  ? "Meaningful moves"
+                {view === "Changes" && category === "Congress"
+                  ? CONGRESS_NAME
+                  : view === "Changes"
+                  ? "The Moves"
                   : view === "Cross-investor"
-                    ? "Where investors converge"
+                    ? "Who else moved this name"
                     : view === "Options"
-                    ? "Options activity"
+                    ? "The Options Book"
                     : view === "Watchlist"
                       ? "Your investor watchlist"
                       : view === "Sources"
-                        ? "Evidence & coverage"
+                        ? "The Fine Print"
                         : "Make the signal yours"}
               </h1>
               <p>
-                {view === "Changes"
+                {view === "Changes" && category === "Congress"
+                  ? `${CONGRESS_SUBTITLE}.`
+                  : view === "Changes"
                   ? "New positions. Full exits. Changes worth a closer look."
                   : view === "Cross-investor"
                     ? "Compare disclosed share changes, not assumed intentions."
@@ -786,7 +797,7 @@ function Dashboard() {
                       onChange={(e) => setCategory(e.target.value)}
                     >
                       <option value="All sources">Institutional 13F</option>
-                      <option value="Congress">Congressional</option>
+                      <option value="Congress">{CONGRESS_NAME}</option>
                       <option value="Commentary">Commentary</option>
                     </select>
                     <select
@@ -916,7 +927,7 @@ function Dashboard() {
                                 ) : (
                                   <ArrowDownRight size={13} />
                                 )}{" "}
-                                {m.label || m.kind}
+                                <span data-testid={`tag-${m.id}`} title={m.label || m.kind}>{moveTag(m).text}</span>
                               </span>
                               {m.pattern && (
                                 <span className="tag neutral">{m.pattern}</span>
@@ -924,22 +935,24 @@ function Dashboard() {
                               {!!m.reviewReasons?.length&&<span className="tag neutral">Review required</span>}
                             </div>
                             <span className="weight-label">
-                              {pct(
-                                m.kind === "Full exit"
-                                  ? m.weightBefore
-                                  : m.weightAfter,
-                              )}{" "}
-                              <span>
-                                {m.kind === "Full exit" ? "prior" : "current"}{" "}
-                                share-book weight
-                              </span>
+                              {pct(m.weightBefore)} → {pct(m.weightAfter)}
+                              <span>share-book weight</span>
                             </span>
                           </div>
+                          <p className="move-facts" data-testid={`facts-${m.id}`}>
+                            Shares {num(m.previous)} → {num(m.current)}
+                            {moveTag(m).detail ? ` · ${moveTag(m).detail}` : ""}
+                          </p>
                           {m.exposure && <ExposureLine exposure={m.exposure} compact />}
                           <div className="move-evidence">
                             <span>
                               <Check size={13} /> {quarter(m.previousPeriod)} → {quarter(m.period)} · As of quarter-end {m.period} · Filed {m.filed}
                             </span>
+                            {m.sources[0] && (
+                              <a className="card-source" href={m.sources[0].url} target="_blank" rel="noopener noreferrer" data-testid={`source-${m.id}`}>
+                                SEC filing <ExternalLink size={13} />
+                              </a>
+                            )}
                             <button
                               data-testid={`detail-${m.id}`}
                               onClick={() => setSelected(m)}
@@ -967,7 +980,7 @@ function Dashboard() {
                   <section className="rail-section">
                     <div className="section-label">
                       <GitCompareArrows size={16} />
-                      CROSS-INVESTOR RADAR
+                      CROWD CHECK
                     </div>
                     <h2>Look for the overlap.</h2>
                     <p>
@@ -1126,7 +1139,7 @@ function Dashboard() {
                             {i.category === "13F"
                               ? "Institutional 13F"
                               : i.category === "Congress"
-                                ? "Congressional"
+                                ? CONGRESS_NAME
                                 : "Commentary"}
                           </span>
                           <span
@@ -1134,7 +1147,7 @@ function Dashboard() {
                             data-testid={`coverage-tag-${i.id}`}
                             aria-live="polite"
                           >
-                            {fs==="Loading"&&!c?<><Loader2 size={12} className="spin" aria-hidden="true"/>Loading filings from SEC…</>:fs==="Failed"?"Import failed · use ↻ to retry":c?.status==="Awaiting filing"?`Awaiting filing · compared through ${quarter(c.comparedThrough!)}`:c?.status==="Not retained"?"Not retained · older quarter on EDGAR":c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?data.congress.trades.some(t=>t.investorId===i.id)?"Transactions + review":"Reports need review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
+                            {fs==="Loading"&&!c?<><Loader2 size={12} className="spin" aria-hidden="true"/>Loading filings from SEC…</>:fs==="Failed"?"Import failed · use ↻ to retry":c?.status==="Awaiting filing"?`${awaitingLabel(data.period)} · compared through ${quarter(c.comparedThrough!)}`:c?.status==="Not retained"?"Not retained · older quarter on EDGAR":c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?data.congress.trades.some(t=>t.investorId===i.id)?"Transactions + review":"Reports need review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
                           </span>
                           {i.paused && (
                             <span className="tag neutral">Paused</span>
@@ -1364,14 +1377,14 @@ function Dashboard() {
                         <span
                           className={`tag ${c?.status === "Compared" ? "up" : "neutral"}`}
                         >
-                          {c?.status==="Awaiting filing"?`Awaiting filing · compared through ${quarter(c.comparedThrough!)}`:c?.status==="Not retained"?"Not retained · older quarter on EDGAR":c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?"PTR coverage / review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
+                          {c?.status==="Awaiting filing"?`${awaitingLabel(data.period)} · compared through ${quarter(c.comparedThrough!)}`:c?.status==="Not retained"?"Not retained · older quarter on EDGAR":c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?"PTR coverage / review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
                         </span>
                       </div>
                       <div>
                         <p>
                           {c?.reason ||
                             (i.category === "Congress"
-                              ? "Official PTR reports are indexed separately. Select Congressional in the Changes source filter for parsed transactions and explicit review-needed reports. Scanned/ambiguous records are not promoted to verified trades."
+                              ? "Official PTR reports are indexed separately. Select ${CONGRESS_NAME} in The Moves source filter for parsed transactions and explicit review-needed reports. Scanned/ambiguous records are not promoted to verified trades."
                               : i.category === "Commentary"
                                 ? "Commentary is not a verified holdings feed. No current Scion 13F comparison is implied."
                                 : "No filing comparison imported for this name.")}
@@ -1407,14 +1420,15 @@ function Dashboard() {
                 <div className="method-grid">
                   <div>
                     <h3>Quarter-end snapshots, filed later</h3>
-                    <p>
+                    <p data-testid="fine-print-snapshot">
+                      {SNAPSHOT_LINE} {LAG_LINE}{" "}
                       13F values are as of the last day of the quarter and are
                       often filed up to 45 days later, so they can be outdated
                       when they appear. A 13F reports long positions only.
                       Weights are share-book, not total AUM. The app keeps the
                       current quarter plus the two before it; older quarters are
                       on SEC EDGAR. Funds whose latest filing isn't in yet show
-                      "Awaiting filing".
+                      "Awaiting {quarter(data.period)} filing" for the quarter being compared.
                     </p>
                   </div>
                   <div>
@@ -1529,7 +1543,7 @@ function Dashboard() {
             </div>
           )}
           <footer className="footer">
-            <span>Filing Watch · Research, not trade instructions</span>
+            <span data-testid="footer-line">{FOOTER_LINE}</span>
             <span>Data check: {data.observedAt.slice(0,10)}</span>
           </footer>
         </main>
@@ -1544,7 +1558,8 @@ function Dashboard() {
                 {selected.securityClass} · CUSIP {selected.cusip}
               </DialogDescription>
               <div className="tags">
-                <span className={`tag ${tone(selected)}`}>{selected.label || selected.kind}</span>
+                <span className={`tag ${tone(selected)}`} data-testid="detail-tag">{moveTag(selected).text}</span>
+                {moveTag(selected).detail && <span className="tag neutral">{moveTag(selected).detail}</span>}
                 <span className="tag neutral">Filing-derived</span>
                 {selected.pattern && (
                   <span className="tag neutral">{selected.pattern}</span>

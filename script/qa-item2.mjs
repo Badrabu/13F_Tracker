@@ -10,7 +10,7 @@ for (const [name, vp] of [["desktop", { width: 1440, height: 1000 }], ["mobile",
   await p.waitForSelector(".move-card", { timeout: 60000 });
   out[name + "_labels"] = await p.$$eval(".move-card .tag", (t) => [...new Set(t.map((x) => x.textContent.trim()))].slice(0, 12));
   // Options
-  await p.locator("nav button", { hasText: "Options" }).click();
+  await p.locator("[data-testid=nav-Options]").click();
   await p.waitForSelector("[data-testid^=options-book-]");
   out[name + "_books"] = await p.$$eval("[data-testid^=options-book-]", (t) => t.map((x) => x.textContent));
   out[name + "_optCount"] = await p.locator(".options-view .result-line span").first().textContent();
@@ -19,7 +19,7 @@ for (const [name, vp] of [["desktop", { width: 1440, height: 1000 }], ["mobile",
   out[name + "_optCountHV"] = await p.locator(".options-view .result-line span").first().textContent();
   await p.click("[data-testid=toggle-high-volume]");
   // Congress
-  await p.locator("nav button", { hasText: "Changes" }).click();
+  await p.locator("[data-testid=nav-Changes]").click();
   await p.waitForSelector(".move-card");
   const sel = p.locator("select").filter({ has: p.locator("option[value=Congress]") }).first();
   await sel.selectOption("Congress");

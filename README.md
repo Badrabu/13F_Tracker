@@ -114,3 +114,15 @@ The [Michael Burry public feed](https://michaeljburry.substack.com/feed) provide
 - New Congress/commentary names remain source-only unless an adapter supports them.
 - Preview backend uptime is not permanent hosting; cloud data persistence does not change that.
 - An outer Perplexity authentication/human-check page is separate from the app and cannot be fixed by changing its UI.
+
+## v1.10 — Names and labels
+
+Wording and display only. The calculations, view keys, URLs and test IDs are unchanged.
+
+- Views: Changes → **The Moves**, Cross-investor → **Crowd Check** ("Who else moved this name"), Options → **The Options Book**, Sources → **The Fine Print**. Watchlist and Preferences keep their names.
+- Tagline: "Follow the money. Read the filings." Congressional filings are shown as **Congress Disclosures** (Periodic Transaction Reports, filed by members).
+- Short move tags (`shared/labels.ts`): NEW POSITION, ADDED +X%, TRIMMED −X% (cut under 30%), CUT −X%, EXITED, SHARES OUT / CALLS STILL ON, SHARES OUT / CALLS UP. Option tags: CALLS ADDED / UP / REDUCED / CLOSED (with SHARES OUT or SHARES KEPT where applicable), PUTS ADDED / UP / REDUCED / CLOSED. The full computed label stays as the hover title, and its detail (for example "still 2.1% / #5") appears on the card.
+- Move cards show shares prior → current, share-book weight prior → current, and a direct SEC filing link.
+- The quarter picker is labeled "Quarter". Awaiting tags name the quarter: "Awaiting Q3 2026 filing".
+- A one-line note on every view, also repeated in The Fine Print: "13F is a quarter-end snapshot of long positions, not a trade feed. Funds file up to 45 days after quarter end." Footer: "Public SEC and congressional disclosure data. Not investment advice. Not affiliated with the SEC."
+- Test: `script/verify-names.ts` (part of `npm run verify`).
