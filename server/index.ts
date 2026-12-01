@@ -63,7 +63,9 @@ app.use((req, res, next) => {
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
+    // Only messages from errors that set a status on purpose reach the client; unexpected
+    // failures (which could carry upstream URLs or internals) get a generic message.
+    const message = typeof err.status === "number" || err.expose ? err.message || "Request failed" : "Internal Server Error";
 
     console.error("Internal Server Error:", err);
 

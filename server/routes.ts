@@ -7,12 +7,8 @@ import { gzipSync } from "node:zlib";
 import { refreshState,runRefresh,cikFromUrl,writeJson,stateFile,recoverInterruptedRefreshes } from "./ingest";
 import {managedStorage,durableGet,hydrateSources} from "./durable";
 import {searchSec} from "./secSearch";
-function visitor(req:Request):string{
-  const id=req.get("X-Visitor-Id");
-  if(id)return id.slice(0,200);
-  if(req.hostname==="127.0.0.1"||req.hostname==="localhost")return "local-qa";
-  throw Object.assign(new Error("Browser workspace identity unavailable. Open this app in its private preview."),{status:400});
-}
+import {resolveVisitor} from "./identity";
+const visitor=(req:Request):string=>resolveVisitor({header:req.get("X-Visitor-Id"),remoteAddress:req.socket.remoteAddress,hostname:req.hostname});
 export async function registerRoutes(httpServer:Server,app:Express):Promise<Server>{
  recoverInterruptedRefreshes();
  const cache=new Map<string,{at:number;json:string;gzip:Buffer}>();

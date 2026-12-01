@@ -9,12 +9,23 @@ npm ci
 npm run check
 npx tsx script/verify-research.ts
 npx tsx script/verify-fixes.ts
-npx tsx script/verify-durable.ts
 npm run build
+npx tsx script/verify-durable.ts   # needs dist/ for the secret scan
+npx tsx script/verify-auth.ts
 npm start
 ```
 
 Deploy `dist/public` while the backend listens on port 5000. The preview host resolves `__PORT_5000__` and supplies `X-Visitor-Id`; visitor identity must not be accepted from arbitrary untrusted clients on a separately hosted server.
+
+## Workspace identity (X-Visitor-Id)
+
+Filing Watch has no accounts. Each workspace (watchlist, thresholds, bookmarks, mutes, custom imports) is keyed by the `X-Visitor-Id` request header, hashed with SHA-256 before it touches disk or Supabase. Rules live in `server/identity.ts`:
+
+- **Safe only behind the Perplexity gate.** The preview/publish proxy injects `X-Visitor-Id` for the signed-in viewer. Keep the published site **Private** so only you reach the backend. On a Public site the header is the only thing separating workspaces, so treat workspace data as non-secret.
+- **Gate mode (default).** The header is required for remote requests. IDs over 200 characters or containing control characters are refused (no silent truncation). A request without the header gets the shared `local-qa` workspace only if the TCP peer is loopback **and** the Host is `localhost`/`127.0.0.1`; a spoofed `Host: localhost` from another machine is refused.
+- **Direct mode.** If this Express server is ever reachable without the gate (own VPS, open port, tunnel), start it with `FILING_WATCH_IDENTITY=direct`. Every request carrying a visitor header gets a 401, and so does any remote request; only loopback requests from the same machine are served. Real multi-user hosting would need proper authentication first.
+- **Secrets stay server-only.** `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `FILING_WATCH_DB_TOKEN` are read from the environment at runtime by `server/durable.ts`. `script/verify-durable.ts` fails if `dist/public` contains those names, the Supabase host/project ref or any secret value, or if a value is inlined into `dist/index.cjs`. Unexpected server errors return a generic "Internal Server Error" and never upstream text.
+- Tests: `npx tsx script/verify-auth.ts`.
 
 ## Storage and recovery
 
