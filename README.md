@@ -126,3 +126,12 @@ Wording and display only. The calculations, view keys, URLs and test IDs are unc
 - The quarter picker is labeled "Quarter". Awaiting tags name the quarter: "Awaiting Q3 2026 filing".
 - A one-line note on every view, also repeated in The Fine Print: "13F is a quarter-end snapshot of long positions, not a trade feed. Funds file up to 45 days after quarter end." Footer: "Public SEC and congressional disclosure data. Not investment advice. Not affiliated with the SEC."
 - Test: `script/verify-names.ts` (part of `npm run verify`).
+
+## v1.11 — Ledger Light theme
+
+Colors only. Layout, fonts, wording and calculations are unchanged. There is no dark mode.
+
+- All colors live in one token block in `client/src/index.css`. The 25 one-off hex colors that were outside it now use tokens.
+- Navy ink #14213D. Steel-blue links and buttons #2556C4. Money green #0A7448 for increases and signal red #B42B3C for decreases, always shown with an arrow and a word. Gold #A97A0E marks what is selected (active nav item, tab underline, My Desk / The Floor), with navy text on #FBF3DC.
+- Section labels in gold text #7D5A00. The snapshot note is a neutral slate strip. Figures use tabular numbers. A hairline sits above the footer.
+- Test: `script/verify-contrast.ts` (part of `npm run verify`). It reads the tokens from the CSS and checks 22 text pairs at 4.5:1 or better, 4 indicators at 3:1 or better, button text on blue and red including hover, and that no hex colors exist outside the token block.
