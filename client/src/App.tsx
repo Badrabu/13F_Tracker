@@ -49,6 +49,7 @@ import type {
   Investor,
   Move,
   ResearchData,
+  RowCounts,
   Settings,
   WorkspaceState,
 } from "@shared/schema";
@@ -115,6 +116,16 @@ function AwaitingNote({ data, investors }: { data: ResearchData; investors: Inve
       {waiting[0].status === "Awaiting filing" ? "Awaiting filing" : "Not retained for this quarter"}:{" "}
       {waiting.map((c) => `${name(c.investorId)}${c.status === "Awaiting filing" && c.comparedThrough ? ` (compared through ${quarter(c.comparedThrough)})` : ""}`).join(", ")}. Their moves from other quarters are left out of this view.
     </p>
+  );
+}
+const n0 = (n: number) => n.toLocaleString("en-US");
+function RowNote({ rows, valueScale }: { rows?: RowCounts; valueScale?: 1 | 1000 }) {
+  if (!rows) return null;
+  return (
+    <small className="row-note" data-testid="row-note">
+      {n0(rows.shares)} share rows compared · {n0(rows.options)} option rows · {n0(rows.other)} other rows excluded
+      {valueScale === 1000 && " · values filed in $ thousands, shown in dollars"}
+    </small>
   );
 }
 function LinkOut({
@@ -1159,10 +1170,13 @@ function Dashboard() {
                         </p>
                         <div className="filing-links">
                           {c?.filings.map((f) => (
-                            <LinkOut key={f.url} url={f.url}>
-                              {quarter(f.period)}
-                              {f.amended ? " amendment" : ""} · filed {f.filed}
-                            </LinkOut>
+                            <div key={f.url} className="filing-row">
+                              <LinkOut url={f.url}>
+                                {quarter(f.period)}
+                                {f.amended ? " amendment" : ""} · filed {f.filed}
+                              </LinkOut>
+                              <RowNote rows={f.rows} valueScale={f.valueScale} />
+                            </div>
                           ))}
                           {(!c || !c.filings.length) && (
                             <LinkOut url={i.id==="burry"?"https://michaeljburry.substack.com/":i.url}>Open source record</LinkOut>
@@ -1204,7 +1218,10 @@ function Dashboard() {
                       Share-book weight is a position’s reported value divided
                       by all imported non-option SH holdings in that filing. It
                       is not total AUM, net exposure or cash allocation. Dollar
-                      trade sizes are not inferred.
+                      trade sizes are not inferred. Values are whole dollars for
+                      reports filed on or after January 3, 2023; earlier reports
+                      used thousands and are converted. Principal-amount rows
+                      (bonds, notes) are counted on each filing but excluded.
                     </p>
                   </div>
                   <div>
@@ -1384,9 +1401,10 @@ function Dashboard() {
               <h3>Original evidence</h3>
               <div className="filing-links">
                 {selected.sources.map((s) => (
-                  <LinkOut key={s.url} url={s.url}>
-                    {s.label}
-                  </LinkOut>
+                  <div key={s.url} className="filing-row">
+                    <LinkOut url={s.url}>{s.label}</LinkOut>
+                    <RowNote rows={s.rows} valueScale={s.valueScale} />
+                  </div>
                 ))}
               </div>
               <p className="caveat">

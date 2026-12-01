@@ -1,7 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { FilingSet, Holding, ResearchData, Move, Coverage, CongressData, CommentaryData, OptionBook, OptionMove, ReadoutData, Exposure } from "@shared/schema";
-import { runtime, scopePath, readJson } from "./ingest";
+import { runtime, scopePath, readJson, valueScaleFor } from "./ingest";
+import type { FilingDoc, RowCounts } from "@shared/schema";
+export const docScale=(d:FilingDoc)=>d.valueScale??valueScaleFor(d.filed);
+// Stored files written before rowCounts existed: derive the same breakdown from the stored rows.
+export const docRows=(d:FilingDoc):RowCounts=>d.rowCounts??{shares:d.rows.length,options:(d.optionRows||[]).length,other:Math.max(0,d.parsedCount-d.rows.length-(d.optionRows||[]).length)};
+const inDollars=(d:FilingDoc,rows:Holding[])=>{const k=docScale(d);return k===1?rows:rows.map(r=>({...r,value:r.value*k}));};
 
 function aggregate(rows:Holding[]){
   const map=new Map<string,Holding>();
@@ -49,19 +54,19 @@ export function loadResearch(visitor?:string,dataDir="data",opts:{period?:string
    const originals=s.docs.filter(d=>!d.amendmentType&&!d.error);
    const amendments=s.docs.filter(d=>!!d.amendmentType&&!d.error);
    const valid=s.docs.every(d=>!d.error&&d.reportedCount===d.parsedCount&&d.parsedCount>0);
-   const sourceRows=s.docs.map(d=>({period:d.period,filed:d.filed,url:d.url,amended:!!d.amendmentType}));
+   const sourceRows=s.docs.map(d=>({period:d.period,filed:d.filed,url:d.url,amended:!!d.amendmentType,rows:docRows(d),valueScale:docScale(d)}));
    if(!valid)return {s,sourceRows,error:"A filing could not be fully parsed. No comparison has been generated."};
    const periods=[...new Set(originals.map(d=>d.period))].sort().reverse().slice(0,RETAINED_QUARTERS);
    if(periods.length<2)return {s,sourceRows,error:"Two complete reporting quarters are unavailable."};
    const books=periods.map(period=>{
      const base=originals.find(d=>d.period===period)!;
-     let rows=base.rows;
-     let options=base.optionRows||[];
+     let rows=inDollars(base,base.rows);
+     let options=inDollars(base,base.optionRows||[]);
      let optionsChecked=base.optionRows!==undefined;
      const extras=amendments.filter(d=>d.period===period).sort((a,b)=>a.filed.localeCompare(b.filed));
      for(const a of extras){
-       if(a.amendmentType==="RESTATEMENT"){rows=a.rows;options=a.optionRows||[];optionsChecked=a.optionRows!==undefined;}
-       else if(a.amendmentType==="NEW HOLDINGS"){rows=[...rows,...a.rows];options=[...options,...a.optionRows||[]];optionsChecked=optionsChecked&&a.optionRows!==undefined;}
+       if(a.amendmentType==="RESTATEMENT"){rows=inDollars(a,a.rows);options=inDollars(a,a.optionRows||[]);optionsChecked=a.optionRows!==undefined;}
+       else if(a.amendmentType==="NEW HOLDINGS"){rows=[...rows,...inDollars(a,a.rows)];options=[...options,...inDollars(a,a.optionRows||[])];optionsChecked=optionsChecked&&a.optionRows!==undefined;}
        else throw Error("Unsupported amendment type: "+a.amendmentType);
      }
      const holdings=aggregate(rows);
@@ -135,7 +140,7 @@ export function loadResearch(visitor?:string,dataDir="data",opts:{period?:string
      const expNow=exp(current,n),expBefore=exp(previous,p);
      const hasOptions=!!(expNow.calls||expNow.puts||expBefore.calls||expBefore.puts);
      const label=shareLabel(kind,p,n,weightAfter,current.rank.get(cusip),expBefore.calls,expNow.calls,current.optionLines>500);
-     const sources=books.slice(idx).flatMap(b=>b.docs).map(d=>({label:`${d.period} · ${d.amendmentType?"13F amendment":"13F filing"}`,url:d.url}));
+     const sources=books.slice(idx).flatMap(b=>b.docs).map(d=>({label:`${d.period} · ${d.amendmentType?"13F amendment":"13F filing"}`,url:d.url,rows:docRows(d),valueScale:docScale(d)}));
      moves.push({
        id:`${s.id}-${cusip}-${current.period}`,investorId:s.id,company:cleanName(security.name),
        cusip,securityClass:security.class,kind,previous:p,current:n,change:p?(n-p)/p*100:null,

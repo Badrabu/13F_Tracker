@@ -83,3 +83,11 @@ The same Filing Watch app asset was updated, not replaced with a new app. In a f
 - `data/filing-index.json` is no longer tracked (gitignored).
 - Tests: `npx tsx script/verify-periods.ts` (mixed-period fixture: default Q4, B awaiting through Q3, picker [Q4,Q3,Q2], Q3 compares all, Q2 → Not retained, 4-quarter filer trimmed to 3, active filter). Labels/research/fixes/durable all PASS.
 - Browser: `node script/qa-item3.mjs` (desktop + mobile, no console errors); `SIM_AWAIT=1` injects an awaiting filer to check the note and tags.
+
+## v1.4 — Dropped rows and value units
+
+- `parseFiling` now stores `rowCounts {shares, options, other}` (every reported row lands in one bucket; `other` = principal-amount/PRN rows) and `valueScale`. The existing count-mismatch and invalid CUSIP/shares/value failures are unchanged.
+- Value units follow the SEC rule by **filing date**: reports filed on or after 2023-01-03 are in whole dollars, and earlier ones are in thousands (SEC 13F FAQ 36/62). This includes Q4 2022 reports filed in Feb 2023, which are in dollars, so the cut-over isn't tied to the quarter. `research.ts` converts to dollars when building books; stored files keep SEC-reported values. Files written before this change derive the same counts from stored rows.
+- UI: each filing on Sources and in the evidence dialog shows "N share rows compared · M option rows · K other rows excluded"; pre-2023 filings add "values filed in $ thousands, shown in dollars". The methodology "denominator" card documents units and PRN exclusion.
+- Current 2026 snapshots: all `valueScale` 1, not rescaled; 10,822 moves unchanged.
+- Tests: `npx tsx script/verify-units.ts` (row breakdown, validation failures, filing-date scale, pre-2023 thousands fixture, mixed Q3 2022 thousands vs Q4 2022 dollars, 2026 weights equal raw). All other verify scripts PASS. Browser: `node script/qa-item4.mjs` (desktop + mobile, no console errors).
