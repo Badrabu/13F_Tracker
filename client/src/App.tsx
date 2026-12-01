@@ -6,7 +6,9 @@ import {
   keepPreviousData,
 } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "./lib/queryClient";
-import { parseRoute, routeHash } from "./lib/routes";
+import { parseRoute, routeHash, QUARTER_VIEWS } from "./lib/routes";
+
+const badQuarterNote = (q: string) => `"${q}" isn't a quarter like 2026-Q2, so the latest comparison is shown.`;
 import {
   Activity,
   Users,
@@ -177,7 +179,7 @@ function Dashboard() {
     reveal();window.addEventListener("resize",reveal);return()=>window.removeEventListener("resize",reveal);
   },[view]);
   const workspace = useQuery<WorkspaceState>({ queryKey: ["/api/workspace"] });
-  const [period, setPeriod] = useState("");
+  const [period, setPeriod] = useState(initialRoute.period || "");
   const research = useQuery<ResearchData>({
     queryKey: ["/api/research", period],
     queryFn: async () => (await apiRequest("GET", `/api/research${period ? `?period=${period}` : ""}`)).json(),
@@ -197,6 +199,7 @@ function Dashboard() {
   });
   const state = workspace.data,
     data = research.data;
+  const addNotice = (msg: string) => setNotice((n) => (n && n !== msg ? `${n} ${msg}` : msg));
   function navigate(v: string) {
     setView(v);
     setSearch("");
@@ -210,6 +213,8 @@ function Dashboard() {
       if (window.location.hash && !window.location.hash.startsWith("#/")) return;
       const r = parseRoute(window.location.hash);
       navigate(r.view);
+      if (QUARTER_VIEWS.includes(r.view)) setPeriod(r.period || "");
+      if (r.badQuarter) addNotice(badQuarterNote(r.badQuarter));
       if (r.filer) setPendingFiler(r.filer);
       else if (r.view === "Changes") setInvestorFilter("all");
     };
@@ -222,21 +227,30 @@ function Dashboard() {
     const inv = workspace.data.investors.find((i) => i.id === pendingFiler && !i.removed);
     setInvestorFilter(inv ? inv.id : "all");
     if (inv) setCategory(inv.category === "13F" ? "All sources" : inv.category);
-    else setNotice("That investor isn't on your watchlist, so all investors are shown.");
+    else addNotice("That investor isn't on your watchlist, so all investors are shown.");
     setPendingFiler(undefined);
   }, [pendingFiler, workspace.data]);
-  // State -> hash. View changes add a history entry; investor-filter changes replace the current one.
+  // A linked quarter the app doesn't keep: the server answers with the latest comparison, so say so and drop q.
+  useEffect(() => {
+    if (!period || !research.isSuccess || research.isPlaceholderData || research.data.period === period) return;
+    addNotice(`${quarter(period)} isn't kept in this app, so the latest comparison is shown. Older quarters are on EDGAR.`);
+    setPeriod("");
+  }, [period, research.isSuccess, research.isPlaceholderData, research.data?.period]);
+  useEffect(() => {
+    if (initialRoute.badQuarter) addNotice(badQuarterNote(initialRoute.badQuarter));
+  }, []);
+  // State -> hash. View changes add a history entry; filter and quarter changes replace the current one.
   const lastView = useRef(view);
   useEffect(() => {
     if (pendingFiler) return;
-    const target = routeHash(view, investorFilter);
+    const target = routeHash(view, investorFilter, period);
     if (window.location.hash !== target) {
       const url = window.location.pathname + window.location.search + target;
       if (lastView.current !== view) window.history.pushState(null, "", url);
       else window.history.replaceState(null, "", url);
     }
     lastView.current = view;
-  }, [view, investorFilter, pendingFiler]);
+  }, [view, investorFilter, period, pendingFiler]);
   function save(s: WorkspaceState) {
     setNotice("");
     mutation.mutate(s);

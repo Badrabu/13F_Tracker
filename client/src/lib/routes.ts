@@ -1,5 +1,6 @@
 // Hash routes keep views bookmarkable on static hosting (the preview and pplx.app serve one index.html).
 // #/changes  #/cross-investor  #/options  #/watchlist  #/sources  #/preferences  #/filers/:id
+// Data views can carry the compared quarter: #/options?q=2026-Q2. No q means "follow the latest quarter".
 export const VIEW_SLUGS: Record<string, string> = {
   Changes: "changes",
   "Cross-investor": "cross-investor",
@@ -8,12 +9,42 @@ export const VIEW_SLUGS: Record<string, string> = {
   Sources: "sources",
   Preferences: "preferences",
 };
-const safeDecode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
-export function parseRoute(hash: string): { view: string; filer?: string } {
-  const parts = hash.replace(/^#\/?/, "").split("?")[0].split("/").filter(Boolean).map(safeDecode);
-  if (parts[0] === "filers" && parts[1]) return { view: "Changes", filer: parts[1] };
-  const view = Object.keys(VIEW_SLUGS).find((v) => VIEW_SLUGS[v] === parts[0]);
-  return { view: view || "Changes" };
+/** Views whose content depends on the selected quarter. */
+export const QUARTER_VIEWS = ["Changes", "Cross-investor", "Options", "Sources"];
+const QUARTER_END: Record<string, string> = { "1": "03-31", "2": "06-30", "3": "09-30", "4": "12-31" };
+
+/** "2026-Q2" -> "2026-06-30"; anything else -> undefined. */
+export function quarterToPeriod(q: string): string | undefined {
+  const m = /^(\d{4})-Q([1-4])$/i.exec(q.trim());
+  return m ? `${m[1]}-${QUARTER_END[m[2]]}` : undefined;
 }
-export const routeHash = (view: string, filer?: string) =>
-  view === "Changes" && filer && filer !== "all" ? `#/filers/${encodeURIComponent(filer)}` : `#/${VIEW_SLUGS[view] || "changes"}`;
+/** "2026-06-30" -> "2026-Q2"; non-quarter-end dates -> undefined. */
+export function periodToQuarter(p: string): string | undefined {
+  const m = /^(\d{4})-(\d{2}-\d{2})$/.exec(p);
+  const n = m && Object.keys(QUARTER_END).find((k) => QUARTER_END[k] === m[2]);
+  return m && n ? `${m[1]}-Q${n}` : undefined;
+}
+
+const safeDecode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
+export type Route = { view: string; filer?: string; period?: string; badQuarter?: string };
+export function parseRoute(hash: string): Route {
+  const [path, query = ""] = hash.replace(/^#\/?/, "").split("?");
+  const parts = path.split("/").filter(Boolean).map(safeDecode);
+  const route: Route =
+    parts[0] === "filers" && parts[1]
+      ? { view: "Changes", filer: parts[1] }
+      : { view: Object.keys(VIEW_SLUGS).find((v) => VIEW_SLUGS[v] === parts[0]) || "Changes" };
+  const q = new URLSearchParams(query).get("q");
+  if (q && QUARTER_VIEWS.includes(route.view)) {
+    const period = quarterToPeriod(q);
+    if (period) route.period = period;
+    else route.badQuarter = q;
+  }
+  return route;
+}
+export function routeHash(view: string, filer?: string, period?: string): string {
+  const base =
+    view === "Changes" && filer && filer !== "all" ? `#/filers/${encodeURIComponent(filer)}` : `#/${VIEW_SLUGS[view] || "changes"}`;
+  const q = period && QUARTER_VIEWS.includes(view) ? periodToQuarter(period) : undefined;
+  return q ? `${base}?q=${q}` : base;
+}

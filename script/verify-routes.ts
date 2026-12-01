@@ -1,6 +1,6 @@
 // Hash routes for bookmarkable views. Usage: npx tsx script/verify-routes.ts
 import assert from "node:assert/strict";
-import { parseRoute, routeHash, VIEW_SLUGS } from "../client/src/lib/routes";
+import { parseRoute, routeHash, VIEW_SLUGS, quarterToPeriod, periodToQuarter } from "../client/src/lib/routes";
 
 for (const [view, slug] of Object.entries(VIEW_SLUGS)) {
   assert.equal(routeHash(view), `#/${slug}`);
@@ -12,11 +12,29 @@ assert.deepEqual(parseRoute("#/nope"), { view: "Changes" }, "unknown routes fall
 assert.deepEqual(parseRoute("#/filers/leopold"), { view: "Changes", filer: "leopold" });
 assert.deepEqual(parseRoute("#filers/leopold"), { view: "Changes", filer: "leopold" }, "leading slash optional");
 assert.deepEqual(parseRoute("#/filers/"), { view: "Changes" });
-assert.deepEqual(parseRoute("#/sources?x=1"), { view: "Sources" });
+assert.deepEqual(parseRoute("#/sources?x=1"), { view: "Sources" }, "unrelated query keys are ignored");
 assert.equal(routeHash("Changes", "leopold"), "#/filers/leopold");
 assert.equal(routeHash("Changes", "all"), "#/changes");
 assert.equal(routeHash("Sources", "leopold"), "#/sources", "filer only applies to Changes");
 const odd = "qa private/1";
 assert.deepEqual(parseRoute(routeHash("Changes", odd)), { view: "Changes", filer: odd }, "ids round-trip through encoding");
 assert.deepEqual(parseRoute("#/filers/%E0%A4"), { view: "Changes", filer: "%E0%A4" }, "malformed escapes do not throw");
-console.log("verify-routes: PASS (every view slug, fallback, /filers/:id, encoding round-trip)");
+// Quarter in the URL
+assert.equal(quarterToPeriod("2026-Q2"), "2026-06-30");
+assert.equal(quarterToPeriod("2025-q4"), "2025-12-31", "case-insensitive");
+assert.equal(quarterToPeriod("2026-Q5"), undefined);
+assert.equal(periodToQuarter("2026-09-30"), "2026-Q3");
+assert.equal(periodToQuarter("2026-09-29"), undefined, "only quarter-end dates");
+for (const q of ["2026-Q1", "2026-Q2", "2026-Q3", "2026-Q4"]) assert.equal(periodToQuarter(quarterToPeriod(q)!), q);
+assert.deepEqual(parseRoute("#/options?q=2026-Q2"), { view: "Options", period: "2026-06-30" });
+assert.deepEqual(parseRoute("#/filers/leopold?q=2026-Q2"), { view: "Changes", filer: "leopold", period: "2026-06-30" });
+assert.deepEqual(parseRoute("#/changes?q=last"), { view: "Changes", badQuarter: "last" });
+assert.deepEqual(parseRoute("#/watchlist?q=2026-Q2"), { view: "Watchlist" }, "quarter ignored on views that don't use it");
+assert.equal(routeHash("Options", undefined, "2026-06-30"), "#/options?q=2026-Q2");
+assert.equal(routeHash("Changes", "leopold", "2026-06-30"), "#/filers/leopold?q=2026-Q2");
+assert.equal(routeHash("Changes", "all", ""), "#/changes", "no q means follow the latest");
+assert.equal(routeHash("Preferences", undefined, "2026-06-30"), "#/preferences");
+for (const h of ["#/changes?q=2026-Q2", "#/cross-investor?q=2026-Q2", "#/options?q=2026-Q2", "#/sources?q=2026-Q2", "#/filers/leopold?q=2026-Q2"]) {
+  const r = parseRoute(h); assert.equal(routeHash(r.view, r.filer, r.period), h, `round-trip ${h}`);
+}
+console.log("verify-routes: PASS (every view slug, fallback, /filers/:id, encoding round-trip, quarter ?q= parse/format/round-trip)");

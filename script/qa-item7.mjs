@@ -29,6 +29,26 @@ for (const [name, vp] of [["desktop", { width: 1440, height: 1000 }], ["mobile",
   // Congress filer: category switches and the heading stays factual
   await p.goto("http://127.0.0.1:5000/#/filers/pelosi", { waitUntil: "networkidle" }); await p.waitForTimeout(800);
   out[name + "_pelosi"] = [await p.locator("select").evaluateAll((s) => s.map((x) => x.value)), await p.locator(".eyebrow").first().textContent()];
+  // Quarter in the URL: direct load, picker -> hash, back to latest, unknown and malformed quarters
+  const pickerVal = () => p.locator("[data-testid=quarter-picker] select, select[data-testid=quarter-picker]").first().inputValue();
+  await p.goto("http://127.0.0.1:5000/#/filers/leopold?q=2026-Q2", { waitUntil: "networkidle" });
+  await p.waitForFunction(() => document.querySelector(".eyebrow")?.textContent?.includes("Q1 2026 → Q2 2026"), null, { timeout: 30000 });
+  out[name + "_qDirect"] = [p.url().split("#")[1], await pickerVal(), await p.locator(".eyebrow").first().textContent(), await p.locator(".move-card .move-evidence span").first().textContent()];
+  await p.locator("[data-testid=nav-Options]").click(); await p.waitForTimeout(500);
+  out[name + "_qCarry"] = p.url().split("#")[1];
+  const pick = p.locator("[data-testid=quarter-picker] select, select[data-testid=quarter-picker]").first();
+  await pick.selectOption("2026-09-30"); await p.waitForFunction(() => location.hash === "#/options", null, { timeout: 30000 });
+  out[name + "_qLatest"] = p.url().split("#")[1];
+  await pick.selectOption("2026-06-30"); await p.waitForFunction(() => location.hash === "#/options?q=2026-Q2", null, { timeout: 30000 });
+  out[name + "_qPick"] = p.url().split("#")[1];
+  await p.goto("http://127.0.0.1:5000/#/changes?q=2024-Q1", { waitUntil: "networkidle" });
+  await p.waitForFunction(() => location.hash === "#/changes" && document.querySelector(".notice"), null, { timeout: 30000 });
+  out[name + "_qOld"] = [p.url().split("#")[1], await pickerVal(), await p.locator(".notice").textContent().catch(() => null)];
+  const fresh2 = await ctx.newPage(); fresh2.on("pageerror", (e) => errs.push(e.message));
+  await fresh2.goto("http://127.0.0.1:5000/#/options?q=latest", { waitUntil: "networkidle" }); await fresh2.waitForSelector(".option-card"); await fresh2.waitForTimeout(500);
+  out[name + "_qBad"] = [fresh2.url().split("#")[1], await fresh2.locator(".notice").textContent().catch(() => null)];
+  if (name === "desktop") await p.goto("http://127.0.0.1:5000/#/options?q=2026-Q2", { waitUntil: "networkidle" }), await p.waitForSelector(".option-card"), await p.screenshot({ path: "/tmp/r-desktop-q2.png" });
+  await fresh2.close();
   // Unknown filer
   await p.goto("http://127.0.0.1:5000/#/filers/nobody", { waitUntil: "networkidle" }); await p.waitForSelector(".move-card");
   out[name + "_unknown"] = [p.url().split("#")[1], await p.locator(".notice").textContent().catch(() => null)];
