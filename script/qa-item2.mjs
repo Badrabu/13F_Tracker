@@ -25,6 +25,7 @@ for (const [name, vp] of [["desktop", { width: 1440, height: 1000 }], ["mobile",
   await sel.selectOption("Congress");
   await p.waitForSelector("[data-testid=readouts]");
   out[name + "_readouts"] = await p.$$eval(".readout-card h2", (t) => t.map((x) => x.textContent));
+  out[name + "_disclosed"] = await p.$$eval(".readout-card, .readout-summary", (c) => c.every((x) => x.textContent.includes("not an official summary or advice")));
   await p.screenshot({ path: `/tmp/ro-${name}.png`, fullPage: false });
   await p.click("[data-testid=more-readouts]");
   await p.locator("[data-testid=readout-20035143] summary").click();

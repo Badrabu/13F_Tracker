@@ -1,56 +1,56 @@
 {
  "reports": {
   "20035780": {
-   "headline": "Merger cash, not a sale decision",
-   "read": "Warner Bros. Discovery shares were converted to cash when the Paramount Skydance merger closed. The filing reports it as a sale, but nobody chose to sell. Not a signal."
+   "headline": "Warner Bros. Discovery shares converted to cash in merger",
+   "commentary": "The filing lists this as a sale, but the details say the cash came from the Paramount Skydance merger. Our read is that it reflects the deal closing, not a choice to sell."
   },
   "20035553": {
-   "headline": "$500K–$1M into a San Francisco office-building LLC",
-   "read": "A private real-estate investment (225 Bush Street), part of the same REOF series as earlier filings. Not a listed stock, so there is no market signal here."
+   "headline": "$500,001–$1,000,000 purchase: San Francisco office-building LLC",
+   "commentary": "This is a private real-estate investment (225 Bush Street), not a listed security. Our read is that it says little about public markets."
   },
   "20035143": {
-   "headline": "Big bullish buys: Bloom Energy and Intel, shares plus calls",
-   "read": "This is the most meaningful filing in the set. Bloom Energy shares and June 2027 $100 calls were bought twice in one week, and Intel shares were bought alongside June 2027 $50 calls. Buying both shares and long-dated calls is a high-conviction bullish setup. A smaller hotel LLC investment is also included."
+   "headline": "Bloom Energy and Intel: shares and call options bought",
+   "commentary": "Shares and long-dated calls were bought in the same names within days. Buying both usually signals a positive view, but the filing does not state a reason. The calls could also be part of other planning."
   },
   "20034836": {
-   "headline": "Leveraged bets: $1M–$5M of Intel calls, plus Uber calls",
-   "read": "These are pure call-option purchases (March 2027 expiry) with no shares bought. Calls lever the upside but expire worthless if the stock stays below the strike. The Intel position was later increased with shares in July."
+   "headline": "$1,000,001–$5,000,000 of Intel calls; Uber calls",
+   "commentary": "These are call purchases only (March 2027 expiry), with no shares. Calls magnify gains and losses and expire worthless below the strike. More Intel shares were added in July."
   },
   "20033725": {
-   "headline": "Year-end rebalance: sold or gave away big stock, bought new calls",
-   "read": "Most of the 'sales' are tax and estate moves rather than bearish calls. Large blocks of Apple and Alphabet went to a donor-advised fund. Apple, Amazon and Nvidia shares were sold while new January 2027 calls were bought in the same names, which keeps the upside with less capital tied up. Five call positions bought in January 2025 (Alphabet, Amazon, Nvidia, Tempus AI, Vistra) were exercised into shares. The clean exits were Disney ($1M–$5M) and PayPal."
+   "headline": "Year-end filing: sales, donor-advised fund gifts, new calls, option exercises",
+   "commentary": "Many of the reductions are gifts to a donor-advised fund. Several share sales came alongside new January 2027 calls in the same names (Apple, Amazon, Nvidia), so these were not clean exits. Five call positions bought in January 2025 (Alphabet, Amazon, Nvidia, Tempus AI, Vistra) were exercised into shares. Disney ($1,000,001–$5,000,000) and PayPal were sold without new calls."
   },
   "9116399": {
    "scanned": true,
-   "headline": "About 250 small trades across family trusts",
+   "headline": "About 250 line items across family trust accounts",
    "details": [
     "Roughly 250 line items over 23 scanned pages, filed Nov 5, 2026, with most trades in early-to-mid October 2026.",
     "Accounts are trusts and partnerships tied to his spouse's family (Ahuja family trusts, 2020 Trust FBO Khanna Children, M & R Trust Partnership).",
-    "Mostly blue-chip common stock, plus bank-issued notes linked to the S&P 500 and to index baskets (TD, National Bank of Canada, Citigroup, JPMorgan, Bank of Montreal).",
+    "Mostly large-company common stock, plus bank-issued notes linked to the S&P 500 and to index baskets (TD, National Bank of Canada, Citigroup, JPMorgan, Bank of Montreal).",
     "Visible amounts are almost all in the two lowest ranges ($1,001–$50,000). One small Meta FLEX call is listed."
    ],
-   "read": "This looks like routine, professionally managed trading across many family accounts. No single trade stands out in size. Read from scanned filing; check the PDF for exact figures.",
    "flags": [
     "Options"
-   ]
+   ],
+   "commentary": "The many small trades across several family accounts look like managed-account activity; the filing does not say who directs it."
   },
   "9116376": {
    "scanned": true,
-   "headline": "About 430 small trades, including covered-call-style options",
+   "headline": "About 430 line items; single-stock FLEX calls and XSP puts listed",
    "details": [
     "Roughly 430 line items over 31 scanned pages, filed Oct 7, 2026, with most trades in late September 2026.",
     "Same family trust accounts. Many small common-stock purchases (e.g. Verizon, NextEra, PepsiCo, Tesla, AppLovin).",
     "Options listed: FLEX European calls on ING and Microsoft, and puts on XSP (the mini S&P 500 index).",
     "Most visible amounts are $1,001–$15,000."
    ],
-   "read": "Single-stock FLEX calls plus S&P index puts are typical of a managed account that generates income and hedges against a market drop. They are not directional bets. Read from scanned filing; check the PDF for exact figures.",
    "flags": [
     "Options"
-   ]
+   ],
+   "commentary": "Single-stock calls combined with index puts are often used for income and downside protection. The filing does not state a purpose."
   },
   "9116328": {
    "scanned": true,
-   "headline": "About 230 trades; one $250K–$500K S&P-linked note",
+   "headline": "About 230 line items; one $250,001–$500,000 S&P-linked note",
    "details": [
     "Roughly 230 line items over 18 scanned pages, filed Sep 4, 2026, covering August 2026 trades.",
     "The largest visible item is a Barclays note linked to the S&P 500, bought in the $250,001–$500,000 range.",
@@ -60,11 +60,11 @@
     "$250,001+ trade",
     "Options"
    ],
-   "read": "Same managed pattern, with a larger allocation to structured S&P-linked notes. Read from scanned filing; check the PDF for exact figures."
+   "commentary": "This has the same pattern as the other filings, with a larger amount in structured S&P-linked notes."
   },
   "9116267": {
    "scanned": true,
-   "headline": "About 270 small trades across family trusts",
+   "headline": "About 270 line items across family trust accounts",
    "details": [
     "Roughly 270 line items over 18 scanned pages, filed Aug 7, 2026, covering July 2026 trades.",
     "Options listed: FLEX calls on Coca-Cola Europacific, Johnson & Johnson, SMFG and UBS, and XSP index puts.",
@@ -73,11 +73,11 @@
    "flags": [
     "Options"
    ],
-   "read": "Routine managed-account activity; nothing large stands out. Read from scanned filing; check the PDF for exact figures."
+   "commentary": "No single large trade is visible on the scanned pages."
   },
   "9116206": {
    "scanned": true,
-   "headline": "About 450 trades, including Nvidia and Morgan Stanley calls",
+   "headline": "About 450 line items; calls incl. Nvidia and Morgan Stanley listed",
    "details": [
     "Roughly 450 line items over 32 scanned pages, filed Jul 6, 2026, covering June 2026 trades.",
     "Options listed: FLEX calls on Morgan Stanley, Nvidia, Old Dominion, UBS and Apple, and XSP index puts.",
@@ -86,11 +86,11 @@
    "flags": [
     "Options"
    ],
-   "read": "High activity but small sizes, which points to a managed account rather than a personal conviction trade. Read from scanned filing; check the PDF for exact figures."
+   "commentary": "The trade count is high but visible sizes are small."
   },
   "9116142": {
    "scanned": true,
-   "headline": "About 590 trades: the busiest filing in the set",
+   "headline": "About 590 line items: the largest filing in the set",
    "details": [
     "Roughly 590 line items over 41 scanned pages, filed Jun 9, 2026, covering May 2026 trades.",
     "Options listed: FLEX calls on Amazon, Alphabet, ING, Morgan Stanley and UBS, and XSP index puts.",
@@ -99,21 +99,23 @@
    "flags": [
     "Options"
    ],
-   "read": "Very high trade count with small sizes, consistent with an advisor running many family accounts. Read from scanned filing; check the PDF for exact figures."
+   "commentary": "The trade count is very high and visible sizes are small."
   }
  },
  "summaries": [
   {
    "investorId": "pelosi",
    "window": "Sep 1 – Nov 30, 2026",
-   "headline": "Quiet 90 days; nothing that signals a market view",
-   "text": "Only two filings in the last 90 days: a $500K–$1M private San Francisco office LLC and Warner Bros. Discovery merger cash. No open-market stock or option trades. The last meaningful moves were the Bloom Energy and Intel shares-plus-calls buys in July."
+   "headline": "Two filings in 90 days; no open-market stock or option trades",
+   "text": "Filings: a $500,001–$1,000,000 private San Francisco office LLC (Sep 8) and Warner Bros. Discovery merger cash (Oct 7). No open-market stock or option trades are reported in this window.",
+   "commentary": "The last large listed-market activity was the July Bloom Energy and Intel share-and-call purchases."
   },
   {
    "investorId": "khanna",
    "window": "Sep 1 – Nov 30, 2026",
-   "headline": "Hundreds of small managed trades, three filings",
-   "text": "Three filings (Sep 4, Oct 7, Nov 5) list roughly 900 small trades across his spouse's family trusts. They are mostly blue chips in the $1,001–$50,000 ranges, with S&P-linked bank notes, single-stock FLEX calls and S&P index puts. This pattern fits an advisor-run account more than personal stock picking. Read from scanned filings; check the PDFs for exact figures."
+   "headline": "Three filings, about 900 small line items",
+   "text": "Filings were Sep 4, Oct 7 and Nov 5. They list roughly 900 line items across his spouse's family trusts, mostly large-company stocks in the $1,001–$50,000 ranges, plus S&P-linked bank notes, single-stock FLEX calls and XSP index puts. Read from scanned filings; check the PDFs for exact figures.",
+   "commentary": "The pattern looks like advisor-managed accounts more than individual stock picking; the filings do not say who directs the trades."
   }
  ]
 }

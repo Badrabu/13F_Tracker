@@ -14,8 +14,26 @@ function aggregate(rows:Holding[]){
 }
 function cleanName(n:string){return n===n.toUpperCase()?n.toLowerCase().replace(/\b\w/g,s=>s.toUpperCase()):n;}
 const normalizedSecurity=(h:Holding)=>`${h.name} ${h.class}`.toLowerCase().replace(/[^a-z0-9]/g,"");
-export function loadResearch(visitor?:string):ResearchData {
- const directory=path.resolve("data");
+// Label rules. These are descriptions of reported numbers, not inferred intent.
+export const TRIM_MAX_CUT=30; // a cut under 30% of the share position (position remains) is a "Trim"
+export const COMPARABLE_CALLS=0.5; // calls added >= 50% of shares exited counts as "comparable"
+export function shareLabel(kind:Move["kind"],p:number,n:number,weightAfter:number,rank:number|undefined,callsBefore:number,callsAfter:number,highVolume:boolean):string{
+ if(kind==="Full exit"&&callsAfter>0&&!highVolume){
+  return callsAfter-callsBefore>=COMPARABLE_CALLS*p?"Shares exited; calls increased by a comparable amount":"Shares exited; calls still reported";
+ }
+ if(kind==="Reduction"){
+  const cut=(p-n)/p*100,tail=`still ${weightAfter.toFixed(1)}% / #${rank||"–"}`;
+  return cut<TRIM_MAX_CUT?`Trim (${tail} holding)`:`Reduction (${tail})`;
+ }
+ return kind;
+}
+export function optionLabel(type:"Call"|"Put",before:number,now:number,sharesBefore:number,sharesAfter:number,otherNow:number,highVolume:boolean):string{
+ const exited=sharesBefore>0&&sharesAfter===0&&!highVolume;
+ if(type==="Call")return !before?(exited?"Calls added; shares exited":"Calls added"):!now?(sharesAfter>0?"Calls closed / shares kept":"Calls closed"):now>before?(exited?"Calls increased; shares exited":"Calls increased"):"Calls reduced";
+ return !before?(sharesAfter>0||otherNow>0?"Puts added (shares or calls also reported)":"Puts added"):!now?"Puts closed":now>before?"Puts increased":"Puts reduced";
+}
+export function loadResearch(visitor?:string,dataDir="data"):ResearchData {
+ const directory=path.resolve(dataDir);
  const sets=fs.readdirSync(directory).filter(n=>n.endsWith(".json")&&n!=="filing-index.json").map(n=>JSON.parse(fs.readFileSync(path.join(directory,n),"utf8")) as FilingSet);
  if(visitor){
   const custom=path.join(scopePath(visitor),"filings");
@@ -89,9 +107,7 @@ export function loadResearch(visitor?:string):ResearchData {
      const exp=(b:typeof current,sh:number):Exposure=>{const calls=b.optionAgg.get(`${cusip}|Call`)?.shares||0,puts=b.optionAgg.get(`${cusip}|Put`)?.shares||0;return {shares:sh,calls,puts,net:sh+calls-puts};};
      const expNow=exp(current,n),expBefore=exp(previous,p);
      const hasOptions=!!(expNow.calls||expNow.puts||expBefore.calls||expBefore.puts);
-     let label:string=kind;
-     if(kind==="Full exit"&&expNow.calls>0&&current.optionLines<=500)label="Shares→calls";
-     else if(kind==="Reduction")label=`Trim (still ${weightAfter.toFixed(1)}% / #${current.rank.get(cusip)||"–"} holding)`;
+     const label=shareLabel(kind,p,n,weightAfter,current.rank.get(cusip),expBefore.calls,expNow.calls,current.optionLines>500);
      const sources=books.flatMap(b=>b.docs).map(d=>({label:`${d.period} · ${d.amendmentType?"13F amendment":"13F filing"}`,url:d.url}));
      moves.push({
        id:`${s.id}-${cusip}-${current.period}`,investorId:s.id,company:cleanName(security.name),
@@ -111,9 +127,7 @@ export function loadResearch(visitor?:string):ResearchData {
      if(now===before)continue;
      const sharesAfter=current.holdings.get(cusip)?.shares||0,sharesBefore=previous.holdings.get(cusip)?.shares||0;
      const otherNow=current.optionAgg.get(`${cusip}|${type==="Call"?"Put":"Call"}`)?.shares||0;
-     let label:string;
-     if(type==="Call")label=!before?(sharesBefore>0&&sharesAfter===0&&!highVolume?"Shares→calls":"Calls added"):!now?(sharesAfter>0?"Calls closed / shares kept":"Calls closed"):now>before?(sharesBefore>0&&sharesAfter===0&&!highVolume?"Shares→calls":"Calls increased"):"Calls reduced";
-     else label=!before?(sharesAfter>0||otherNow>0?"Puts added (likely hedge)":"Puts added"):!now?"Puts closed":now>before?"Puts increased":"Puts reduced";
+     const label=optionLabel(type,before,now,sharesBefore,sharesAfter,otherNow,highVolume);
      om.push({id:`${s.id}-${key}-${current.period}`,investorId:s.id,company:cleanName((a||b)!.name),cusip,type,label,previous:before,current:now,valueBefore:b?.value||0,valueAfter:a?.value||0,sharesBefore,sharesAfter,period:current.period,previousPeriod:previous.period,filed:current.base.filed,url:current.base.url});
    }
    om.sort((x,y)=>Math.max(y.valueAfter,y.valueBefore)-Math.max(x.valueAfter,x.valueBefore));

@@ -14,6 +14,7 @@ import {
   type RefreshState,
   type CongressData,
   type ReadoutData,
+  READOUT_DISCLOSURE,
   type CommentaryData,
   type Investor,
 } from "@shared/schema";
@@ -376,7 +377,7 @@ function Readouts({ data, investors, active, search }: { data?: ReadoutData; inv
   if (!data) return null;
   const name = (id: string) => investors.find((i) => i.id === id)?.name || id;
   const q = search.toLowerCase();
-  const items = data.items.filter((r) => active.includes(r.investorId) && `${r.headline} ${r.read} ${r.details.join(" ")}`.toLowerCase().includes(q));
+  const items = data.items.filter((r) => active.includes(r.investorId) && `${r.headline} ${r.commentary} ${r.details.join(" ")}`.toLowerCase().includes(q));
   const summaries = data.summaries.filter((s) => active.includes(s.investorId));
   const shown = open ? items : items.slice(0, 4);
   return (
@@ -388,7 +389,8 @@ function Readouts({ data, investors, active, search }: { data?: ReadoutData; inv
               <span className="eyebrow">{name(s.investorId)} · Last 90 days</span>
               <h2>{s.headline}</h2>
               <p>{s.text}</p>
-              <small>{s.window}</small>
+              {s.commentary && <p className="readout-commentary"><span>Commentary</span>{s.commentary.replace(/^Commentary:\s*/, "")}</p>}
+              <small>{s.window} · {data.disclosure || READOUT_DISCLOSURE}</small>
             </article>
           ))}
         </div>
@@ -413,13 +415,14 @@ function Readouts({ data, investors, active, search }: { data?: ReadoutData; inv
               ))}
             </div>
           )}
-          <p className="readout-read">{r.read}</p>
           {!!r.details.length && (
             <details className="readout-details">
-              <summary>Details ({r.details.length})</summary>
+              <summary>Facts from the filing ({r.details.length})</summary>
               <ul>{r.details.map((d, i) => <li key={i}>{d}</li>)}</ul>
             </details>
           )}
+          {r.commentary && <p className="readout-commentary"><span>Commentary</span>{r.commentary.replace(/^Commentary:\s*/, "")}</p>}
+          <p className="readout-disclosure">{data.disclosure || READOUT_DISCLOSURE}</p>
           <div className="move-evidence">
             <span>{r.scanned ? "Read from scanned filing; check the PDF for exact figures" : `Report #${r.reportId}`}</span>
             <a href={r.url} target="_blank" rel="noopener noreferrer" data-testid={`readout-pdf-${r.reportId}`}>

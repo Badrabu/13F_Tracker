@@ -1,14 +1,14 @@
 // Builds runtime/readouts.json: plain-English readouts for House PTRs.
-// Facts (amounts, dates, flags) come from runtime/congress.json; the short "read"
-// sentences and scanned-filing summaries come from script/readout-notes.json,
+// Facts (amounts, dates) and flags come from runtime/congress.json; the short
+// commentary and scanned-filing summaries come from script/readout-notes.json,
 // written by the agent during scheduled runs. No LLM runs inside the app.
 // Usage: npx tsx script/build-readouts.ts [--push]
 import fs from "node:fs";
 import path from "node:path";
-import type { CongressData, CongressTrade, Readout, ReadoutData, ReadoutSummary } from "@shared/schema";
+import { READOUT_DISCLOSURE, type CongressData, type CongressTrade, type Readout, type ReadoutData, type ReadoutSummary } from "@shared/schema";
 import { persistSource, managedStorage } from "../server/durable";
 
-type Note = { headline?: string; read: string; details?: string[]; flags?: string[]; scanned?: boolean };
+type Note = { headline?: string; commentary: string; details?: string[]; flags?: string[]; scanned?: boolean };
 type Notes = { reports: Record<string, Note>; summaries: ReadoutSummary[] };
 
 const congress = JSON.parse(fs.readFileSync("runtime/congress.json", "utf8")) as CongressData;
@@ -24,7 +24,9 @@ for (const r of congress.reports) {
   const trades = congress.trades.filter((t) => t.reportId === r.reportId);
   const note = notes.reports[r.reportId];
   if (!trades.length && !note) continue;
-  const flags = new Set<string>(note?.flags || []);
+  // Flags are computed from congress.json only when the report was parsed; scanned reports carry
+  // flags the agent recorded while reading the PDF.
+  const flags = new Set<string>(trades.length ? [] : note?.flags || []);
   const details: string[] = [...(note?.details || [])];
   if (trades.length) {
     const maxLag = Math.max(...trades.map((t) => days(t.tradeDate, r.filed)));
@@ -40,11 +42,11 @@ for (const r of congress.reports) {
   items.push({
     id: `${r.investorId}-${r.reportId}`, investorId: r.investorId, reportId: r.reportId, filed: r.filed, url: r.url,
     headline: note?.headline || `${trades.length} transaction${trades.length === 1 ? "" : "s"}: ${buys} buy${buys === 1 ? "" : "s"}, ${sells} sale${sells === 1 ? "" : "s"}`,
-    details, flags: [...flags], read: note?.read || "", scanned: note?.scanned,
+    details, flags: [...flags], commentary: note?.commentary || "", scanned: note?.scanned,
   });
 }
 items.sort((a, b) => b.filed.localeCompare(a.filed));
-const out: ReadoutData = { updatedAt: new Date().toISOString(), items, summaries: notes.summaries };
+const out: ReadoutData = { updatedAt: new Date().toISOString(), disclosure: READOUT_DISCLOSURE, items, summaries: notes.summaries };
 fs.mkdirSync("runtime", { recursive: true });
 fs.writeFileSync(path.join("runtime", "readouts.json"), JSON.stringify(out, null, 1));
 console.log(`readouts: ${items.length} reports, ${out.summaries.length} summaries`);

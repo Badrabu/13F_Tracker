@@ -7,7 +7,7 @@ const usd = (n: number) =>
   n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(0)}K` : `$${n}`;
 const quarter = (s: string) => `Q${Math.ceil(Number(s.slice(5, 7)) / 3)} ${s.slice(0, 4)}`;
 const tone = (label: string) =>
-  /Calls added|Calls increased|Shares→calls|Puts closed|Puts reduced/.test(label) ? "up" : /hedge|Puts added|Puts increased/.test(label) ? "neutral" : "down";
+  /^Calls added|^Calls increased|^Puts closed|^Puts reduced/.test(label) ? "up" : /^Puts added|^Puts increased/.test(label) ? "neutral" : "down";
 
 export function ExposureLine({ exposure, compact }: { exposure: { previous: Exposure; current: Exposure }; compact?: boolean }) {
   const { previous: p, current: c } = exposure;
@@ -15,17 +15,17 @@ export function ExposureLine({ exposure, compact }: { exposure: { previous: Expo
   if (compact)
     return (
       <p className="exposure-line" data-testid="exposure-line">
-        Total exposure (shares + calls − puts): <strong>{num(p.net)}</strong> → <strong>{num(c.net)}</strong>
+        Reported long underlying (heuristic; shares + calls − puts): <strong>{num(p.net)}</strong> → <strong>{num(c.net)}</strong>
       </p>
     );
   return (
     <div className="exposure-box" data-testid="exposure-box">
-      <h3>Total exposure incl. options</h3>
+      <h3>Reported long underlying (heuristic)</h3>
       <div className="exposure-grid">
         <span>Before</span><span>{part(p)}</span><strong>{num(p.net)}</strong>
         <span>Now</span><span>{part(c)}</span><strong>{num(c.net)}</strong>
       </div>
-      <p className="fine">Option rows count the underlying shares. Long calls add exposure and long puts offset it. Written options and shorts aren't reported on a 13F.</p>
+      <p className="fine">Shares + call underlying − put underlying, as reported. Option rows count underlying shares, not delta or premium. Written options and short positions aren't reported on a 13F, so true net exposure can differ.</p>
     </div>
   );
 }
