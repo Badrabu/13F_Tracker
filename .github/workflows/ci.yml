@@ -1,0 +1,51 @@
+# Tests only. This workflow never contacts SEC EDGAR and has no schedule.
+# A scheduled refresh stays off until the owner picks a time and a visitor id (see README "Source refresh").
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  offline:
+    name: Type check, build and offline tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: npm run verify
+  cloud:
+    name: Supabase-backed tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: offline
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      FILING_WATCH_DB_TOKEN: ${{ secrets.FILING_WATCH_DB_TOKEN }}
+    steps:
+      - name: Require repository secrets
+        run: |
+          for v in SUPABASE_URL SUPABASE_ANON_KEY FILING_WATCH_DB_TOKEN; do
+            [ -n "${!v}" ] || { echo "::error::Missing repository secret $v (Settings > Secrets and variables > Actions)"; exit 1; }
+          done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run verify:cloud

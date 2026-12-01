@@ -1,8 +1,10 @@
+import "dotenv/config";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {cikFromUrl,parseFiling,parseCongress,scopePath,writeJson,importInvestor} from "../server/ingest";
 import {loadResearch} from "../server/research";
+import {hydrateSources,managedStorage} from "../server/durable";
 import {workspaceStateSchema} from "../shared/schema";
 import {initialState} from "../shared/seed";
 
@@ -20,7 +22,11 @@ assert.equal(parseCongress("",base).length,0);
 assert.equal(parseCongress("SP  Example [ST] S (full)  11/01/2026 11/02/2026 $1,001 - $15,000\n",base)[0].direction,"Sale (full)");
 const paged=parseCongress("SP  Example Common P  11/01/2026 11/02/2026 $100,001 - $250,000\n\fID  Owner  Asset Transaction Date\n Stock [ST]\n",base);
 assert.equal(paged[0].asset,"Example Common Stock [ST]");
+// Congress PTRs, commentary and readouts live in runtime/ (gitignored) and are restored from Supabase.
+// A fresh clone or CI runner needs the server-only credentials to load them.
+if(managedStorage)await hydrateSources("qa-fix-fixtures");
 const research=loadResearch();
+assert.ok(research.congress&&research.commentary,managedStorage?"congress/commentary missing from Supabase public scope":"congress/commentary need runtime/ data: set SUPABASE_URL, SUPABASE_ANON_KEY and FILING_WATCH_DB_TOKEN so they hydrate from Supabase");
 assert(research.moves.every(m=>!!m.optionContext));
 assert(research.moves.filter(m=>m.reviewReasons?.length).every(m=>!m.pattern));
 assert(research.congress!.trades.every(t=>!/\d\d\/\d\d\/\d{4}|ID Owner Asset/.test(t.asset)&&!!t.amount&&!!t.owner));

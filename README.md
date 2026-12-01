@@ -1,19 +1,28 @@
 # Filing Watch
 
-A research dashboard with the original React/Express layout preserved. Visitor workspaces and imported sources now persist in the user's Supabase project, **13F dashboard**; the app is published at https://f13watch.pplx.app (set visibility to private in the Publish settings).
+A research dashboard with the original React/Express layout preserved. Visitor workspaces and imported sources now persist in the user's Supabase project, **13F dashboard**; the app is published at https://f13watch.pplx.app. Keep it **Private** in the Publish settings, and re-check after every republish: republishing has reset it to Public.
 
 ## Run and verify
 
 ```sh
 npm ci
-npm run check
-npx tsx script/verify-research.ts
-npx tsx script/verify-fixes.ts
-npm run build
-npx tsx script/verify-durable.ts   # needs dist/ for the secret scan
-npx tsx script/verify-auth.ts
+npm run check          # TypeScript
+npm run build          # dist/public + dist/index.cjs
+npm run verify         # offline: labels, research, periods, units, auth
+npm run verify:cloud   # needs .env: verify-fixes (hydrates Congress/commentary from Supabase) + verify-durable (incl. dist secret scan)
 npm start
 ```
+
+Browser QA (optional, needs a server on port 5000 and `npx playwright install chromium` once): `npm run qa:browser`. Playwright is a dev dependency only; it is not installed by `npm ci --omit=dev` in production.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `main`:
+
+- **offline**: `npm ci`, `npm run check`, `npm run build`, `npm run verify`.
+- **cloud**: the same build plus `npm run verify:cloud`, using the repository secrets `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `FILING_WATCH_DB_TOKEN` (Settings › Secrets and variables › Actions). It fails if they are missing. `verify-durable` writes and reads an isolated QA record only.
+
+The workflow has no schedule and never contacts SEC EDGAR.
 
 Deploy `dist/public` while the backend listens on port 5000. The preview host resolves `__PORT_5000__` and supplies `X-Visitor-Id`; visitor identity must not be accepted from arbitrary untrusted clients on a separately hosted server.
 
@@ -45,7 +54,8 @@ Filing Watch has no accounts. Each workspace (watchlist, thresholds, bookmarks, 
 - The Refresh sources button checks enabled names. It retains last-good source data on failed imports, reports errors and recovers interrupted status after a server restart.
 - Adding a valid SEC CIK starts an import; additions queue behind an active refresh. Custom datasets are visitor-scoped.
 - `npx tsx script/refresh.ts '<visitor-id>'` uses the running server's refresh lock and that visitor's current watchlist. It defaults to the QA workspace, not the owner's workspace.
-- No recurring automation or notification delivery has been activated. Choose a schedule and notification destination before configuring one.
+- **The app has no scheduled refresh.** Sources update only when someone presses Refresh sources or runs `script/refresh.ts`. No cron, GitHub Action or server timer contacts EDGAR. To add one, the owner first picks a time and the visitor id whose watchlist it should use.
+- Separately from the app, the owner has Perplexity reminders: a Monday check that looks for new 13F/House PTR filings and notifies only when something is new, and a quarterly review after the 13F deadline. Neither changes app data.
 
 ## Interpretation and coverage
 
@@ -59,7 +69,7 @@ The [Michael Burry public feed](https://michaeljburry.substack.com/feed) provide
 
 ## Remaining limits
 
-- No scheduled refresh or notifications.
+- No scheduled refresh or in-app notifications (see Source refresh).
 - No independently verified corporate-action adjustment engine or full option-risk model.
 - No reliable transaction-level import from the currently scanned Khanna reports.
 - New Congress/commentary names remain source-only unless an adapter supports them.

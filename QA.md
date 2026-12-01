@@ -112,3 +112,11 @@ The same Filing Watch app asset was updated, not replaced with a new app. In a f
   - non-loopback peer with `Host: localhost` 400;
   - direct mode: header 401, remote 401, loopback 200.
 - qa-item3/qa-item4 browser runs: no console errors.
+
+## v1.6 — CI, no EDGAR schedule, Playwright dev dependency, README
+
+- `.github/workflows/ci.yml` runs on pull_request, on push to main and manually. Job `offline` runs check, build and `npm run verify`; job `cloud` runs build and `npm run verify:cloud` with repository secrets. There is no `schedule:` trigger and nothing contacts EDGAR.
+- `verify-fixes.ts` now loads Congress/commentary from Supabase when credentials are set. A fresh clone without them fails with a clear message.
+- `playwright@^1.59.0` is a devDependency; it was previously resolved from outside the project. New npm scripts: `verify`, `verify:cloud`, `qa:browser`.
+- README: new run/verify block and CI section; it says plainly that no scheduled refresh exists, separates the Perplexity reminders from the app, and warns that a republish resets the site to Public.
+- Clean-clone dry run (`git clone` + `npm ci`) passes. Without `.env`, verify-fixes fails with the guidance message; with it, verify:cloud passes.
