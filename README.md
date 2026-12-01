@@ -68,6 +68,25 @@ Filing Watch has no accounts. Each workspace (watchlist, thresholds, bookmarks, 
 - No Supabase schema change was needed: the new records use the existing `filing_watch_records` table through the existing RPC.
 - The Sources page shows each filer's last SEC import, how many quarters are kept, and the statuses Cold and Import failed.
 
+## My Desk, The Floor and Find a filer (v1.9)
+
+- **My Desk** (the default) feeds Changes, Cross-investor and Options from the names you follow. **The Floor** shows the 15 starter names as everyone sees them, ignoring your pauses, mutes and removals; your thresholds and muted securities still apply.
+  - The toggle sits in the page heading, and `?scope=floor` keeps The Floor in a link, for example `#/changes?scope=floor&q=2026-Q3`.
+  - A filer link for a starter name you don't follow opens on The Floor with a Follow button.
+- **Follow button states:** Follow, Following (click to unfollow, with confirmation), Loading (saving, or the SEC import is queued or running) and Failed · Retry (retries the import).
+  - The button appears on filer pages, Find a filer results and empty-desk suggestions.
+  - Watchlist cards show the same Loading and Failed states in their status tag. Their star is still the priority marker, so the Follow button uses + and ✓ instead.
+- **Find a filer** (in the header) matches the starter names and your own names locally, and searches SEC EDGAR by fund, manager or CIK through the existing `/api/sec-search`, with the same rate gate.
+  - Each result shows the CIK, the latest 13F filing date and "already following".
+  - It warns when the latest 13F is more than six months old.
+  - Built-in CIKs and earlier removed entries are restored rather than duplicated.
+- **Empty desk:** "Nothing on your desk yet. Follow a fund or a member of Congress to see their moves." with 6 suggested follows (Buffett, Druckenmiller, Leopold, Ackman, Pelosi, Khanna) and a link to The Floor.
+- **Follow list export/import** (Watchlist page): a small `filing-watch-follows-v1` JSON file holding links and display choices only.
+  - Import only adds or restores follows. It never unfollows anything, and it leaves your thresholds, bookmarks and mutes unchanged. The server still enforces the 50-follow cap.
+  - This is separate from the full workspace backup in Preferences.
+- The follow logic lives in `shared/follows.ts` and is tested by `script/verify-desk.ts`.
+- The browser check `npm run qa:desk` (`script/qa-item9.mjs`) needs a local-mode server (`SUPABASE_*` empty), so its test follows never reach the production follower list. It refuses to run otherwise.
+
 ## Source refresh
 
 - The Refresh sources button checks enabled names. It retains last-good source data on failed imports, reports errors and recovers interrupted status after a server restart.

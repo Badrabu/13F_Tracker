@@ -13,14 +13,8 @@ import { initialInvestors } from "@shared/seed";
 import { runtimeDir, FOLLOW_CAP, COLD_AFTER_DAYS } from "./config";
 import { persistSource, privateScope } from "./durable";
 
-export function cikFromUrl(input: string) {
-  try {
-    const u = new URL(input);
-    if (!["sec.gov", "www.sec.gov", "data.sec.gov"].includes(u.hostname) || u.protocol !== "https:") return null;
-    const raw = u.searchParams.get("CIK") || u.searchParams.get("cik") || u.pathname.match(/\/data\/(\d+)\//)?.[1] || u.pathname.match(/CIK(\d+)\.json/)?.[1];
-    return raw && /^\d{1,10}$/.test(raw) ? String(Number(raw)) : null;
-  } catch { return null; }
-}
+import { cikFromUrl } from "@shared/follows";
+export { cikFromUrl };
 const readJson = <T,>(file: string, fallback: T): T => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } };
 function writeJson(file: string, data: unknown) {
   fs.mkdirSync(path.dirname(file), { recursive: true });

@@ -37,4 +37,16 @@ assert.equal(routeHash("Preferences", undefined, "2026-06-30"), "#/preferences")
 for (const h of ["#/changes?q=2026-Q2", "#/cross-investor?q=2026-Q2", "#/options?q=2026-Q2", "#/sources?q=2026-Q2", "#/filers/leopold?q=2026-Q2"]) {
   const r = parseRoute(h); assert.equal(routeHash(r.view, r.filer, r.period), h, `round-trip ${h}`);
 }
-console.log("verify-routes: PASS (every view slug, fallback, /filers/:id, encoding round-trip, quarter ?q= parse/format/round-trip)");
+// The Floor in the URL (v1.9)
+assert.deepEqual(parseRoute("#/changes?scope=floor"), { view: "Changes", scope: "floor" });
+assert.deepEqual(parseRoute("#/options?scope=floor&q=2026-Q2"), { view: "Options", scope: "floor", period: "2026-06-30" });
+assert.deepEqual(parseRoute("#/sources?scope=floor"), { view: "Sources" }, "scope ignored on views without a desk/floor toggle");
+assert.deepEqual(parseRoute("#/changes?scope=desk"), { view: "Changes" }, "desk is the default, never written");
+assert.equal(routeHash("Cross-investor", undefined, "", "floor"), "#/cross-investor?scope=floor");
+assert.equal(routeHash("Changes", "buffett", "2026-06-30", "floor"), "#/filers/buffett?scope=floor&q=2026-Q2");
+assert.equal(routeHash("Watchlist", undefined, "", "floor"), "#/watchlist");
+assert.equal(routeHash("Changes", "all", "", "desk"), "#/changes");
+for (const h of ["#/changes?scope=floor", "#/filers/buffett?scope=floor&q=2026-Q2", "#/options?scope=floor&q=2026-Q2"]) {
+  const r = parseRoute(h); assert.equal(routeHash(r.view, r.filer, r.period, r.scope), h, `round-trip ${h}`);
+}
+console.log("verify-routes: PASS (every view slug, fallback, /filers/:id, encoding round-trip, quarter ?q= parse/format/round-trip, ?scope=floor)");
