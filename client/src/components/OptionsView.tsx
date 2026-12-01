@@ -102,7 +102,7 @@ export function OptionsView({ books, investors }: { books: OptionBook[]; investo
           </div>
           <div className="move-evidence">
             <span>
-              {quarter(m.previousPeriod)} → {quarter(m.period)} · Filed {m.filed}
+              {quarter(m.previousPeriod)} → {quarter(m.period)} · As of quarter-end {m.period} · Filed {m.filed}
             </span>
             <a href={m.url} target="_blank" rel="noopener noreferrer">
               13F filing <ExternalLink size={13} />
