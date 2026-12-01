@@ -236,3 +236,10 @@ The same Filing Watch app asset was updated, not replaced with a new app. In a f
 - `npm run qa:desk` (local mode): PASS. Follow, The Floor, Find a filer, export and import work as in v1.9.
 - Screenshots at 375, 768 and 1280 (`script/shots-names.mjs`): no overflow. Short tags show on cards and in the evidence dialog. Shares and weight lines and the SEC filing link show on cards. Congress Disclosures heading and subtitle appear when that category is selected. The note banner and footer wording are as specified.
 - Unchanged: label rules in server/research.ts (verify-labels), Needs review flags, the v1.3/v1.4 methodology text.
+
+## v1.11 — Ledger Light theme
+
+- `npm run check`, `npm run verify` (now includes verify-contrast), `npm run verify:cloud`: PASS.
+- Contrast: lowest text pair is green on its tint at 5.13:1. Lowest indicator is gold on pale gold at 3.46:1.
+- `npm run qa:browser` and `npm run qa:desk` (local mode): PASS, no console errors, no horizontal overflow.
+- Screenshots at 375, 768 and 1280 for The Moves, The Options Book, The Fine Print, Congress Disclosures and Crowd Check: gold selected states, green and red tags with arrows, steel-blue links, no overflow.
