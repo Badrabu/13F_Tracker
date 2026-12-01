@@ -120,3 +120,27 @@ The same Filing Watch app asset was updated, not replaced with a new app. In a f
 - `playwright@^1.59.0` is a devDependency; it was previously resolved from outside the project. New npm scripts: `verify`, `verify:cloud`, `qa:browser`.
 - README: new run/verify block and CI section; it says plainly that no scheduled refresh exists, separates the Perplexity reminders from the app, and warns that a republish resets the site to Public.
 - Clean-clone dry run (`git clone` + `npm ci`) passes. Without `.env`, verify-fixes fails with the guidance message; with it, verify:cloud passes.
+
+## v1.7 — Shareable links, factual heading, card dates
+
+- Hash routes (`client/src/lib/routes.ts`), so each view can be bookmarked on static hosting: `#/changes`, `#/cross-investor`, `#/options`, `#/watchlist`, `#/sources`, `#/preferences`, `#/filers/:id`.
+  - `#/filers/:id` opens Changes filtered to that investor. A Congress or commentary investor also switches the category. An unknown id falls back to all investors and shows a notice.
+  - Changing views adds a history entry, so back and forward work. Changing the investor filter replaces the current entry.
+  - In-page anchors such as `#main` are not treated as routes. The skip link now moves focus to `<main>` and leaves the route unchanged.
+- The "THE SIGNAL, NOT THE SIZE" eyebrow is replaced with a factual one: `13F SHARE CHANGES · Q2 2026 → Q3 2026`, `HOUSE PERIODIC TRANSACTION REPORTS` or `PUBLIC COMMENTARY · LINKED ARTICLES`. Other views keep "YOUR RESEARCH DESK".
+- 13F move cards and option cards show `Q2 2026 → Q3 2026 · As of quarter-end 2026-09-30 · Filed 2026-11-16`. House PTR cards already showed transaction and disclosure dates.
+- Not changed: layout, the stacked sidebar at 700px and below, focus-visible, reduced motion. No new motion.
+- Quarter in the URL (follow-up in the same PR): data views (Changes, Cross-investor, Options, Sources) carry `?q=2026-Q2` when an older quarter is picked, e.g. `#/filers/leopold?q=2026-Q2`.
+  - No `q` means follow the latest quarter, so picking "(latest)" removes it and older bookmarks stay pinned to their quarter.
+  - The quarter carries across data views. It's ignored on Watchlist and Preferences.
+  - A quarter the app doesn't keep (e.g. `2024-Q1`) or malformed text (e.g. `q=latest`) shows the latest comparison with a notice, and `q` is dropped from the URL.
+  - Quarter changes replace the current history entry, the same as filters.
+- Tests: `verify-routes.ts` (slugs, fallback, `/filers/:id`, encoding round-trip, malformed escapes, `?q=` parse/format/round-trip). Browser: `qa-item7.mjs` checks, on desktop 1440 and mobile 390:
+  - direct loads of every view, the Leopold, Pelosi and unknown investor links;
+  - nav updates the hash, and back/forward work;
+  - the filter updates the hash;
+  - the eyebrow and card dates;
+  - quarter direct load, carry-over, picker to URL, unkept and malformed quarters;
+  - the skip link;
+  - no console errors.
+  All other verify and qa scripts PASS.

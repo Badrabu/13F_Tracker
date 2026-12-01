@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   QueryClientProvider,
   useMutation,
@@ -6,6 +6,9 @@ import {
   keepPreviousData,
 } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "./lib/queryClient";
+import { parseRoute, routeHash, QUARTER_VIEWS } from "./lib/routes";
+
+const badQuarterNote = (q: string) => `"${q}" isn't a quarter like 2026-Q2, so the latest comparison is shown.`;
 import {
   Activity,
   Users,
@@ -156,10 +159,12 @@ function App() {
 }
 
 function Dashboard() {
-  const [view, setView] = useState("Changes");
+  const initialRoute = parseRoute(window.location.hash);
+  const [view, setView] = useState(initialRoute.view);
+  const [pendingFiler, setPendingFiler] = useState<string | undefined>(initialRoute.filer);
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState("All moves");
-  const [investorFilter, setInvestorFilter] = useState("all");
+  const [investorFilter, setInvestorFilter] = useState(initialRoute.filer || "all");
   const [category, setCategory] = useState("All sources");
   const [savedOnly, setSavedOnly] = useState(false);
   const [sort, setSort] = useState("relevance");
@@ -174,7 +179,7 @@ function Dashboard() {
     reveal();window.addEventListener("resize",reveal);return()=>window.removeEventListener("resize",reveal);
   },[view]);
   const workspace = useQuery<WorkspaceState>({ queryKey: ["/api/workspace"] });
-  const [period, setPeriod] = useState("");
+  const [period, setPeriod] = useState(initialRoute.period || "");
   const research = useQuery<ResearchData>({
     queryKey: ["/api/research", period],
     queryFn: async () => (await apiRequest("GET", `/api/research${period ? `?period=${period}` : ""}`)).json(),
@@ -194,12 +199,58 @@ function Dashboard() {
   });
   const state = workspace.data,
     data = research.data;
+  const addNotice = (msg: string) => setNotice((n) => (n && n !== msg ? `${n} ${msg}` : msg));
   function navigate(v: string) {
     setView(v);
     setSearch("");
     setLimit(25);
     setNotice("");
   }
+  // Back/forward and pasted links: apply the hash to state.
+  useEffect(() => {
+    const onHash = () => {
+      // Only "#/..." hashes are routes; in-page anchors such as "#main" are left alone.
+      if (window.location.hash && !window.location.hash.startsWith("#/")) return;
+      const r = parseRoute(window.location.hash);
+      navigate(r.view);
+      if (QUARTER_VIEWS.includes(r.view)) setPeriod(r.period || "");
+      if (r.badQuarter) addNotice(badQuarterNote(r.badQuarter));
+      if (r.filer) setPendingFiler(r.filer);
+      else if (r.view === "Changes") setInvestorFilter("all");
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  // A /filers/:id link needs the watchlist to pick the right source filter; unknown ids fall back to all.
+  useEffect(() => {
+    if (!pendingFiler || !workspace.data) return;
+    const inv = workspace.data.investors.find((i) => i.id === pendingFiler && !i.removed);
+    setInvestorFilter(inv ? inv.id : "all");
+    if (inv) setCategory(inv.category === "13F" ? "All sources" : inv.category);
+    else addNotice("That investor isn't on your watchlist, so all investors are shown.");
+    setPendingFiler(undefined);
+  }, [pendingFiler, workspace.data]);
+  // A linked quarter the app doesn't keep: the server answers with the latest comparison, so say so and drop q.
+  useEffect(() => {
+    if (!period || !research.isSuccess || research.isPlaceholderData || research.data.period === period) return;
+    addNotice(`${quarter(period)} isn't kept in this app, so the latest comparison is shown. Older quarters are on EDGAR.`);
+    setPeriod("");
+  }, [period, research.isSuccess, research.isPlaceholderData, research.data?.period]);
+  useEffect(() => {
+    if (initialRoute.badQuarter) addNotice(badQuarterNote(initialRoute.badQuarter));
+  }, []);
+  // State -> hash. View changes add a history entry; filter and quarter changes replace the current one.
+  const lastView = useRef(view);
+  useEffect(() => {
+    if (pendingFiler) return;
+    const target = routeHash(view, investorFilter, period);
+    if (window.location.hash !== target) {
+      const url = window.location.pathname + window.location.search + target;
+      if (lastView.current !== view) window.history.pushState(null, "", url);
+      else window.history.replaceState(null, "", url);
+    }
+    lastView.current = view;
+  }, [view, investorFilter, period, pendingFiler]);
   function save(s: WorkspaceState) {
     setNotice("");
     mutation.mutate(s);
@@ -350,7 +401,15 @@ function Dashboard() {
   ] as const;
   return (
     <div className="app-shell">
-      <a href="#main" className="skip-link">
+      <a
+        href="#main"
+        className="skip-link"
+        onClick={(e) => {
+          // Move focus without replacing the route hash.
+          e.preventDefault();
+          document.getElementById("main")?.focus();
+        }}
+      >
         Skip to content
       </a>
       <aside className="sidebar">
@@ -429,12 +488,16 @@ function Dashboard() {
             </span>
           </div>
         </header>
-        <main id="main">
+        <main id="main" tabIndex={-1}>
           <div className="page-heading">
             <div>
               <div className="eyebrow">
-                {view === "Changes"
-                  ? "THE SIGNAL, NOT THE SIZE"
+                {view === "Changes" && category === "Congress"
+                  ? "HOUSE PERIODIC TRANSACTION REPORTS"
+                  : view === "Changes" && category === "Commentary"
+                    ? "PUBLIC COMMENTARY · LINKED ARTICLES"
+                  : view === "Changes"
+                  ? `13F SHARE CHANGES · ${quarter(data.previousPeriod)} → ${quarter(data.period)}`
                   : "YOUR RESEARCH DESK"}
               </div>
               <h1>
@@ -749,8 +812,7 @@ function Dashboard() {
                           {m.exposure && <ExposureLine exposure={m.exposure} compact />}
                           <div className="move-evidence">
                             <span>
-                              <Check size={13} /> Filing-derived · Filed{" "}
-                              {m.filed}
+                              <Check size={13} /> {quarter(m.previousPeriod)} → {quarter(m.period)} · As of quarter-end {m.period} · Filed {m.filed}
                             </span>
                             <button
                               data-testid={`detail-${m.id}`}
