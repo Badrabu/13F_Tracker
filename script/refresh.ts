@@ -1,4 +1,4 @@
-// Route through the running server so manual and scheduled checks share its lock.
+// Route through the running server so every refresh shares its lock (no schedule is configured).
 export {};
 const visitor=process.argv[2]||"local-qa",base="http://127.0.0.1:5000";
 const headers={"Content-Type":"application/json","X-Visitor-Id":visitor};

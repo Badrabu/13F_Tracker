@@ -1,7 +1,7 @@
 // Builds runtime/readouts.json: plain-English readouts for House PTRs.
 // Facts (amounts, dates) and flags come from runtime/congress.json; the short
 // commentary and scanned-filing summaries come from script/readout-notes.json,
-// written by the agent during scheduled runs. No LLM runs inside the app.
+// written by the Perplexity agent during reviews. No LLM runs inside the app.
 // Usage: npx tsx script/build-readouts.ts [--push]
 import fs from "node:fs";
 import path from "node:path";
