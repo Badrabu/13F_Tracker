@@ -91,3 +91,24 @@ The same Filing Watch app asset was updated, not replaced with a new app. In a f
 - UI: each filing on Sources and in the evidence dialog shows "N share rows compared · M option rows · K other rows excluded"; pre-2023 filings add "values filed in $ thousands, shown in dollars". The methodology "denominator" card documents units and PRN exclusion.
 - Current 2026 snapshots: all `valueScale` 1, not rescaled; 10,822 moves unchanged.
 - Tests: `npx tsx script/verify-units.ts` (row breakdown, validation failures, filing-date scale, pre-2023 thousands fixture, mixed Q3 2022 thousands vs Q4 2022 dollars, 2026 weights equal raw). All other verify scripts PASS. Browser: `node script/qa-item4.mjs` (desktop + mobile, no console errors).
+
+## v1.5 — Workspace identity and server-only secrets
+
+- New `server/identity.ts` (`resolveVisitor`), used by every route:
+  - Gate mode (default) trusts the Perplexity-injected `X-Visitor-Id`.
+  - IDs over 200 characters or containing control characters get a 400 (previously silently truncated).
+  - The header-less `local-qa` fallback now requires a loopback TCP peer **and** a local Host, so a spoofed `Host: localhost` is refused (previously accepted on the Host header alone).
+  - `FILING_WATCH_IDENTITY=direct` refuses visitor headers and every remote request (401) for a server exposed without the gate.
+- Error handler: only errors with an explicit status or `expose` return their message; anything unexpected returns "Internal Server Error".
+- `verify-durable.ts`:
+  - fails if `dist/public` contains `SUPABASE`, `FILING_WATCH_DB_TOKEN`, `supabase.co`, the project ref or any secret value;
+  - fails if a secret value is inlined in `dist/index.cjs`;
+  - negative-tested with a planted file.
+- README: "Workspace identity (X-Visitor-Id)" section.
+- Not changed: production token and the live migration hash.
+- Tests: `verify-auth.ts` plus all other verify scripts PASS.
+- Live curl checks:
+  - header 200; bad header 400; 201-character header 400;
+  - non-loopback peer with `Host: localhost` 400;
+  - direct mode: header 401, remote 401, loopback 200.
+- qa-item3/qa-item4 browser runs: no console errors.
