@@ -18,12 +18,16 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
  const cache=new Map<string,{at:number;json:string;gzip:Buffer}>();
  app.get("/api/research",async(req,res)=>{
    const id=visitor(req);
+   const period=typeof req.query.period==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(req.query.period)?req.query.period:undefined;
    await hydrateSources(id);
-   let payload=cache.get(id);
+   const key=`${id}|${period||"default"}`;
+   let payload=cache.get(key);
    if(!payload||Date.now()-payload.at>5000){
-    const json=JSON.stringify(loadResearch(id));
+    const ws=await storage.getWorkspace(id);
+    const active=ws.investors.filter(i=>i.category==="13F"&&!i.removed&&!i.paused).map(i=>i.id);
+    const json=JSON.stringify(loadResearch(id,"data",{period,active}));
     payload={at:Date.now(),json,gzip:gzipSync(json)};
-    if(cache.size>100)cache.clear();cache.set(id,payload);
+    if(cache.size>100)cache.clear();cache.set(key,payload);
    }
    res.type("application/json").vary("Accept-Encoding");
    if(/\bgzip\b/.test(req.get("Accept-Encoding")||"")){

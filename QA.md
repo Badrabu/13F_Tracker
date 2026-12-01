@@ -73,3 +73,13 @@ The same Filing Watch app asset was updated, not replaced with a new app. In a f
 - Labels describe what's reported, not intent. "Trim" is used only for cuts under 30% where the position remains; larger cuts say "Reduction". "Shares exited; calls still reported" replaces "Shares→calls", and "Puts added (shares or calls also reported)" replaces "likely hedge". The exposure line is now titled "Reported long underlying (heuristic)".
 - `npx tsx script/verify-labels.ts` covers: a Bloom-style exit with calls, a comparable call increase, reduction vs trim, puts with and without stock, RESTATEMENT, NEW HOLDINGS and the exposure math.
 - Readouts separate facts (filing data plus computed flags) from a labeled Commentary block. Every card and summary carries the maintainer/agent disclosure, and scanned cards keep the "check the PDF" line.
+
+## v1.3 — Quarter picker and Awaiting filing
+
+- `server/research.ts`: keeps the latest 3 quarters per filer (`RETAINED_QUARTERS`), lists every comparable period, and compares only the selected period. Filers missing the selected quarter show **Awaiting filing** (with "compared through"), and filers whose older quarter fell outside the window show **Not retained**. Their other-quarter moves are never mixed in.
+- Default period = the newest comparable quarter among the visitor's active 13F names.
+- `/api/research?period=YYYY-MM-DD` is validated by regex; the cache key is visitor + period; invalid or unknown periods fall back to the default.
+- UI: a "Compare" picker on Changes, Cross-investor and Options; an amber awaiting note; Watchlist/Sources tags; a new "Quarter-end snapshots, filed later" methodology card; "Values as of quarter-end" in the scope lines.
+- `data/filing-index.json` is no longer tracked (gitignored).
+- Tests: `npx tsx script/verify-periods.ts` (mixed-period fixture: default Q4, B awaiting through Q3, picker [Q4,Q3,Q2], Q3 compares all, Q2 → Not retained, 4-quarter filer trimmed to 3, active filter). Labels/research/fixes/durable all PASS.
+- Browser: `node script/qa-item3.mjs` (desktop + mobile, no console errors); `SIM_AWAIT=1` injects an awaiting filer to check the note and tags.

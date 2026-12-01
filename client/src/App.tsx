@@ -3,6 +3,7 @@ import {
   QueryClientProvider,
   useMutation,
   useQuery,
+  keepPreviousData,
 } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "./lib/queryClient";
 import {
@@ -79,6 +80,43 @@ const changeLabel = (m: Move) =>
   m.change === null
     ? "NEW"
     : `${m.change > 0 ? "+" : ""}${m.change.toFixed(1)}%`;
+const prevQuarter = (p: string) => {
+  const y = Number(p.slice(0, 4)), q = Math.ceil(Number(p.slice(5, 7)) / 3);
+  return q === 1 ? `${y - 1}-12-31` : `${y}-${["03-31", "06-30", "09-30"][q - 2]}`;
+};
+function QuarterPicker({ data, value, onChange, busy }: { data: ResearchData; value: string; onChange: (p: string) => void; busy: boolean }) {
+  const periods = data.periods || [data.period];
+  return (
+    <label className="quarter-picker">
+      <span>Compare</span>
+      <select
+        data-testid="quarter-picker"
+        aria-label="Comparison quarter"
+        value={value || data.period}
+        onChange={(e) => onChange(e.target.value === data.defaultPeriod ? "" : e.target.value)}
+      >
+        {periods.map((p) => (
+          <option key={p} value={p}>
+            {quarter(p)} vs {quarter(prevQuarter(p))}{p === data.defaultPeriod ? " (latest)" : ""}
+          </option>
+        ))}
+      </select>
+      {busy && <Loader2 size={14} className="spin" aria-label="Loading quarter" />}
+    </label>
+  );
+}
+function AwaitingNote({ data, investors }: { data: ResearchData; investors: Investor[] }) {
+  const waiting = data.coverage.filter((c) => (c.status === "Awaiting filing" || c.status === "Not retained") && investors.some((i) => i.id === c.investorId && !i.paused));
+  if (!waiting.length) return null;
+  const name = (id: string) => investors.find((i) => i.id === id)?.name || id;
+  return (
+    <p className="awaiting-note" data-testid="awaiting-note">
+      <Clock3 size={14} />
+      {waiting[0].status === "Awaiting filing" ? "Awaiting filing" : "Not retained for this quarter"}:{" "}
+      {waiting.map((c) => `${name(c.investorId)}${c.status === "Awaiting filing" && c.comparedThrough ? ` (compared through ${quarter(c.comparedThrough)})` : ""}`).join(", ")}. Their moves from other quarters are left out of this view.
+    </p>
+  );
+}
 function LinkOut({
   url,
   children,
@@ -125,7 +163,12 @@ function Dashboard() {
     reveal();window.addEventListener("resize",reveal);return()=>window.removeEventListener("resize",reveal);
   },[view]);
   const workspace = useQuery<WorkspaceState>({ queryKey: ["/api/workspace"] });
-  const research = useQuery<ResearchData>({ queryKey: ["/api/research"] });
+  const [period, setPeriod] = useState("");
+  const research = useQuery<ResearchData>({
+    queryKey: ["/api/research", period],
+    queryFn: async () => (await apiRequest("GET", `/api/research${period ? `?period=${period}` : ""}`)).json(),
+    placeholderData: keepPreviousData,
+  });
   const mutation = useMutation({
     mutationFn: async (s: WorkspaceState) =>
       (await apiRequest("PUT", "/api/workspace", s)).json(),
@@ -483,8 +526,9 @@ function Dashboard() {
                 <ShieldCheck size={16} />
                 <span>
                   SEC-sourced snapshot · {quarter(data.previousPeriod)} →{" "}
-                  {quarter(data.period)} · Non-option shares only
+                  {quarter(data.period)} · Values as of quarter-end · Non-option shares only
                 </span>
+                <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData} />
                 <button
                   data-testid="scope-details"
                   onClick={() => navigate("Sources")}
@@ -493,6 +537,7 @@ function Dashboard() {
                   <ArrowUpRight size={14} />
                 </button>
               </div>
+              <AwaitingNote data={data} investors={investors} />
               <div className="feed-layout">
                 <section className="feed-panel" aria-label="Changes feed">
                   <div className="feed-tools">
@@ -870,7 +915,7 @@ function Dashboard() {
                           <span
                             className={`tag ${c?.status === "Compared" ? "up" : "neutral"}`}
                           >
-                            {c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?data.congress.trades.some(t=>t.investorId===i.id)?"Transactions + review":"Reports need review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
+                            {c?.status==="Awaiting filing"?`Awaiting filing · compared through ${quarter(c.comparedThrough!)}`:c?.status==="Not retained"?"Not retained · older quarter on EDGAR":c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?data.congress.trades.some(t=>t.investorId===i.id)?"Transactions + review":"Reports need review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
                           </span>
                           {i.paused && (
                             <span className="tag neutral">Paused</span>
@@ -968,10 +1013,12 @@ function Dashboard() {
               <div className="scope-line">
                 <Info size={16} />
                 <span>
-                  Same CUSIP · Same reporting quarter · Your current thresholds
+                  Same CUSIP · {quarter(data.previousPeriod)} → {quarter(data.period)} · Your current thresholds
                   · Unpaused, unmuted names only
                 </span>
+                <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData} />
               </div>
+              <AwaitingNote data={data} investors={investors} />
               <div className="feed-tools">
                 <label className="searchbox">
                   <Search size={17} />
@@ -1058,7 +1105,17 @@ function Dashboard() {
             </>
           )}
           {view === "Options" && (
-            <OptionsView books={data.options || []} investors={investors} />
+            <>
+              <div className="scope-line">
+                <Info size={16} />
+                <span>
+                  {quarter(data.previousPeriod)} → {quarter(data.period)} · Values as of quarter-end
+                </span>
+                <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData} />
+              </div>
+              <AwaitingNote data={data} investors={investors} />
+              <OptionsView books={data.options || []} investors={investors} />
+            </>
           )}
           {view === "Sources" && (
             <>
@@ -1088,7 +1145,7 @@ function Dashboard() {
                         <span
                           className={`tag ${c?.status === "Compared" ? "up" : "neutral"}`}
                         >
-                          {c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?"PTR coverage / review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
+                          {c?.status==="Awaiting filing"?`Awaiting filing · compared through ${quarter(c.comparedThrough!)}`:c?.status==="Not retained"?"Not retained · older quarter on EDGAR":c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?"PTR coverage / review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
                         </span>
                       </div>
                       <div>
@@ -1121,6 +1178,18 @@ function Dashboard() {
                 <h2>How to read the research</h2>
                 <div className="method-grid">
                   <div>
+                    <h3>Quarter-end snapshots, filed later</h3>
+                    <p>
+                      13F values are as of the last day of the quarter and are
+                      often filed up to 45 days later, so they can be outdated
+                      when they appear. A 13F reports long positions only.
+                      Weights are share-book, not total AUM. The app keeps the
+                      current quarter plus the two before it; older quarters are
+                      on SEC EDGAR. Funds whose latest filing isn't in yet show
+                      "Awaiting filing".
+                    </p>
+                  </div>
+                  <div>
                     <h3>Changes, not trade receipts</h3>
                     <p>
                       Share counts are matched by CUSIP and summed across
@@ -1141,9 +1210,11 @@ function Dashboard() {
                   <div>
                     <h3>Options stay out of the signal</h3>
                     <p>
-                      Put/call rows and principal-amount positions are excluded.
-                      A reported-share exit can coexist with options exposure. A
-                      13F does not report short stock positions.
+                      Put/call rows and principal-amount positions are excluded
+                      from share moves; calls and puts are shown separately in
+                      the Options tab. A reported-share exit can coexist with
+                      options exposure. A 13F does not report short positions or
+                      written options.
                     </p>
                     <LinkOut url="https://www.sec.gov/divisions/investment/13ffaq">
                       SEC 13F FAQ
