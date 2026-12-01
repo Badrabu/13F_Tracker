@@ -28,18 +28,18 @@ for (const [name, vp] of [["desktop", { width: 1440, height: 1000 }], ["mobile",
   out[name + "_scopeQ2"] = await p.locator(".scope-line span").first().textContent();
   await p.screenshot({ path: `/tmp/q-${name}-q2.png` });
   for (const v of ["Cross-investor", "Options"]) {
-    await p.locator("nav button", { hasText: v }).first().click();
+    await p.locator(`[data-testid="nav-${v}"]`).click();
     await p.waitForTimeout(600);
     out[name + "_" + v] = [await p.locator(".scope-line span").first().textContent(), await p.locator("[data-testid=quarter-picker]").first().inputValue()];
     await p.screenshot({ path: `/tmp/q-${name}-${v}.png` });
   }
-  await p.locator("nav button", { hasText: "Sources" }).first().click();
+  await p.locator("[data-testid=nav-Sources]").click();
   await p.waitForSelector(".methodology");
   out[name + "_method"] = await p.locator(".method-grid h3").allTextContents();
   out[name + "_awaitTags"] = await p.locator(".source-table .tag", { hasText: "Awaiting" }).allTextContents();
   await p.locator("text=Quarter-end snapshots").scrollIntoViewIfNeeded();
   await p.screenshot({ path: `/tmp/q-${name}-sources.png` });
-  if (process.env.SIM_AWAIT) { await p.locator("nav button", { hasText: "Options" }).first().click(); await p.waitForTimeout(500); out[name+"_note"] = await p.locator("[data-testid=awaiting-note]").first().textContent().catch(()=>null); await p.screenshot({ path: `/tmp/q-${name}-await.png` }); }
+  if (process.env.SIM_AWAIT) { await p.locator("[data-testid=nav-Options]").click(); await p.waitForTimeout(500); out[name+"_note"] = await p.locator("[data-testid=awaiting-note]").first().textContent().catch(()=>null); await p.screenshot({ path: `/tmp/q-${name}-await.png` }); }
   out[name + "_errors"] = errs;
   await ctx.close();
 }

@@ -228,3 +228,11 @@ The same Filing Watch app asset was updated, not replaced with a new app. In a f
     - at 768 px: no horizontal overflow on the desk, floor, Cross-investor, Options or Watchlist views;
     - no console errors at any width.
   - `npm run check`, `verify`, `verify:cloud` and `qa:browser` (v1.2–v1.7 regressions) pass.
+
+## v1.10 — Names and labels
+
+- `npm run check`, `npm run verify` (now includes verify-names), `npm run verify:cloud`: PASS.
+- `npm run qa:browser`: PASS. The QA scripts now select nav buttons by `data-testid=nav-<key>` instead of the button text. Breadcrumbs read The Moves / Crowd Check / The Options Book / The Fine Print. Back and forward history and the skip link still work. No console errors, no horizontal overflow at desktop or mobile.
+- `npm run qa:desk` (local mode): PASS. Follow, The Floor, Find a filer, export and import work as in v1.9.
+- Screenshots at 375, 768 and 1280 (`script/shots-names.mjs`): no overflow. Short tags show on cards and in the evidence dialog. Shares and weight lines and the SEC filing link show on cards. Congress Disclosures heading and subtitle appear when that category is selected. The note banner and footer wording are as specified.
+- Unchanged: label rules in server/research.ts (verify-labels), Needs review flags, the v1.3/v1.4 methodology text.
