@@ -144,3 +144,46 @@ The same Filing Watch app asset was updated, not replaced with a new app. In a f
   - the skip link;
   - no console errors.
   All other verify and qa scripts PASS.
+
+## v1.8 — Shared filing cache and follows
+
+- New files:
+  - `server/follows.ts`: the shared copy for each CIK, the follower registry with hashed scopes, the 90-day cold sweep, import records and the follow cap.
+  - `server/importQueue.ts`: the global queue, with at most 2 imports at once and deduplication by CIK.
+  - `server/config.ts`: the limits, configurable through environment variables.
+- `ingest.ts`:
+  - non-built-in filers are written once, keyed by CIK;
+  - a new follow reuses an existing shared copy with no SEC request;
+  - SEC pacing is now a global reservation, so concurrent imports keep requests at least 600 ms apart;
+  - refresh locks are per viewer, and Congress and commentary imports also go through the queue.
+- `research.ts`: followed custom filers resolve to the shared copy, falling back to the older per-viewer copy. Coverage gains the Cold and Import failed statuses, plus `lastImport` and `importError`.
+- `routes.ts`:
+  - the cap check runs before saving;
+  - the cloud copy is restored before the registry is updated;
+  - restored custom filers reuse the shared copy, or re-import it if it went cold;
+  - the follower list is synced when research loads, which registers follows saved before v1.8;
+  - the cold sweep runs at start, daily and after follow changes.
+- Client:
+  - a refused save shows the server's reason (for example the cap) instead of a generic retry note;
+  - each Sources card shows "Last imported from SEC {date} · {n} quarters retained", plus any failed latest attempt.
+- Unchanged: the layout, the identity rules, the built-in data files, the Supabase schema, and the retention of 3 quarters.
+- Tests:
+  - `verify-follow.ts` (offline, with a fake SEC and a temporary runtime folder) checks:
+    - one shared copy per CIK;
+    - a second follow makes no SEC request;
+    - viewers are isolated, and the registry holds hashed scopes only;
+    - simultaneous follows share one import;
+    - no more than 2 imports at once, and SEC requests at least 590 ms apart;
+    - an unfollow keeps the shared copy while others follow;
+    - a filer is not cold at 89 days, is cold at 91, and re-imports when followed again;
+    - Import failed is shown;
+    - older per-viewer copies still load;
+    - the cap: 50 is allowed, 51 is refused, and edits or removals at the cap are allowed;
+    - per-viewer refresh locks.
+  - End to end, on a local server without Supabase and with a temporary runtime folder:
+    - viewer A followed Dalal Street, LLC (CIK 1549575), a real SEC import that took about 2 s;
+    - viewer B then reused the shared copy in 7 ms with no SEC request;
+    - there is 1 shared file and 0 per-viewer copies, and the registry has 2 hashed followers;
+    - viewer C sees neither;
+    - the 51st follow got a 400 with the cap message, also checked in the browser at 1440 and 390 widths.
+  - `npm run verify`, `npm run verify:cloud` and `npm run qa:browser` all pass.
