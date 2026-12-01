@@ -37,6 +37,10 @@ export async function getPublic(url:string):Promise<Buffer>{
  throw Error("Source unavailable after bounded retry");
 }
 export const xmlValue=(s:string,t:string)=>s.match(new RegExp("<(?:\\w+:)?"+t+"\\b[^>]*>([\\s\\S]*?)</(?:\\w+:)?"+t+">","i"))?.[1].trim().replace(/^<!\[CDATA\[|\]\]>$/g,"").replaceAll("&amp;","&").replaceAll("&quot;",'"').replaceAll("&apos;","'").replaceAll("&lt;","<").replaceAll("&gt;",">")||"";
+// SEC: 13F reports filed on or after 2023-01-03 state value in whole dollars; earlier reports used thousands.
+// https://www.sec.gov/divisions/investment/13ffaq.htm (FAQ 36, 62)
+export const DOLLAR_VALUES_FROM="2023-01-03";
+export const valueScaleFor=(filed:string):1|1000=>filed<DOLLAR_VALUES_FROM?1000:1;
 export function parseFiling(raw:string,meta:Omit<FilingDoc,"rows"|"reportedCount"|"parsedCount">):FilingDoc{
  const all=[...raw.matchAll(/<(?:\w+:)?infoTable\b[^>]*>([\s\S]*?)<\/(?:\w+:)?infoTable>/gi)].map(a=>({
  name:xmlValue(a[1],"nameOfIssuer"),class:xmlValue(a[1],"titleOfClass"),cusip:xmlValue(a[1],"cusip"),
@@ -45,7 +49,10 @@ export function parseFiling(raw:string,meta:Omit<FilingDoc,"rows"|"reportedCount
  }));
  const count=Number(xmlValue(raw,"tableEntryTotal"));
  if(count!==all.length||!count||all.some(r=>!r.cusip||!Number.isFinite(r.shares)||!Number.isFinite(r.value)))throw Error("Filing row-count/field validation failed; last good comparison retained");
- return {...meta,amendmentType:xmlValue(raw,"amendmentType"),reportedCount:count,parsedCount:all.length,rows:all.filter(r=>!r.option&&r.unit==="SH"),optionRows:all.filter(r=>!!r.option&&r.unit==="SH")};
+ const rows=all.filter(r=>!r.option&&r.unit==="SH"),optionRows=all.filter(r=>!!r.option&&r.unit==="SH");
+ // Principal-amount (PRN) rows and anything else that isn't SH are excluded but counted.
+ const rowCounts={shares:rows.length,options:optionRows.length,other:all.length-rows.length-optionRows.length};
+ return {...meta,amendmentType:xmlValue(raw,"amendmentType"),reportedCount:count,parsedCount:all.length,rows,optionRows,rowCounts,valueScale:valueScaleFor(meta.filed)};
 }
 export async function importInvestor(investor:Investor,visitor:string){
  const cik=cikFromUrl(investor.url);if(!cik)throw Error("Use an official SEC source URL containing its CIK");

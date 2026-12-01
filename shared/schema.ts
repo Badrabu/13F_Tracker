@@ -33,7 +33,11 @@ export const workspaceStateSchema = z.object({
 });
 export type WorkspaceState = z.infer<typeof workspaceStateSchema>;
 export type Holding = { name: string; class: string; cusip: string; shares: number; value: number; option: string; unit: string };
-export type FilingDoc = { accession: string; period: string; filed: string; url: string; amendmentType?: string; reportedCount: number; parsedCount: number; rows: Holding[]; optionRows?:Holding[]; error?: string };
+// Row breakdown of a parsed information table. Every reported row lands in exactly one bucket.
+export type RowCounts = { shares: number; options: number; other: number };
+// holdings.value is as reported by the SEC: whole dollars for filings filed on or after 2023-01-03,
+// thousands of dollars before that. valueScale converts to dollars (1 or 1000).
+export type FilingDoc = { accession: string; period: string; filed: string; url: string; amendmentType?: string; reportedCount: number; parsedCount: number; rows: Holding[]; optionRows?:Holding[]; rowCounts?: RowCounts; valueScale?: 1 | 1000; error?: string };
 export type FilingSet = { id: string; cik: string; name: string; observed_at: string; docs: FilingDoc[] };
 export type Move = {
   id: string; investorId: string; company: string; cusip: string; securityClass: string;
@@ -42,7 +46,7 @@ export type Move = {
   weightBefore: number; weightAfter: number; relevance: number;
   pattern: string | null; period: string; previousPeriod: string; filed: string;
   history: { period: string; shares: number }[];
-  sources: { label: string; url: string }[];
+  sources: { label: string; url: string; rows?: RowCounts; valueScale?: 1 | 1000 }[];
   reviewReasons?:string[];
   optionContext?:string;
   label?:string;
@@ -60,7 +64,7 @@ export type Readout = { id:string; investorId:string; reportId:string; filed:str
 export type ReadoutSummary = { investorId:string; headline:string; text:string; commentary?:string; window:string };
 export const READOUT_DISCLOSURE = "Short read written by the app maintainer/agent from the filing; not an official summary or advice.";
 export type ReadoutData = { updatedAt:string; disclosure:string; items:Readout[]; summaries:ReadoutSummary[] };
-export type Coverage = { investorId: string; status: "Compared" | "Source only" | "Awaiting filing" | "Not retained"; comparedThrough?: string; latestPeriod?: string; reason: string; filings: { period: string; filed: string; url: string; amended: boolean }[] };
+export type Coverage = { investorId: string; status: "Compared" | "Source only" | "Awaiting filing" | "Not retained"; comparedThrough?: string; latestPeriod?: string; reason: string; filings: { period: string; filed: string; url: string; amended: boolean; rows?: RowCounts; valueScale?: 1 | 1000 }[] };
 export type CongressTrade = { id:string;investorId:string;asset:string;ticker:string;owner:string;direction:string;tradeDate:string;filed:string;amount:string;url:string;reportId:string;details:string };
 export type CongressReport = {investorId:string;reportId:string;filed:string;url:string;status:"Parsed"|"Needs review";rows:number;reason?:string};
 export type CongressData = {checkedAt:string;trades:CongressTrade[];reports:CongressReport[];error?:string;parserVersion?:number};
