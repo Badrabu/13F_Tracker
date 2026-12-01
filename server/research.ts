@@ -32,7 +32,10 @@ export function optionLabel(type:"Call"|"Put",before:number,now:number,sharesBef
  if(type==="Call")return !before?(exited?"Calls added; shares exited":"Calls added"):!now?(sharesAfter>0?"Calls closed / shares kept":"Calls closed"):now>before?(exited?"Calls increased; shares exited":"Calls increased"):"Calls reduced";
  return !before?(sharesAfter>0||otherNow>0?"Puts added (shares or calls also reported)":"Puts added"):!now?"Puts closed":now>before?"Puts increased":"Puts reduced";
 }
-export function loadResearch(visitor?:string,dataDir="data"):ResearchData {
+export const RETAINED_QUARTERS=3; // current quarter + 2 previous
+const quarterName=(p:string)=>`Q${Math.ceil(Number(p.slice(5,7))/3)} ${p.slice(0,4)}`;
+export function loadResearch(visitor?:string,dataDir="data",opts:{period?:string;active?:string[]}={}):ResearchData {
+ const {period:requested,active}=opts;
  const directory=path.resolve(dataDir);
  const sets=fs.readdirSync(directory).filter(n=>n.endsWith(".json")&&n!=="filing-index.json").map(n=>JSON.parse(fs.readFileSync(path.join(directory,n),"utf8")) as FilingSet);
  if(visitor){
@@ -41,15 +44,15 @@ export function loadResearch(visitor?:string,dataDir="data"):ResearchData {
  }
  const moves:Move[]=[],coverage:Coverage[]=[],optionBooks:OptionBook[]=[];
  let filingCount=0;
- for(const s of sets){
+ // Pass 1: build every retained quarter's book (only the latest RETAINED_QUARTERS are used).
+ const prepared=sets.map(s=>{
    const originals=s.docs.filter(d=>!d.amendmentType&&!d.error);
    const amendments=s.docs.filter(d=>!!d.amendmentType&&!d.error);
    const valid=s.docs.every(d=>!d.error&&d.reportedCount===d.parsedCount&&d.parsedCount>0);
    const sourceRows=s.docs.map(d=>({period:d.period,filed:d.filed,url:d.url,amended:!!d.amendmentType}));
-   if(!valid){coverage.push({investorId:s.id,status:"Source only",reason:"A filing could not be fully parsed. No comparison has been generated.",filings:sourceRows});continue;}
-   filingCount+=s.docs.length;
-   const periods=[...new Set(originals.map(d=>d.period))].sort().reverse().slice(0,3);
-   if(periods.length<2){coverage.push({investorId:s.id,status:"Source only",reason:"Two complete reporting quarters are unavailable.",filings:sourceRows});continue;}
+   if(!valid)return {s,sourceRows,error:"A filing could not be fully parsed. No comparison has been generated."};
+   const periods=[...new Set(originals.map(d=>d.period))].sort().reverse().slice(0,RETAINED_QUARTERS);
+   if(periods.length<2)return {s,sourceRows,error:"Two complete reporting quarters are unavailable."};
    const books=periods.map(period=>{
      const base=originals.find(d=>d.period===period)!;
      let rows=base.rows;
@@ -70,10 +73,34 @@ export function loadResearch(visitor?:string,dataDir="data"):ResearchData {
      const rank=new Map([...holdings.values()].sort((a,b)=>b.value-a.value).map((h,i)=>[h.cusip,i+1]));
      return {period,base,holdings,names,optionTypes,optionsChecked,optionAgg,optionLines:options.length,rank,total:[...holdings.values()].reduce((sum,h)=>sum+h.value,0),docs:[base,...extras]};
    });
-   const [current,previous,older]=books;
+   return {s,sourceRows,periods,books,amendments};
+ });
+ // Comparison periods: the newer quarter of each adjacent pair still on disk.
+ const comparable=(x:typeof prepared[number])=>x.periods?x.periods.slice(0,-1):[];
+ const periodsAvailable=[...new Set(prepared.flatMap(comparable))].sort().reverse();
+ const activePrepared=active?.length?prepared.filter(x=>active.includes(x.s.id)):prepared;
+ const defaultPeriod=[...new Set(activePrepared.flatMap(comparable))].sort().reverse()[0]||periodsAvailable[0]||"";
+ const selected=requested&&periodsAvailable.includes(requested)?requested:defaultPeriod;
+ for(const x of prepared){
+   const s=x.s,sourceRows=x.sourceRows;
+   if(!x.periods||!x.books){coverage.push({investorId:s.id,status:"Source only",reason:x.error!,filings:sourceRows});continue;}
+   filingCount+=s.docs.length;
+   const {periods,books,amendments}=x;
+   const idx=periods.indexOf(selected);
+   if(idx<0||idx===periods.length-1){
+     const latest=periods[0];
+     if(latest<selected)coverage.push({investorId:s.id,status:"Awaiting filing",comparedThrough:latest,latestPeriod:latest,reason:`Latest complete 13F covers ${quarterName(latest)}. The ${quarterName(selected)} filing isn't in yet; 13Fs are due 45 days after quarter end.`,filings:sourceRows});
+     else coverage.push({investorId:s.id,status:"Not retained",comparedThrough:latest,latestPeriod:latest,reason:`Only the latest ${RETAINED_QUARTERS} quarters are kept. ${quarterName(selected)} for this filer is older than what's on disk; older filings are available on SEC EDGAR.`,filings:sourceRows});
+     continue;
+   }
+   const current=books[idx],previous=books[idx+1],older=books[idx+2];
+   if(s.id==="ackman"&&previous.period.endsWith("-03-31")){
+     coverage.push({investorId:s.id,status:"Source only",comparedThrough:periods[0],latestPeriod:periods[0],reason:"Q1 reporting scope differs from later quarters, so a Q2 vs Q1 comparison would be misleading. No comparison generated for this period.",filings:sourceRows});
+     continue;
+   }
    coverage.push({
-     investorId:s.id,status:"Compared",
-     reason:`Reporting entity: ${s.name}. Complete row-count checks passed. ${periods.length} quarters imported; non-option SH rows compared.${amendments.length?" Amendments incorporated in filing-date order.":""}${s.id==="ackman"?" Q1 reporting scope differs; multi-quarter pattern labels disabled.":""}`,
+     investorId:s.id,status:"Compared",comparedThrough:current.period,latestPeriod:periods[0],
+     reason:`Reporting entity: ${s.name}. Complete row-count checks passed. ${periods.length} quarters retained; ${quarterName(current.period)} vs ${quarterName(previous.period)} non-option SH rows compared.${amendments.length?" Amendments incorporated in filing-date order.":""}${s.id==="ackman"?" Q1 reporting scope differs; multi-quarter pattern labels disabled.":""}`,
      filings:sourceRows,
    });
    const ids=new Set([...current.holdings.keys(),...previous.holdings.keys()]);
@@ -108,14 +135,14 @@ export function loadResearch(visitor?:string,dataDir="data"):ResearchData {
      const expNow=exp(current,n),expBefore=exp(previous,p);
      const hasOptions=!!(expNow.calls||expNow.puts||expBefore.calls||expBefore.puts);
      const label=shareLabel(kind,p,n,weightAfter,current.rank.get(cusip),expBefore.calls,expNow.calls,current.optionLines>500);
-     const sources=books.flatMap(b=>b.docs).map(d=>({label:`${d.period} · ${d.amendmentType?"13F amendment":"13F filing"}`,url:d.url}));
+     const sources=books.slice(idx).flatMap(b=>b.docs).map(d=>({label:`${d.period} · ${d.amendmentType?"13F amendment":"13F filing"}`,url:d.url}));
      moves.push({
        id:`${s.id}-${cusip}-${current.period}`,investorId:s.id,company:cleanName(security.name),
        cusip,securityClass:security.class,kind,previous:p,current:n,change:p?(n-p)/p*100:null,
        weightBefore,weightAfter,relevance:Math.max(weightBefore,weightAfter),pattern,
        reviewReasons,optionContext,label,exposure:hasOptions?{previous:expBefore,current:expNow}:undefined,
        period:current.period,previousPeriod:previous.period,filed:current.base.filed,
-       history:[...(s.id==="ackman"?books.slice(0,2):books)].reverse().map(b=>({period:b.period,shares:b.holdings.get(cusip)?.shares||0})),sources,
+       history:[...(s.id==="ackman"?books.slice(idx,idx+2):books.slice(idx))].reverse().map(b=>({period:b.period,shares:b.holdings.get(cusip)?.shares||0})),sources,
      });
    }
    const highVolume=current.optionLines>500;
@@ -140,9 +167,9 @@ export function loadResearch(visitor?:string,dataDir="data"):ResearchData {
        moves:highVolume?om.slice(0,60):om,truncated:highVolume?Math.max(0,om.length-60):0});
    }
  }
- const periods=[...new Set(moves.map(m=>m.period))].sort().reverse();
- const period=periods[0]||"",previousPeriod=moves.find(m=>m.period===period)?.previousPeriod||"";
- return {observedAt:sets.map(s=>s.observed_at).sort().reverse()[0]||"",period,previousPeriod,moves,coverage,filingCount,
+ const period=selected;
+ const previousPeriod=prepared.map(x=>{const i=x.periods?x.periods.indexOf(period):-1;return i>=0?x.periods![i+1]:undefined;}).find(Boolean)||"";
+ return {observedAt:sets.map(s=>s.observed_at).sort().reverse()[0]||"",period,previousPeriod,periods:periodsAvailable,defaultPeriod,moves,coverage,filingCount,
  congress:readJson<CongressData|undefined>(path.join(runtime,"congress.json"),undefined),
  commentary:readJson<CommentaryData|undefined>(path.join(runtime,"commentary.json"),undefined),
  options:optionBooks,readouts:readJson<ReadoutData|undefined>(path.join(runtime,"readouts.json"),undefined)};
