@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { FilingSet, Holding, ResearchData, Move, Coverage, CongressData, CommentaryData } from "@shared/schema";
+import type { FilingSet, Holding, ResearchData, Move, Coverage, CongressData, CommentaryData, OptionBook, OptionMove, ReadoutData, Exposure } from "@shared/schema";
 import { runtime, scopePath, readJson } from "./ingest";
 
 function aggregate(rows:Holding[]){
@@ -14,14 +14,32 @@ function aggregate(rows:Holding[]){
 }
 function cleanName(n:string){return n===n.toUpperCase()?n.toLowerCase().replace(/\b\w/g,s=>s.toUpperCase()):n;}
 const normalizedSecurity=(h:Holding)=>`${h.name} ${h.class}`.toLowerCase().replace(/[^a-z0-9]/g,"");
-export function loadResearch(visitor?:string):ResearchData {
- const directory=path.resolve("data");
+// Label rules. These are descriptions of reported numbers, not inferred intent.
+export const TRIM_MAX_CUT=30; // a cut under 30% of the share position (position remains) is a "Trim"
+export const COMPARABLE_CALLS=0.5; // calls added >= 50% of shares exited counts as "comparable"
+export function shareLabel(kind:Move["kind"],p:number,n:number,weightAfter:number,rank:number|undefined,callsBefore:number,callsAfter:number,highVolume:boolean):string{
+ if(kind==="Full exit"&&callsAfter>0&&!highVolume){
+  return callsAfter-callsBefore>=COMPARABLE_CALLS*p?"Shares exited; calls increased by a comparable amount":"Shares exited; calls still reported";
+ }
+ if(kind==="Reduction"){
+  const cut=(p-n)/p*100,tail=`still ${weightAfter.toFixed(1)}% / #${rank||"–"}`;
+  return cut<TRIM_MAX_CUT?`Trim (${tail} holding)`:`Reduction (${tail})`;
+ }
+ return kind;
+}
+export function optionLabel(type:"Call"|"Put",before:number,now:number,sharesBefore:number,sharesAfter:number,otherNow:number,highVolume:boolean):string{
+ const exited=sharesBefore>0&&sharesAfter===0&&!highVolume;
+ if(type==="Call")return !before?(exited?"Calls added; shares exited":"Calls added"):!now?(sharesAfter>0?"Calls closed / shares kept":"Calls closed"):now>before?(exited?"Calls increased; shares exited":"Calls increased"):"Calls reduced";
+ return !before?(sharesAfter>0||otherNow>0?"Puts added (shares or calls also reported)":"Puts added"):!now?"Puts closed":now>before?"Puts increased":"Puts reduced";
+}
+export function loadResearch(visitor?:string,dataDir="data"):ResearchData {
+ const directory=path.resolve(dataDir);
  const sets=fs.readdirSync(directory).filter(n=>n.endsWith(".json")&&n!=="filing-index.json").map(n=>JSON.parse(fs.readFileSync(path.join(directory,n),"utf8")) as FilingSet);
  if(visitor){
   const custom=path.join(scopePath(visitor),"filings");
   if(fs.existsSync(custom))for(const f of fs.readdirSync(custom).filter(n=>n.endsWith(".json")))sets.push(readJson<FilingSet>(path.join(custom,f),null!));
  }
- const moves:Move[]=[],coverage:Coverage[]=[];
+ const moves:Move[]=[],coverage:Coverage[]=[],optionBooks:OptionBook[]=[];
  let filingCount=0;
  for(const s of sets){
    const originals=s.docs.filter(d=>!d.amendmentType&&!d.error);
@@ -47,7 +65,10 @@ export function loadResearch(visitor?:string):ResearchData {
      const names=new Set([...holdings.values()].map(normalizedSecurity));
      const optionTypes=new Map<string,Set<string>>();
      for(const h of options){if(!optionTypes.has(h.cusip))optionTypes.set(h.cusip,new Set());optionTypes.get(h.cusip)!.add(h.option.toLowerCase());}
-     return {period,base,holdings,names,optionTypes,optionsChecked,total:[...holdings.values()].reduce((sum,h)=>sum+h.value,0),docs:[base,...extras]};
+     const optionAgg=new Map<string,{name:string;shares:number;value:number}>();
+     for(const h of options){const t=/put/i.test(h.option)?"Put":"Call";const k=`${h.cusip}|${t}`;const o=optionAgg.get(k);optionAgg.set(k,o?{...o,shares:o.shares+h.shares,value:o.value+h.value}:{name:h.name,shares:h.shares,value:h.value});}
+     const rank=new Map([...holdings.values()].sort((a,b)=>b.value-a.value).map((h,i)=>[h.cusip,i+1]));
+     return {period,base,holdings,names,optionTypes,optionsChecked,optionAgg,optionLines:options.length,rank,total:[...holdings.values()].reduce((sum,h)=>sum+h.value,0),docs:[base,...extras]};
    });
    const [current,previous,older]=books;
    coverage.push({
@@ -83,20 +104,46 @@ export function loadResearch(visitor?:string):ResearchData {
      if(reviewReasons.length)pattern=null;
      const sameOptions=current.optionTypes.get(cusip);
      const optionContext=!current.optionsChecked?"Option rows not yet checked; refresh this source.":sameOptions?.size?`Current filing also reports ${[...sameOptions].join(" and ")} option rows for this CUSIP. A share exit is not an all-exposure exit.`:"No put/call rows for this CUSIP in the current filing. Other exposure may still exist.";
+     const exp=(b:typeof current,sh:number):Exposure=>{const calls=b.optionAgg.get(`${cusip}|Call`)?.shares||0,puts=b.optionAgg.get(`${cusip}|Put`)?.shares||0;return {shares:sh,calls,puts,net:sh+calls-puts};};
+     const expNow=exp(current,n),expBefore=exp(previous,p);
+     const hasOptions=!!(expNow.calls||expNow.puts||expBefore.calls||expBefore.puts);
+     const label=shareLabel(kind,p,n,weightAfter,current.rank.get(cusip),expBefore.calls,expNow.calls,current.optionLines>500);
      const sources=books.flatMap(b=>b.docs).map(d=>({label:`${d.period} · ${d.amendmentType?"13F amendment":"13F filing"}`,url:d.url}));
      moves.push({
        id:`${s.id}-${cusip}-${current.period}`,investorId:s.id,company:cleanName(security.name),
        cusip,securityClass:security.class,kind,previous:p,current:n,change:p?(n-p)/p*100:null,
        weightBefore,weightAfter,relevance:Math.max(weightBefore,weightAfter),pattern,
-       reviewReasons,optionContext,
+       reviewReasons,optionContext,label,exposure:hasOptions?{previous:expBefore,current:expNow}:undefined,
        period:current.period,previousPeriod:previous.period,filed:current.base.filed,
        history:[...(s.id==="ackman"?books.slice(0,2):books)].reverse().map(b=>({period:b.period,shares:b.holdings.get(cusip)?.shares||0})),sources,
      });
+   }
+   const highVolume=current.optionLines>500;
+   const om:OptionMove[]=[];
+   for(const key of new Set([...current.optionAgg.keys(),...previous.optionAgg.keys()])){
+     const [cusip,type]=key.split("|") as [string,"Call"|"Put"];
+     const a=current.optionAgg.get(key),b=previous.optionAgg.get(key);
+     const now=a?.shares||0,before=b?.shares||0;
+     if(now===before)continue;
+     const sharesAfter=current.holdings.get(cusip)?.shares||0,sharesBefore=previous.holdings.get(cusip)?.shares||0;
+     const otherNow=current.optionAgg.get(`${cusip}|${type==="Call"?"Put":"Call"}`)?.shares||0;
+     const label=optionLabel(type,before,now,sharesBefore,sharesAfter,otherNow,highVolume);
+     om.push({id:`${s.id}-${key}-${current.period}`,investorId:s.id,company:cleanName((a||b)!.name),cusip,type,label,previous:before,current:now,valueBefore:b?.value||0,valueAfter:a?.value||0,sharesBefore,sharesAfter,period:current.period,previousPeriod:previous.period,filed:current.base.filed,url:current.base.url});
+   }
+   om.sort((x,y)=>Math.max(y.valueAfter,y.valueBefore)-Math.max(x.valueAfter,x.valueBefore));
+   if(current.optionLines||previous.optionLines){
+     const sum=(t:string)=>[...current.optionAgg.entries()].filter(([k])=>k.endsWith(t));
+     optionBooks.push({investorId:s.id,period:current.period,previousPeriod:previous.period,lines:current.optionLines,
+       callLines:sum("|Call").length,putLines:sum("|Put").length,
+       callValue:sum("|Call").reduce((t,[,v])=>t+v.value,0),putValue:sum("|Put").reduce((t,[,v])=>t+v.value,0),
+       highVolume,note:highVolume?"High-volume options book; mostly hedging and market-making, so single lines rarely signal a view.":current.optionsChecked?"Long calls and puts as reported on the 13F. Written options and shorts are not reported.":"Option rows not yet checked; refresh this source.",
+       moves:highVolume?om.slice(0,60):om,truncated:highVolume?Math.max(0,om.length-60):0});
    }
  }
  const periods=[...new Set(moves.map(m=>m.period))].sort().reverse();
  const period=periods[0]||"",previousPeriod=moves.find(m=>m.period===period)?.previousPeriod||"";
  return {observedAt:sets.map(s=>s.observed_at).sort().reverse()[0]||"",period,previousPeriod,moves,coverage,filingCount,
  congress:readJson<CongressData|undefined>(path.join(runtime,"congress.json"),undefined),
- commentary:readJson<CommentaryData|undefined>(path.join(runtime,"commentary.json"),undefined)};
+ commentary:readJson<CommentaryData|undefined>(path.join(runtime,"commentary.json"),undefined),
+ options:optionBooks,readouts:readJson<ReadoutData|undefined>(path.join(runtime,"readouts.json"),undefined)};
 }
