@@ -49,4 +49,14 @@ assert.equal(routeHash("Changes", "all", "", "desk"), "#/changes");
 for (const h of ["#/changes?scope=floor", "#/filers/buffett?scope=floor&q=2026-Q2", "#/options?scope=floor&q=2026-Q2"]) {
   const r = parseRoute(h); assert.equal(routeHash(r.view, r.filer, r.period, r.scope), h, `round-trip ${h}`);
 }
-console.log("verify-routes: PASS (every view slug, fallback, /filers/:id, encoding round-trip, quarter ?q= parse/format/round-trip, ?scope=floor)");
+// v1.12 pages
+assert.deepEqual(parseRoute("#/dossiers/leopold"), { view: "Dossier", target: "leopold" });
+assert.deepEqual(parseRoute("#/names/02079k305"), { view: "Name Check", target: "02079K305" }, "CUSIP is uppercased");
+assert.deepEqual(parseRoute("#/dossiers/"), { view: "Changes" }, "a page with no id falls back");
+assert.deepEqual(parseRoute("#/names/594918104?scope=floor&q=2026-Q2"), { view: "Name Check", target: "594918104", scope: "floor", period: "2026-06-30" });
+assert.deepEqual(parseRoute("#/dossiers/leopold?scope=floor"), { view: "Dossier", target: "leopold" }, "Dossier has no scope toggle");
+assert.equal(routeHash("Dossier", undefined, undefined, undefined, "leopold"), "#/dossiers/leopold");
+assert.equal(routeHash("Dossier", "all", "2026-06-30", "floor", "leopold"), "#/dossiers/leopold?q=2026-Q2");
+assert.equal(routeHash("Name Check", undefined, undefined, "floor", "594918104"), "#/names/594918104?scope=floor");
+assert.deepEqual(parseRoute(routeHash("Dossier", undefined, undefined, undefined, odd)), { view: "Dossier", target: odd }, "page ids round-trip");
+console.log("verify-routes: PASS (every view slug, fallback, /filers/:id, encoding round-trip, quarter ?q= parse/format/round-trip, ?scope=floor, #/dossiers/:id, #/names/:cusip)");

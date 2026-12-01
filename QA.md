@@ -243,3 +243,12 @@ The same Filing Watch app asset was updated, not replaced with a new app. In a f
 - Contrast: lowest text pair is green on its tint at 5.13:1. Lowest indicator is gold on pale gold at 3.46:1.
 - `npm run qa:browser` and `npm run qa:desk` (local mode): PASS, no console errors, no horizontal overflow.
 - Screenshots at 375, 768 and 1280 for The Moves, The Options Book, The Fine Print, Congress Disclosures and Crowd Check: gold selected states, green and red tags with arrows, steel-blue links, no overflow.
+
+## v1.12 — Dossier and Name Check
+
+- `npm run check`, `npm run verify` (now includes verify-dossier and verify-namecheck), `npm run verify:cloud`: PASS.
+- verify-dossier: top 10 sorted by value, weight = value over the share book, previous weight, option-only CUSIPs excluded, retained quarters newest first, period selection, unknown filer → none, custom filer visible only to the viewer who added it.
+- verify-namecheck: Microsoft 594918104 statuses (Griffin added, Ackman cut, Cohen added, Loeb new, Wood held under thresholds, Tepper no shares), chips agree with The Moves, history per retained quarter, options separate, exact-CUSIP matching with Alphabet's classes listed as related both ways, unknown CUSIP is empty, CUSIP format check.
+- `npm run qa:pages` (desktop 1440 and mobile 375): Leopold Dossier (5 holdings, Sharonai 82.73% was 2.27%), evidence window → Name Check, top holding → Name Check and back/forward, Microsoft Name Check chips and 6 sparklines, The Floor toggle keeps the page, chip → Dossier, links in from move cards, Crowd Check and Watchlist, missing pages show a message. No overflow, no console errors.
+- `npm run qa:browser` and `npm run qa:desk` (local mode): PASS, no console errors.
+- Screenshots at 375, 768 and 1280 (`script/shots-pages.mjs`): no horizontal overflow; fund chips are 2 per row on mobile; evidence rows stack on tablet and mobile.

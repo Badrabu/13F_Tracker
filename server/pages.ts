@@ -1,0 +1,99 @@
+// v1.12 Dossier (one 13F filer) and Name Check (one CUSIP). Read-only views over the holdings already stored
+// for research: same loader, same retained quarters, same period selection. No SEC requests, no new storage.
+import type { DossierData, NameCheckData, NameCheckRow } from "@shared/schema";
+import { loadSets, prepareBooks, selectPeriod, cleanName, type Prepared } from "./research";
+
+type Opts = { period?: string; active?: string[]; custom?: { id: string; cik: string }[] };
+const cache = new Map<string, { at: number; prepared: Prepared[] }>();
+/** Built books per viewer, kept briefly so a Dossier then a Name Check doesn't re-read every filing. */
+function booksFor(visitor: string | undefined, dataDir: string, opts: Opts): Prepared[] {
+  const key = `${visitor}|${dataDir}|${JSON.stringify(opts.custom || [])}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < 15000) return hit.prepared;
+  const prepared = prepareBooks(loadSets(visitor, dataDir, opts).sets);
+  if (cache.size > 50) cache.clear();
+  cache.set(key, { at: Date.now(), prepared });
+  return prepared;
+}
+export const clearPageCache = () => cache.clear();
+const cikOf = (x: Prepared) => String(Number(x.s.cik) || x.s.cik);
+/** The books to show for one filer: the selected comparison if it has it, otherwise its latest two quarters. */
+function pick(x: Prepared, selected: string) {
+  if (!x.books) return undefined;
+  const i = x.periods!.indexOf(selected);
+  const compared = i >= 0 && i < x.books.length - 1;
+  const at = compared ? i : 0;
+  return { compared, current: x.books[at], previous: x.books[at + 1] as (typeof x.books)[number] | undefined, idx: at };
+}
+const weight = (v: number, total: number) => (total ? (v / total) * 100 : 0);
+
+export function dossier(visitor: string | undefined, id: string, dataDir = "data", opts: Opts = {}): DossierData | undefined {
+  const prepared = booksFor(visitor, dataDir, opts);
+  const x = prepared.find((p) => p.s.id === id);
+  if (!x) return undefined;
+  const { selected } = selectPeriod(prepared, opts.period, opts.active);
+  const base = { id, name: x.s.name, cik: cikOf(x), period: selected, filings: x.sourceRows };
+  const b = pick(x, selected);
+  if (!b) return { ...base, compared: false, error: x.error, top: [], quarters: [], positions: 0, totalValue: 0 };
+  const { current, previous } = b;
+  const top = [...current.holdings.values()].sort((a, z) => z.value - a.value).slice(0, 10).map((h) => {
+    const before = previous?.holdings.get(h.cusip);
+    return {
+      cusip: h.cusip, company: cleanName(h.name), securityClass: h.class, shares: h.shares, value: h.value,
+      weight: weight(h.value, current.total), rank: current.rank.get(h.cusip) || 0,
+      previousShares: before?.shares || 0, previousWeight: previous ? weight(before?.value || 0, previous.total) : 0,
+      previousRank: previous?.rank.get(h.cusip),
+    };
+  });
+  return {
+    ...base, compared: b.compared, shownPeriod: current.period, previousPeriod: previous?.period,
+    filed: current.base.filed, url: current.base.url, positions: current.holdings.size, totalValue: current.total, top,
+    quarters: x.books!.map((q) => ({ period: q.period, filed: q.base.filed, url: q.base.url, positions: q.holdings.size, totalValue: q.total, optionLines: q.optionLines, amended: q.docs.length > 1 })),
+  };
+}
+
+export const CUSIP_RE = /^[0-9A-Z]{9}$/;
+export function nameCheck(visitor: string | undefined, cusipRaw: string, dataDir = "data", opts: Opts = {}): NameCheckData {
+  const cusip = cusipRaw.toUpperCase();
+  const prepared = booksFor(visitor, dataDir, opts);
+  const { selected } = selectPeriod(prepared, opts.period, opts.active);
+  const rows: NameCheckRow[] = [];
+  let company = "", securityClass = "";
+  const related = new Map<string, { cusip: string; company: string; securityClass: string; funds: Set<string> }>();
+  const issuer = cusip.slice(0, 6);
+  for (const x of prepared) {
+    const b = pick(x, selected);
+    if (!b) continue;
+    const { current, previous } = b;
+    // Other issues of the same issuer (CUSIP's first six characters), so share classes stay visibly separate.
+    for (const q of [current, previous]) for (const h of q?.holdings.values() || []) {
+      if (h.cusip !== cusip && h.cusip.slice(0, 6) === issuer) {
+        const r = related.get(h.cusip) || { cusip: h.cusip, company: cleanName(h.name), securityClass: h.class, funds: new Set<string>() };
+        r.funds.add(x.s.id); related.set(h.cusip, r);
+      }
+    }
+    const now = current.holdings.get(cusip), before = previous?.holdings.get(cusip);
+    const opt = (q: typeof current | undefined, t: "Call" | "Put") => q?.optionAgg.get(`${cusip}|${t}`);
+    const oc = opt(current, "Call"), op = opt(current, "Put"), pc = opt(previous, "Call"), pp = opt(previous, "Put");
+    const historyHas = x.books!.some((q) => q.holdings.has(cusip));
+    if (!now && !before && !oc && !op && !pc && !pp && !historyHas) continue;
+    const src = now || before || x.books!.map((q) => q.holdings.get(cusip)).find(Boolean);
+    if (src && !company) { company = cleanName(src.name); securityClass = src.class; }
+    if (!src && !company) { const o = oc || op || pc || pp; if (o) company = cleanName(o.name); }
+    rows.push({
+      investorId: x.s.id, compared: b.compared, period: current.period, previousPeriod: previous?.period,
+      shares: now?.shares || 0, previousShares: before?.shares || 0, value: now?.value || 0, previousValue: before?.value || 0,
+      weight: weight(now?.value || 0, current.total), previousWeight: previous ? weight(before?.value || 0, previous.total) : 0,
+      rank: current.rank.get(cusip),
+      calls: oc?.shares || 0, previousCalls: pc?.shares || 0, puts: op?.shares || 0, previousPuts: pp?.shares || 0,
+      callValue: oc?.value || 0, putValue: op?.value || 0,
+      history: [...x.books!].reverse().map((q) => ({ period: q.period, shares: q.holdings.get(cusip)?.shares || 0 })),
+      filed: current.base.filed, url: current.base.url,
+    });
+  }
+  rows.sort((a, z) => Math.max(z.value, z.previousValue) - Math.max(a.value, a.previousValue));
+  return {
+    cusip, company, securityClass, period: selected, rows,
+    related: [...related.values()].map((r) => ({ cusip: r.cusip, company: r.company, securityClass: r.securityClass, funds: r.funds.size })).sort((a, z) => z.funds - a.funds),
+  };
+}
