@@ -64,7 +64,8 @@ export type Readout = { id:string; investorId:string; reportId:string; filed:str
 export type ReadoutSummary = { investorId:string; headline:string; text:string; commentary?:string; window:string };
 export const READOUT_DISCLOSURE = "Short read written by the app maintainer/agent from the filing; not an official summary or advice.";
 export type ReadoutData = { updatedAt:string; disclosure:string; items:Readout[]; summaries:ReadoutSummary[] };
-export type Coverage = { investorId: string; status: "Compared" | "Source only" | "Awaiting filing" | "Not retained"; comparedThrough?: string; latestPeriod?: string; reason: string; filings: { period: string; filed: string; url: string; amended: boolean; rows?: RowCounts; valueScale?: 1 | 1000 }[] };
+// lastImport: when the stored copy was last fetched from SEC. importError: the latest import attempt failed (last good data kept).
+export type Coverage = { investorId: string; status: "Compared" | "Source only" | "Awaiting filing" | "Not retained" | "Cold" | "Import failed"; comparedThrough?: string; latestPeriod?: string; reason: string; lastImport?: string; importError?: string; filings: { period: string; filed: string; url: string; amended: boolean; rows?: RowCounts; valueScale?: 1 | 1000 }[] };
 export type CongressTrade = { id:string;investorId:string;asset:string;ticker:string;owner:string;direction:string;tradeDate:string;filed:string;amount:string;url:string;reportId:string;details:string };
 export type CongressReport = {investorId:string;reportId:string;filed:string;url:string;status:"Parsed"|"Needs review";rows:number;reason?:string};
 export type CongressData = {checkedAt:string;trades:CongressTrade[];reports:CongressReport[];error?:string;parserVersion?:number};

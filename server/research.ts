@@ -2,6 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import type { FilingSet, Holding, ResearchData, Move, Coverage, CongressData, CommentaryData, OptionBook, OptionMove, ReadoutData, Exposure } from "@shared/schema";
 import { runtime, scopePath, readJson, valueScaleFor } from "./ingest";
+import { RETAINED_QUARTERS, COLD_AFTER_DAYS } from "./config";
+import { readRegistry, readShared } from "./follows";
+export { RETAINED_QUARTERS };
 import type { FilingDoc, RowCounts } from "@shared/schema";
 export const docScale=(d:FilingDoc)=>d.valueScale??valueScaleFor(d.filed);
 // Stored files written before rowCounts existed: derive the same breakdown from the stored rows.
@@ -37,15 +40,39 @@ export function optionLabel(type:"Call"|"Put",before:number,now:number,sharesBef
  if(type==="Call")return !before?(exited?"Calls added; shares exited":"Calls added"):!now?(sharesAfter>0?"Calls closed / shares kept":"Calls closed"):now>before?(exited?"Calls increased; shares exited":"Calls increased"):"Calls reduced";
  return !before?(sharesAfter>0||otherNow>0?"Puts added (shares or calls also reported)":"Puts added"):!now?"Puts closed":now>before?"Puts increased":"Puts reduced";
 }
-export const RETAINED_QUARTERS=3; // current quarter + 2 previous
 const quarterName=(p:string)=>`Q${Math.ceil(Number(p.slice(5,7))/3)} ${p.slice(0,4)}`;
-export function loadResearch(visitor?:string,dataDir="data",opts:{period?:string;active?:string[]}={}):ResearchData {
+/**
+ * opts.custom: the viewer's followed custom 13F filers ({id, cik}). Each resolves to the ONE shared copy for that CIK
+ * (falling back to a pre-v1.8 per-viewer copy). Without opts.custom, the viewer's legacy folder is read as before.
+ */
+export function loadResearch(visitor?:string,dataDir="data",opts:{period?:string;active?:string[];custom?:{id:string;cik:string}[]}={}):ResearchData {
  const {period:requested,active}=opts;
  const directory=path.resolve(dataDir);
+ const extra:Coverage[]=[],importErrors=new Map<string,string>();
  const sets=fs.readdirSync(directory).filter(n=>n.endsWith(".json")&&n!=="filing-index.json").map(n=>JSON.parse(fs.readFileSync(path.join(directory,n),"utf8")) as FilingSet);
  if(visitor){
   const custom=path.join(scopePath(visitor),"filings");
-  if(fs.existsSync(custom))for(const f of fs.readdirSync(custom).filter(n=>n.endsWith(".json")))sets.push(readJson<FilingSet>(path.join(custom,f),null!));
+  if(opts.custom){
+   const registry=readRegistry();
+   for(const f of opts.custom){
+    const e=registry.filers[f.cik];
+    let shared=readShared(f.cik);
+    if(shared===undefined)shared=readJson<FilingSet|undefined>(path.join(custom,encodeURIComponent(f.id)+".json"),undefined);
+    const failedAfter=(since?:string)=>!!e?.lastError&&!!e.lastAttemptAt&&(!since||e.lastAttemptAt>since);
+    if(shared==="cold"){
+     extra.push(failedAfter(e?.coldAt)
+      ?{investorId:f.id,status:"Import failed",reason:`Fetching this filer again from SEC EDGAR didn't finish: ${e!.lastError} Refresh to retry.`,filings:[],importError:e!.lastError}
+      :{investorId:f.id,status:"Cold",reason:`Nobody followed this filer for ${COLD_AFTER_DAYS} days, so its filings were cleared from the shared cache. Refresh to fetch them again from SEC EDGAR.`,filings:[]});
+     continue;
+    }
+    if(!shared){
+     if(failedAfter())extra.push({investorId:f.id,status:"Import failed",reason:`The SEC EDGAR import didn't finish: ${e!.lastError} Refresh to retry.`,filings:[],importError:e!.lastError});
+     continue;
+    }
+    sets.push({...shared,id:f.id});
+    if(failedAfter(e?.lastImportAt))importErrors.set(f.id,e!.lastError!);
+   }
+  }else if(fs.existsSync(custom))for(const f of fs.readdirSync(custom).filter(n=>n.endsWith(".json")))sets.push(readJson<FilingSet>(path.join(custom,f),null!));
  }
  const moves:Move[]=[],coverage:Coverage[]=[],optionBooks:OptionBook[]=[];
  let filingCount=0;
@@ -174,6 +201,9 @@ export function loadResearch(visitor?:string,dataDir="data",opts:{period?:string
  }
  const period=selected;
  const previousPeriod=prepared.map(x=>{const i=x.periods?x.periods.indexOf(period):-1;return i>=0?x.periods![i+1]:undefined;}).find(Boolean)||"";
+ coverage.push(...extra);
+ const imported=new Map(sets.map(x=>[x.id,x.observed_at]));
+ for(const c of coverage){c.lastImport??=imported.get(c.investorId);const err=importErrors.get(c.investorId);if(err)c.importError=err;}
  return {observedAt:sets.map(s=>s.observed_at).sort().reverse()[0]||"",period,previousPeriod,periods:periodsAvailable,defaultPeriod,moves,coverage,filingCount,
  congress:readJson<CongressData|undefined>(path.join(runtime,"congress.json"),undefined),
  commentary:readJson<CommentaryData|undefined>(path.join(runtime,"commentary.json"),undefined),

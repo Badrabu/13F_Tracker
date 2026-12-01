@@ -9,7 +9,7 @@
     "start": "NODE_ENV=production node dist/index.cjs",
     "check": "tsc",
     "db:push": "drizzle-kit push",
-    "verify": "tsx script/verify-labels.ts && tsx script/verify-research.ts && tsx script/verify-periods.ts && tsx script/verify-units.ts && tsx script/verify-auth.ts && tsx script/verify-routes.ts",
+    "verify": "tsx script/verify-labels.ts && tsx script/verify-research.ts && tsx script/verify-periods.ts && tsx script/verify-units.ts && tsx script/verify-auth.ts && tsx script/verify-routes.ts && tsx script/verify-follow.ts",
     "verify:cloud": "tsx script/verify-fixes.ts && tsx script/verify-durable.ts",
     "qa:browser": "node script/qa-item2.mjs && node script/qa-item3.mjs && node script/qa-item4.mjs && node script/qa-item7.mjs"
   },

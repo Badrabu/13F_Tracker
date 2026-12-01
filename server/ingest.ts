@@ -4,7 +4,11 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import type { FilingSet,FilingDoc,Holding,Investor,RefreshState,CongressData,CongressTrade,CommentaryData } from "@shared/schema";
 import {persistSource,privateScope} from "./durable";
-export const runtime=path.resolve("runtime");
+import {runtimeDir,RETAINED_QUARTERS} from "./config";
+import {cikFromUrl,builtinIdForCik,readShared,writeShared,recordImport,isTombstone,sharedFilingFile} from "./follows";
+import {enqueueImport} from "./importQueue";
+export {cikFromUrl};
+export const runtime=runtimeDir();
 fs.mkdirSync(runtime,{recursive:true});
 export const scopePath=(visitor:string)=>path.join(runtime,"visitors",createHash("sha256").update(visitor).digest("hex"));
 export function readJson<T>(file:string,fallback:T):T {try{return JSON.parse(fs.readFileSync(file,"utf8"));}catch{return fallback;}}
@@ -12,20 +16,20 @@ export function writeJson(file:string,data:unknown){
  fs.mkdirSync(path.dirname(file),{recursive:true});
  const tmp=file+".tmp";fs.writeFileSync(tmp,JSON.stringify(data));fs.renameSync(tmp,file);
 }
-export function cikFromUrl(input:string){
- try{const u=new URL(input);if(!["sec.gov","www.sec.gov","data.sec.gov"].includes(u.hostname)||u.protocol!=="https:")return null;
- const raw=u.searchParams.get("CIK")||u.searchParams.get("cik")||u.pathname.match(/\/data\/(\d+)\//)?.[1]||u.pathname.match(/CIK(\d+)\.json/)?.[1];
- return raw&&/^\d{1,10}$/.test(raw)?String(Number(raw)):null;}catch{return null;}
-}
 const allowed=new Set(["www.sec.gov","sec.gov","data.sec.gov","disclosures-clerk.house.gov","michaeljburry.substack.com"]);
-let lastRequest=0;
+// Global pacing: each request reserves the next slot 600ms after the previous one, so concurrent imports
+// (up to MAX_CONCURRENT_IMPORTS) never raise the combined SEC request rate.
+let nextSlot=0;
+let fetcher:typeof fetch=(...a)=>fetch(...a);
+/** Test hook: replace the network fetch. */
+export const setPublicFetcher=(f:typeof fetch)=>{fetcher=f;};
 export async function getPublic(url:string):Promise<Buffer>{
- const wait=Math.max(0,600-(Date.now()-lastRequest));if(wait)await new Promise(r=>setTimeout(r,wait));lastRequest=Date.now();
+ const slot=Math.max(Date.now(),nextSlot);nextSlot=slot+600;const wait=slot-Date.now();if(wait>0)await new Promise(r=>setTimeout(r,wait));
  for(let attempt=0;attempt<2;attempt++){
   let target=url;
   for(let hop=0;hop<4;hop++){
    const u=new URL(target);if(u.protocol!=="https:"||!allowed.has(u.hostname))throw Error("Unsupported source host");
-   const r=await fetch(target,{redirect:"manual",headers:{"User-Agent":"FilingWatch research contact badrdeen.mail@gmail.com","Accept":"*/*"},signal:AbortSignal.timeout(45000)});
+   const r=await fetcher(target,{redirect:"manual",headers:{"User-Agent":"FilingWatch research contact badrdeen.mail@gmail.com","Accept":"*/*"},signal:AbortSignal.timeout(45000)});
    if(r.status>=300&&r.status<400&&r.headers.get("location")){target=new URL(r.headers.get("location")!,target).href;continue;}
    if((r.status===429||r.status>=500)&&attempt===0){await new Promise(r=>setTimeout(r,1500));break;}
    if(!r.ok)throw Error(`Source returned HTTP ${r.status}; last good data retained`);
@@ -54,23 +58,43 @@ export function parseFiling(raw:string,meta:Omit<FilingDoc,"rows"|"reportedCount
  const rowCounts={shares:rows.length,options:optionRows.length,other:all.length-rows.length-optionRows.length};
  return {...meta,amendmentType:xmlValue(raw,"amendmentType"),reportedCount:count,parsedCount:all.length,rows,optionRows,rowCounts,valueScale:valueScaleFor(meta.filed)};
 }
-export async function importInvestor(investor:Investor,visitor:string){
+export type ImportResult={status:"Updated"|"Unchanged";message:string};
+/**
+ * Import a 13F filer. Built-in funds write data/<id>.json; every other filer writes ONE shared copy keyed by CIK.
+ * reuse=true (a new follow) skips EDGAR when a shared copy already exists. Imports go through the global queue,
+ * so two viewers following the same CIK at the same time share a single import.
+ */
+export async function importInvestor(investor:Investor,visitor:string,opts:{reuse?:boolean}={}):Promise<ImportResult>{
  const cik=cikFromUrl(investor.url);if(!cik)throw Error("Use an official SEC source URL containing its CIK");
  const standard=path.resolve("data",investor.id+".json");
  const isStandard=/^[a-z]+$/.test(investor.id)&&fs.existsSync(standard);
- const file=isStandard?standard:path.join(scopePath(visitor),"filings",encodeURIComponent(investor.id)+".json");
- const previous=readJson<FilingSet|null>(file,null);
+ if(!isStandard){
+  const builtin=builtinIdForCik(cik);
+  if(builtin&&fs.existsSync(path.resolve("data",builtin+".json")))return {status:"Unchanged",message:"Already in the shared starter set; no SEC request needed."};
+  const shared=readShared(cik);
+  if(opts.reuse&&shared&&shared!=="cold")return {status:"Unchanged",message:`${shared.name}: reused the shared copy; no SEC request needed.`};
+ }
+ return enqueueImport("cik:"+cik,async()=>{
+  try{const result=await importFromEdgar(investor,visitor,cik,isStandard,standard);if(!isStandard)await recordImport(cik,true);return result;}
+  catch(e){if(!isStandard)await recordImport(cik,false,(e as Error).message);throw e;}
+ });
+}
+async function importFromEdgar(investor:Investor,visitor:string,cik:string,isStandard:boolean,standard:string):Promise<ImportResult>{
+ // Custom filers: start from the shared copy, or a pre-v1.8 per-viewer copy (kept, never deleted).
+ const legacy=path.join(scopePath(visitor),"filings",encodeURIComponent(investor.id)+".json");
+ const sharedRaw=isStandard?null:readJson<FilingSet|null>(sharedFilingFile(cik),null);
+ const previous=isStandard?readJson<FilingSet|null>(standard,null):(sharedRaw&&!isTombstone(sharedRaw)?sharedRaw:readJson<FilingSet|null>(legacy,null));
  if(isStandard&&previous&&String(Number(previous.cik))!==cik)throw Error("Built-in source CIK does not match the registered reporting entity");
  const submissions=JSON.parse((await getPublic(`https://data.sec.gov/submissions/CIK${cik.padStart(10,"0")}.json`)).toString());
  let recent=submissions.filings?.recent;if(!recent)throw Error("SEC submissions response was incomplete");
  function entries(r:any){return (r.accessionNumber||[]).map((a:string,i:number)=>({accession:a,form:r.form[i],period:r.reportDate[i],filed:r.filingDate[i]})).filter((d:any)=>["13F-HR","13F-HR/A"].includes(d.form)&&/^\d{4}-\d\d-\d\d$/.test(d.period));}
  let docs=entries(recent);
  for(const archive of (submissions.filings?.files||[]).slice(0,3)){
-  if(new Set(docs.filter((d:any)=>d.form==="13F-HR").map((d:any)=>d.period)).size>=3)break;
+  if(new Set(docs.filter((d:any)=>d.form==="13F-HR").map((d:any)=>d.period)).size>=RETAINED_QUARTERS)break;
   if(!/^[\w-]+\.json$/.test(archive.name))continue;
   docs.push(...entries(JSON.parse((await getPublic("https://data.sec.gov/submissions/"+archive.name)).toString())));
  }
- const periods=[...new Set<string>(docs.filter((d:any)=>d.form==="13F-HR").map((d:any)=>d.period))].sort().reverse().slice(0,3);
+ const periods=[...new Set<string>(docs.filter((d:any)=>d.form==="13F-HR").map((d:any)=>d.period))].sort().reverse().slice(0,RETAINED_QUARTERS);
  if(periods.length<2)throw Error("Fewer than two reported quarters available; no comparison invented");
  const selected=docs.filter((d:any)=>periods.includes(d.period)).sort((a:any,b:any)=>a.filed.localeCompare(b.filed));
  const imported:FilingDoc[]=[];
@@ -80,11 +104,11 @@ export async function importInvestor(investor:Investor,visitor:string){
   const url=`https://www.sec.gov/Archives/edgar/data/${cik}/${d.accession.replaceAll("-","")}/${d.accession}.txt`;
   imported.push(parseFiling((await getPublic(url)).toString(),{accession:d.accession,period:d.period,filed:d.filed,url}));
  }
- const set:FilingSet={id:investor.id,cik,name:submissions.name,observed_at:new Date().toISOString(),docs:imported};
+ const set:FilingSet={id:isStandard?investor.id:`cik-${cik}`,cik,name:submissions.name,observed_at:new Date().toISOString(),docs:imported};
  const changed=JSON.stringify(previous?.docs)!==JSON.stringify(imported);
- if(previous&&changed)writeJson(path.join(runtime,"filing-backups",`${investor.id}-${Date.now()}.json`),previous);
- await persistSource(isStandard?"public":privateScope(visitor),"filing:"+investor.id,set);
- writeJson(file,set);
+ if(previous&&changed)writeJson(path.join(runtime,"filing-backups",`${isStandard?investor.id:"cik-"+cik}-${Date.now()}.json`),previous);
+ if(isStandard){await persistSource("public","filing:"+investor.id,set);writeJson(standard,set);}
+ else await writeShared(cik,set);
  return {status:changed?"Updated" as const:"Unchanged" as const,message:`${submissions.name}: ${imported.length} complete documents; latest period ${periods[0]}. Options retained as context.`};
 }
 function isoDate(date:string){const [m,d,y]=date.split("/");return `${y.length===2?"20"+y:y}-${m.padStart(2,"0")}-${d.padStart(2,"0")}`;}
@@ -145,8 +169,8 @@ export async function importCommentary(){
  writeJson(file,content);
  return {status:JSON.stringify(old?.items)===JSON.stringify(items)?"Unchanged" as const:"Updated" as const,message:`${items.length} public article titles linked. No paywalled content or holdings inference.`};
 }
-let active=false;
-let activeDone:Promise<void>|null=null;
+// One refresh per viewer at a time; different viewers run side by side through the shared import queue.
+const activeRefresh=new Map<string,Promise<void>>();
 export const stateFile=(visitor:string)=>path.join(scopePath(visitor),"refresh.json");
 export const refreshState=(visitor:string)=>readJson<RefreshState>(stateFile(visitor),{running:false,current:"Not checked yet",completed:0,total:0,results:[]});
 export function recoverInterruptedRefreshes(){
@@ -157,22 +181,21 @@ export function recoverInterruptedRefreshes(){
   if(s?.running)writeJson(file,{...s,running:false,current:"Interrupted; retry available",finishedAt:new Date().toISOString(),results:[...s.results,{id:"refresh",status:"Error",message:"Server restarted before this check finished. Existing source data was retained; refresh again."}]});
  }
 }
-export async function runRefresh(visitor:string,investors:Investor[],onlyId?:string,queue=false){
- while(active&&queue&&activeDone)await activeDone;
- if(active)throw Object.assign(Error("A source refresh is already running. Retry after it finishes."),{status:409});
- active=true;
+export async function runRefresh(visitor:string,investors:Investor[],onlyId?:string,queue=false,opts:{reuse?:boolean}={}){
+ while(queue&&activeRefresh.has(visitor))await activeRefresh.get(visitor);
+ if(activeRefresh.has(visitor))throw Object.assign(Error("A source refresh is already running. Retry after it finishes."),{status:409});
  const selected=investors.filter(i=>!i.removed&&!i.paused&&(!onlyId||i.id===onlyId));
- const tasks=selected.filter(i=>i.category==="13F").map(i=>({id:i.id,label:i.name,run:()=>importInvestor(i,visitor)}));
- if(selected.some(i=>i.id==="pelosi"||i.id==="khanna"))tasks.push({id:"congress",label:"Household disclosures",run:importCongress});
- if(selected.some(i=>i.id==="burry"))tasks.push({id:"burry",label:"Michael Burry commentary",run:importCommentary});
+ const tasks=selected.filter(i=>i.category==="13F").map(i=>({id:i.id,label:i.name,run:()=>importInvestor(i,visitor,opts)}));
+ if(selected.some(i=>i.id==="pelosi"||i.id==="khanna"))tasks.push({id:"congress",label:"Household disclosures",run:()=>enqueueImport("congress",importCongress)});
+ if(selected.some(i=>i.id==="burry"))tasks.push({id:"burry",label:"Michael Burry commentary",run:()=>enqueueImport("commentary",importCommentary)});
  const status:RefreshState={running:true,startedAt:new Date().toISOString(),current:"Starting",completed:0,total:tasks.length,results:[]};
  writeJson(stateFile(visitor),status);
- const job=(async()=>{try{
+ const job=(async()=>{await null;/* register the lock before any work, even with zero tasks */try{
   for(const t of tasks){status.current=t.label;writeJson(stateFile(visitor),status);
    try{status.results.push({id:t.id,...await t.run()});}catch(e){status.results.push({id:t.id,status:"Error",message:(e as Error).message});}
    status.completed++;writeJson(stateFile(visitor),status);
   }
- }finally{status.running=false;status.finishedAt=new Date().toISOString();status.current="Finished";writeJson(stateFile(visitor),status);active=false;}})();
- activeDone=job;
+ }finally{status.running=false;status.finishedAt=new Date().toISOString();status.current="Finished";writeJson(stateFile(visitor),status);activeRefresh.delete(visitor);}})();
+ activeRefresh.set(visitor,job);
  return {status,job};
 }

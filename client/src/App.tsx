@@ -192,10 +192,13 @@ function Dashboard() {
       queryClient.setQueryData(["/api/workspace"], data);
       setNotice("Saved to your workspace.");
     },
-    onError: () =>
-      setNotice(
-        "Could not save. Your previous settings are unchanged. Please try again.",
-      ),
+    // Show the server's reason for a refused change (e.g. the follow cap); otherwise a generic retry note.
+    onError: (e: Error) => {
+      const m = /^4\d\d: (.*)$/s.exec(e.message);
+      let reason = "";
+      try { reason = m ? String(JSON.parse(m[1]).message || "") : ""; } catch { /* not JSON */ }
+      setNotice(reason ? `${reason} Your previous settings are unchanged.` : "Could not save. Your previous settings are unchanged. Please try again.");
+    },
   });
   const state = workspace.data,
     data = research.data;
@@ -1230,6 +1233,12 @@ function Dashboard() {
                                 ? "Commentary is not a verified holdings feed. No current Scion 13F comparison is implied."
                                 : "No filing comparison imported for this name.")}
                         </p>
+                        {(c?.lastImport || c?.importError) && (
+                          <p className="import-meta" data-testid={`import-meta-${i.id}`}>
+                            {c.lastImport && `Last imported from SEC ${c.lastImport.slice(0, 10)} · ${new Set(c.filings.map((f) => f.period)).size} quarters retained`}
+                            {c.importError && ` · Latest import attempt failed (${c.importError}). Last good data kept.`}
+                          </p>
+                        )}
                         <div className="filing-links">
                           {c?.filings.map((f) => (
                             <div key={f.url} className="filing-row">

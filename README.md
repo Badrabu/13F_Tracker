@@ -49,10 +49,30 @@ Filing Watch has no accounts. Each workspace (watchlist, thresholds, bookmarks, 
 - If the sandbox is lost, recover source code plus server configuration on a new host. The Supabase owner can rotate the private backend token digest through an administrative migration if necessary; rotating it requires updating every active backend.
 - Portable JSON backup/restore covers watchlists, thresholds, bookmarks, and mutes. Source snapshots are stored separately in Supabase.
 
+## Shared filing cache and follows (v1.8)
+
+- Filings are stored once per filer and shared by every viewer.
+  - The 12 built-in funds are stored in `data/<id>.json`.
+  - Any other 13F filer is stored as `runtime/shared/filings/cik-<cik>.json`, which is backed up to Supabase as `public` / `filing:cik-<cik>`.
+  - A viewer's watchlist holds only the link (the investor's CIK), never filing data.
+- Following means adding a fund to the watchlist, or restoring one that was removed. Removing it unfollows it. A paused fund still counts as followed.
+- The follower registry (`runtime/shared/followers.json`, backed up to Supabase as `public` / `followers`) lists, for each CIK, the hashed scopes of the viewers who follow it. Raw visitor ids are never stored.
+- When nobody has followed a filer for 90 days, it goes cold. Its filings are replaced by a small marker, and its registry entry stays. Following it again re-imports it from EDGAR. The cleanup runs at server start, once a day and after follow changes, and it never contacts SEC. The built-in funds never go cold.
+- Each viewer can follow at most 50 filers, and the starter names count toward that. A change that would go past the cap is refused with a clear message.
+- Limits are set by environment variables:
+  - `FILING_WATCH_RETAINED_QUARTERS`: quarters kept per filer, default 3, maximum 8.
+  - `FILING_WATCH_FOLLOW_CAP`: default 50.
+  - `FILING_WATCH_COLD_AFTER_DAYS`: default 90.
+  - `FILING_WATCH_RUNTIME`: the runtime folder; the tests point this at a temporary folder.
+- Older copies saved separately for each viewer (before v1.8) still load, and they are never deleted. The next refresh writes the shared copy.
+- No Supabase schema change was needed: the new records use the existing `filing_watch_records` table through the existing RPC.
+- The Sources page shows each filer's last SEC import, how many quarters are kept, and the statuses Cold and Import failed.
+
 ## Source refresh
 
 - The Refresh sources button checks enabled names. It retains last-good source data on failed imports, reports errors and recovers interrupted status after a server restart.
-- Adding a valid SEC CIK starts an import; additions queue behind an active refresh. Custom datasets are visitor-scoped.
+- Adding (following) a valid SEC CIK starts an import, unless a shared copy already exists (see below). Each viewer has their own refresh lock, so different viewers can refresh at the same time.
+- All imports, for every viewer, go through one queue in `server/importQueue.ts`. At most 2 run at once, and a second request for the same CIK joins the import already running. SEC requests are paced globally at least 600 ms apart, with the same User-Agent as before.
 - `npx tsx script/refresh.ts '<visitor-id>'` uses the running server's refresh lock and that visitor's current watchlist. It defaults to the QA workspace, not the owner's workspace.
 - **The app has no scheduled refresh.** Sources update only when someone presses Refresh sources or runs `script/refresh.ts`. No cron, GitHub Action or server timer contacts EDGAR. To add one, the owner first picks a time and the visitor id whose watchlist it should use.
 - Separately from the app, the owner has Perplexity reminders: a Monday check that looks for new 13F/House PTR filings and notifies only when something is new, and a quarterly review after the 13F deadline. Neither changes app data.

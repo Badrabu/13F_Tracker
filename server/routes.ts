@@ -5,12 +5,17 @@ import { workspaceStateSchema } from "@shared/schema";
 import { loadResearch } from "./research";
 import { gzipSync } from "node:zlib";
 import { refreshState,runRefresh,cikFromUrl,writeJson,stateFile,recoverInterruptedRefreshes } from "./ingest";
-import {managedStorage,durableGet,hydrateSources} from "./durable";
+import {managedStorage,durableGet,hydrateSources,hydratePublic} from "./durable";
+import {followedCustom,syncFollows,sweepCold,followCapError,isBuiltinId} from "./follows";
 import {searchSec} from "./secSearch";
 import {resolveVisitor} from "./identity";
 const visitor=(req:Request):string=>resolveVisitor({header:req.get("X-Visitor-Id"),remoteAddress:req.socket.remoteAddress,hostname:req.hostname});
 export async function registerRoutes(httpServer:Server,app:Express):Promise<Server>{
  recoverInterruptedRefreshes();
+ // Cold sweep: clears shared filings nobody has followed for COLD_AFTER_DAYS. Runs at start, daily and after
+ // follow changes. It never contacts SEC; re-following a cold filer re-imports it.
+ const sweep=()=>hydratePublic().then(()=>sweepCold()).then(c=>{if(c.length){cache.clear();console.log(`cold sweep cleared ${c.length} shared filer(s)`);}}).catch(e=>console.error("cold sweep failed:",(e as Error).message));
+ void sweep();setInterval(sweep,864e5).unref();
  const cache=new Map<string,{at:number;json:string;gzip:Buffer}>();
  app.get("/api/research",async(req,res)=>{
    const id=visitor(req);
@@ -20,8 +25,9 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
    let payload=cache.get(key);
    if(!payload||Date.now()-payload.at>5000){
     const ws=await storage.getWorkspace(id);
+    await syncFollows(id,ws); // registers follows saved before v1.8; writes only when something changed
     const active=ws.investors.filter(i=>i.category==="13F"&&!i.removed&&!i.paused).map(i=>i.id);
-    const json=JSON.stringify(loadResearch(id,"data",{period,active}));
+    const json=JSON.stringify(loadResearch(id,"data",{period,active,custom:followedCustom(ws)}));
     payload={at:Date.now(),json,gzip:gzipSync(json)};
     if(cache.size>100)cache.clear();cache.set(key,payload);
    }
@@ -61,9 +67,17 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
    const id=visitor(req),old=await storage.getWorkspace(id);
    const added=parsed.data.investors.filter(i=>!old.investors.some(o=>o.id===i.id)&&i.category==="13F");
    if(added.some(i=>!cikFromUrl(i.url)))return res.status(400).json({message:"New institutional investors require an official SEC URL containing their CIK."});
+   const capError=followCapError(old,parsed.data);
+   if(capError)return res.status(400).json({message:capError});
+   // Restored custom filers are follows too: they reuse the shared copy, or re-import if it went cold.
+   const restored=parsed.data.investors.filter(i=>i.category==="13F"&&!i.removed&&!isBuiltinId(i.id)&&old.investors.some(o=>o.id===i.id&&o.removed));
+   await hydrateSources(id); // registry must reflect the cloud copy before it is updated
    const result=await storage.putWorkspace(id,parsed.data);
-   if(added.length)void runRefresh(id,added,undefined,true).then(({job})=>job.finally(()=>cache.clear())).catch(e=>{
-    if(!refreshState(id).running)writeJson(stateFile(id),{running:false,current:"Import needs retry",completed:0,total:added.length,finishedAt:new Date().toISOString(),results:added.map(i=>({id:i.id,status:"Error",message:(e as Error).message}))});
+   await syncFollows(id,result);
+   cache.clear();void sweep();
+   const toImport=[...added,...restored];
+   if(toImport.length)void runRefresh(id,toImport,undefined,true,{reuse:true}).then(({job})=>job.finally(()=>cache.clear())).catch(e=>{
+    if(!refreshState(id).running)writeJson(stateFile(id),{running:false,current:"Import needs retry",completed:0,total:toImport.length,finishedAt:new Date().toISOString(),results:toImport.map(i=>({id:i.id,status:"Error",message:(e as Error).message}))});
    });
    return res.json(result);
  });
