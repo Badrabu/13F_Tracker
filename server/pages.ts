@@ -2,8 +2,10 @@
 // for research: same loader, same retained quarters, same period selection. No SEC requests, no new storage.
 import type { DossierData, NameCheckData, NameCheckRow, NameSector } from "@shared/schema";
 import { tradingFlow } from "@shared/delta";
+import { changeRows, concentration, sectorMix, turnover, type DossierPairSummary } from "@shared/dossier-metrics";
 import { classify, sectorName } from "@shared/sectors";
 import { loadSets, prepareBooks, selectPeriod, cleanName, type Prepared } from "./research";
+import { deltaFor } from "./delta";
 import { sectors } from "./sectors";
 
 type Opts = { period?: string; active?: string[]; custom?: { id: string; cik: string }[] };
@@ -39,7 +41,8 @@ export function dossier(visitor: string | undefined, id: string, dataDir = "data
   const b = pick(x, selected);
   if (!b) return { ...base, compared: false, error: x.error, top: [], quarters: [], positions: 0, totalValue: 0 };
   const { current, previous } = b;
-  const top = [...current.holdings.values()].sort((a, z) => z.value - a.value).slice(0, 10).map((h) => {
+  const holdings = [...current.holdings.values()];
+  const top = [...holdings].sort((a, z) => z.value - a.value).slice(0, 10).map((h) => {
     const before = previous?.holdings.get(h.cusip);
     return {
       cusip: h.cusip, company: cleanName(h.name), securityClass: h.class, shares: h.shares, value: h.value,
@@ -48,11 +51,41 @@ export function dossier(visitor: string | undefined, id: string, dataDir = "data
       previousRank: previous?.rank.get(h.cusip),
     };
   });
-  return {
+  const conc = concentration(holdings);
+  const ctx = sectors(dataDir);
+  const delta = deltaFor(x, dataDir);
+  const history: DossierPairSummary[] = delta.pairs.map((p) => ({
+    period: p.period, previousPeriod: p.previousPeriod, filed: p.filed, url: p.url,
+    buys: p.totals.buys, sells: p.totals.sells, flow: p.totals.flow, valueChange: p.totals.valueChange, skipped: p.skipped,
+  }));
+  const pair = delta.pairs.find((p) => p.period === current.period);
+  const out: DossierData = {
     ...base, compared: b.compared, shownPeriod: current.period, previousPeriod: previous?.period,
     filed: current.base.filed, url: current.base.url, positions: current.holdings.size, totalValue: current.total, top,
     quarters: x.books!.map((q) => ({ period: q.period, filed: q.base.filed, url: q.base.url, positions: q.holdings.size, totalValue: q.total, optionLines: q.optionLines, amended: q.docs.length > 1 })),
+    concentration: conc, history,
   };
+  // A skipped pair (Ackman Q2 vs Q1) keeps the reason and does not invent turnover or a buys/sells chart.
+  if (pair?.skipped) {
+    out.pair = history.find((h) => h.period === current.period);
+    out.error = out.error || pair.skipped;
+    return out;
+  }
+  if (b.compared && pair) {
+    const { changed, held } = changeRows(pair.rows, pair.totals.valueBefore, pair.totals.valueAfter);
+    const mix = sectorMix(ctx, holdings.map((h) => ({ cusip: h.cusip, name: h.name, class: h.class, value: h.value })), pair.rows);
+    out.changes = changed;
+    out.held = held;
+    out.pair = history.find((h) => h.period === current.period);
+    out.turnover = turnover(pair.totals, current.holdings.size);
+    out.sectors = mix.sectors;
+    out.sectorCoverage = mix.coverage;
+  } else if (!b.compared) {
+    const mix = sectorMix(ctx, holdings.map((h) => ({ cusip: h.cusip, name: h.name, class: h.class, value: h.value })), []);
+    out.sectors = mix.sectors;
+    out.sectorCoverage = mix.coverage;
+  }
+  return out;
 }
 
 export const CUSIP_RE = /^[0-9A-Z]{9}$/;

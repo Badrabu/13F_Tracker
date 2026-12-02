@@ -237,3 +237,15 @@ On a desktop the entry sits in the left rail next to Crowd Check. On a phone it 
 ## v1.18 — Name Check charts
 
 Name Check (`#/names/:cusip`) keeps one page per CUSIP. Each holder row now shows implied-13F-price flow next to shares, weight, and reported value, and says "Not compared" when that filer has no pair for the quarter. A diverging chart sums that flow across the funds in view for every retained quarter pair, with the reported value change labeled "includes price movement." A line chart shows each fund's reported quarter-end share count, with the same numbers in a table. "Who changed this name" lists the funds whose share count changed, quarter by quarter. The sector line is the SIC-derived sector, or Unclassified, with the SIC when one was found. No ticker is shown. Options stay in their own section. `script/verify-namecheck.ts` checks the flow against the holdings delta.
+
+## v1.18 — Dossier charts
+
+The Dossier (`#/dossiers/:id`) stays one page per filer. When a quarter is compared it adds:
+
+- Buys vs sells from estimated trading flow, for this pair and every retained pair that isn't skipped.
+- A full "This quarter's changes" list of every new, added, trimmed, or exited share-book CUSIP, with a toggle between "Meet my thresholds" and "All share-book changes." Unchanged holdings sit in a "Held, unchanged shares" disclosure. Default sort is largest |flow|.
+- Share-book concentration: top 1, 5 and 10 weights, plus HHI (sum of squared weight fractions). Options excluded.
+- One-way share-book turnover at implied 13F prices: `0.5 × Σ|flow| / average of the two books`, with gross buys and sells. Books with more than 500 share positions get a note that high turnover can mean activity, not a single view.
+- A sector mix for this filer only, with coverage and a link to the Sector map.
+
+A skipped pair (Pershing Square Q2 vs Q1) keeps the reason and does not invent turnover or a buys-vs-sells chart. `script/verify-dossier.ts` covers concentration, turnover from flow, and that skip.
