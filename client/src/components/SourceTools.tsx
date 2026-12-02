@@ -147,7 +147,7 @@ export function BackupControls({
   return (
     <section className="rail-section">
       <h2>Backup & restore</h2>
-      <p data-testid="storage-mode">{storage.isPending?"Checking storage connection…":storage.data?.mode==="managed"?"Supabase storage active. Workspace saves and imported sources persist outside the preview sandbox. App hosting is still a private preview.":storage.error?"Storage status unavailable. Check the connection before relying on a save.":"Local preview storage. Export a backup to keep a portable copy."}</p>
+      <p data-testid="storage-mode">{storage.isPending?"Checking storage connection…":storage.data?.mode==="managed"?"Supabase storage active. Workspace saves and imported sources persist outside the preview sandbox. App hosting is still a private preview.":storage.data?.mode==="cloudflare"?"Saved on Cloudflare for this browser. Export a backup to keep a portable copy. Built-in filings are included; a new EDGAR import stays on the Node server.":storage.error?"Storage status unavailable. Check the connection before relying on a save.":"Local preview storage. Export a backup to keep a portable copy."}</p>
       <p>
         Export your watchlist, thresholds, bookmarks and mutes. This is a
         portable backup, not permanent hosting or a backup of source filings.

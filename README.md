@@ -26,6 +26,18 @@ The workflow has no schedule and never contacts SEC EDGAR.
 
 Deploy `dist/public` while the backend listens on port 5000. The preview host resolves `__PORT_5000__` and supplies `X-Visitor-Id`; visitor identity must not be accepted from arbitrary untrusted clients on a separately hosted server.
 
+## Cloudflare
+
+The same desk can run on Cloudflare Workers. `npm run deploy:cf` builds the page, precomputes the built-in 13F filings, and deploys a Worker that serves both. Each browser's watchlist, thresholds, bookmarks and mutes live in a Durable Object. Supabase is not required for this copy, and the twelve starter funds are in the deploy.
+
+```sh
+npm ci
+npx wrangler login
+npm run deploy:cf
+```
+
+`npm run dev:cf` builds the same bundle and serves it locally. A filer that is not in the starter set is not imported from EDGAR here; that import stays on the Node server. Congress disclosures and commentary are not in this bundle unless those files were already in `runtime/` at build time. Put Cloudflare Access in front, or keep the workers.dev subdomain private, if the watchlist should not be on the open internet. The filing figures themselves are public SEC data.
+
 ## Workspace identity (X-Visitor-Id)
 
 Filing Watch has no accounts. Each workspace (watchlist, thresholds, bookmarks, mutes, custom imports) is keyed by the `X-Visitor-Id` request header, hashed with SHA-256 before it touches disk or Supabase. Rules live in `server/identity.ts`:

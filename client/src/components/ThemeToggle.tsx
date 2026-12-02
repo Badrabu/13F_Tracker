@@ -50,6 +50,7 @@ export function ThemeToggle() {
       className="theme-toggle"
       data-testid="theme-toggle"
       aria-pressed={dark}
+      aria-label={dark ? "Switch to Ledger Light" : "Switch to the dark desk"}
       onClick={() => {
         const next: DeskTheme = dark ? "light" : "dark";
         try {
