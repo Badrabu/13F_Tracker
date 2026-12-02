@@ -252,7 +252,7 @@ A skipped pair (Pershing Square Q2 vs Q1) keeps the reason and does not invent t
 
 ## v1.18 — Reconciliation
 
-`script/verify-reconcile.ts` checks that Dossier, Sector map and Name Check totals match the holdings delta and the share books: valueBefore / valueAfter, net flow, turnover from flow (not value change), Floor sector-map flow including Unclassified, Name Check CUSIP flow, and a price-up / unchanged-shares fixture that stays at flow 0 everywhere. It also scans the new pages for live / real-time / smart-money wording and confirms verify scripts do not fetch EDGAR or OpenFIGI.
+`script/verify-reconcile.ts` checks that Dossier, Sector map and Name Check totals match the holdings delta and the share books: valueBefore / valueAfter, net flow, turnover from flow (not value change), Floor sector-map flow including Unclassified, Name Check CUSIP flow, and a price-up / unchanged-shares fixture that stays at flow 0 everywhere. It also scans the new pages for banned marketing wording and confirms verify scripts do not fetch EDGAR or OpenFIGI.
 
 ### Remaining gaps
 
