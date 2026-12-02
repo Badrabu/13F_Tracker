@@ -6,8 +6,7 @@ import { serveStatic } from "./static";
 import { createServer } from "node:http";
 
 const app = express();
-export const httpServer = createServer(app);
-export const port = parseInt(process.env.PORT || "5000", 10);
+const httpServer = createServer(app);
 
 declare module "http" {
   interface IncomingMessage {
@@ -59,7 +58,7 @@ app.use((req, res, next) => {
   next();
 });
 
-export async function boot() {
+(async () => {
   await registerRoutes(httpServer, app);
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
@@ -87,21 +86,19 @@ export async function boot() {
     await setupVite(httpServer, app);
   }
 
-}
-
-// Node (`npm start`, `npm run dev`) listens here. The Cloudflare bundle sets
-// FILING_WATCH_NO_LISTEN and exports the server through cloudflare:node instead.
-if (process.env.FILING_WATCH_NO_LISTEN !== "1") {
-  boot().then(() => {
-    httpServer.listen(
-      {
-        port,
-        host: "0.0.0.0",
-        reusePort: true,
-      },
-      () => {
-        log(`serving on port ${port}`);
-      },
-    );
-  });
-}
+  // ALWAYS serve the app on the port specified in the environment variable PORT
+  // Other ports are firewalled. Default to 5000 if not specified.
+  // this serves both the API and the client.
+  // It is the only port that is not firewalled.
+  const port = parseInt(process.env.PORT || "5000", 10);
+  httpServer.listen(
+    {
+      port,
+      host: "0.0.0.0",
+      reusePort: true,
+    },
+    () => {
+      log(`serving on port ${port}`);
+    },
+  );
+})();

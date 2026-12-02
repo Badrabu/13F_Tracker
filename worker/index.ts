@@ -1,0 +1,192 @@
+// Cloudflare Worker for the Filing Watch desk.
+// Read APIs are precomputed into dist/public/cf by script/build-cloudflare.ts.
+// Each browser gets its own watchlist in a Durable Object. Built-in filings need no Supabase.
+import { DurableObject } from "cloudflare:workers";
+import { workspaceStateSchema, type RefreshState, type WorkspaceState } from "../shared/schema";
+import { cikFromUrl, isBuiltin } from "../shared/follows";
+import { initialState } from "../shared/seed";
+import { searchSec } from "../server/secSearch";
+
+interface Env {
+  ASSETS: Fetcher;
+  WORKSPACE: DurableObjectNamespace<WorkspaceStore>;
+}
+
+const FOLLOW_CAP = 50;
+const IDLE: RefreshState = { running: false, current: "Idle", completed: 0, total: 0, results: [] };
+const PERIOD = /^\d{4}-\d{2}-\d{2}$/;
+const FILER = /^[a-zA-Z0-9_-]{1,80}$/;
+const CUSIP = /^[0-9A-Z]{9}$/;
+const COOKIE = "fw_visitor";
+
+export class WorkspaceStore extends DurableObject<Env> {
+  async getWorkspace(): Promise<WorkspaceState> {
+    return (await this.ctx.storage.get<WorkspaceState>("ws")) || structuredClone(initialState);
+  }
+  async putWorkspace(value: WorkspaceState): Promise<WorkspaceState> {
+    await this.ctx.storage.put("ws", value);
+    return value;
+  }
+  async getRefresh(): Promise<RefreshState> {
+    return (await this.ctx.storage.get<RefreshState>("refresh")) || IDLE;
+  }
+  async putRefresh(value: RefreshState): Promise<RefreshState> {
+    await this.ctx.storage.put("refresh", value);
+    return value;
+  }
+}
+
+const followCapError = (before: WorkspaceState, after: WorkspaceState) => {
+  const count = (ws: WorkspaceState) => ws.investors.filter((i) => !i.removed).length;
+  const n = count(after);
+  if (n <= FOLLOW_CAP || n <= count(before)) return null;
+  return `You can follow up to ${FOLLOW_CAP} filers. You're at the limit, so remove one before adding another.`;
+};
+
+const json = (body: unknown, status = 200, headers?: Headers) => {
+  const h = headers || new Headers();
+  h.set("content-type", "application/json; charset=utf-8");
+  if (!h.has("cache-control")) h.set("cache-control", "private, no-store");
+  return new Response(JSON.stringify(body), { status, headers: h });
+};
+
+const fail = (status: number, message: string, headers?: Headers) => json({ message }, status, headers);
+
+function visitor(request: Request): { id: string; headers: Headers } {
+  const headers = new Headers();
+  const raw = request.headers.get("cookie") || "";
+  const found = raw.split(";").map((p) => p.trim()).find((p) => p.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1) || "";
+  if (/^[a-f0-9]{32}$/.test(found)) return { id: found, headers };
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  const id = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
+  headers.set("set-cookie", `${COOKIE}=${id}; HttpOnly; Path=/; SameSite=Lax; Max-Age=31536000${secure}`);
+  return { id, headers };
+}
+
+type Meta = { defaultPeriod: string; periods: string[]; filers: string[] };
+let metaCache: Meta | undefined;
+
+async function meta(request: Request, env: Env): Promise<Meta> {
+  if (metaCache) return metaCache;
+  const res = await env.ASSETS.fetch(new URL("/cf/meta.json", request.url));
+  if (!res.ok) throw Object.assign(new Error("Filing data is not built."), { status: 503 });
+  metaCache = await res.json() as Meta;
+  return metaCache;
+}
+
+function periodOf(url: URL, built: Meta) {
+  const asked = url.searchParams.get("period") || "";
+  return PERIOD.test(asked) && built.periods.includes(asked) ? asked : built.defaultPeriod;
+}
+
+async function research(request: Request, env: Env, built: Meta) {
+  const period = periodOf(new URL(request.url), built);
+  const name = period === built.defaultPeriod && !new URL(request.url).searchParams.get("period")
+    ? "research-default.json"
+    : `research-${period}.json`;
+  const asset = await env.ASSETS.fetch(new URL(`/cf/${name}`, request.url));
+  if (!asset.ok) return fail(404, "That quarter is not in the built-in filings.");
+  const headers = new Headers({ "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" });
+  return new Response(asset.body, { headers });
+}
+
+const searchGate = new Map<string, number>();
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith("/api/") && url.pathname !== "/api") return env.ASSETS.fetch(request);
+    const { id, headers } = visitor(request);
+    try {
+      if (request.method === "GET" && url.pathname === "/api/storage") return json({ mode: "cloudflare" }, 200, headers);
+      const store = env.WORKSPACE.get(env.WORKSPACE.idFromName(id));
+      if (request.method === "GET" && url.pathname === "/api/workspace") return json(await store.getWorkspace(), 200, headers);
+      if (request.method === "GET" && url.pathname === "/api/refresh") return json(await store.getRefresh(), 200, headers);
+      if (request.method === "GET" && url.pathname === "/api/backup") {
+        headers.set("content-disposition", "attachment; filename=\"filing-watch-workspace.json\"");
+        return json({ format: "filing-watch-workspace-v1", exportedAt: new Date().toISOString(), workspace: await store.getWorkspace() }, 200, headers);
+      }
+      const built = await meta(request, env);
+      if (request.method === "GET" && url.pathname === "/api/research") {
+        const res = await research(request, env, built);
+        headers.forEach((v, k) => res.headers.set(k, v));
+        return res;
+      }
+      const dossierId = url.pathname.match(/^\/api\/dossier\/([^/]+)$/);
+      if (request.method === "GET" && dossierId) {
+        const fid = decodeURIComponent(dossierId[1] || "");
+        if (!FILER.test(fid)) return fail(400, "Invalid filer.", headers);
+        const period = periodOf(url, built);
+        const asset = await env.ASSETS.fetch(new URL(`/cf/dossier/${fid}/${period}.json`, request.url));
+        if (!asset.ok) return fail(404, "That filer isn't on your desk or The Floor.", headers);
+        headers.set("content-type", "application/json; charset=utf-8");
+        headers.set("cache-control", "public, max-age=300");
+        return new Response(asset.body, { headers });
+      }
+      const nameId = url.pathname.match(/^\/api\/name\/([^/]+)$/);
+      if (request.method === "GET" && nameId) {
+        const cusip = decodeURIComponent(nameId[1] || "").toUpperCase();
+        if (!CUSIP.test(cusip)) return fail(400, "A CUSIP is 9 letters and digits.", headers);
+        const period = periodOf(url, built);
+        const asset = await env.ASSETS.fetch(new URL(`/cf/name/${period}/${cusip.slice(0, 2)}.json`, request.url));
+        const shard = asset.ok ? await asset.json() as Record<string, unknown> : {};
+        const page = shard[cusip] || { cusip, company: "", securityClass: "", period, rows: [], related: [] };
+        headers.set("cache-control", "public, max-age=300");
+        return json(page, 200, headers);
+      }
+      if (request.method === "GET" && url.pathname === "/api/sec-search") {
+        const q = url.searchParams.get("q") || "";
+        if (q.length > 120) return fail(400, "Search is too long.", headers);
+        const now = Date.now();
+        if (now - (searchGate.get(id) || 0) < 500) return fail(429, "Searching too quickly. Pause a moment and try again.", headers);
+        searchGate.set(id, now);
+        if (searchGate.size > 500) searchGate.clear();
+        try {
+          return json({ results: await searchSec(q) }, 200, headers);
+        } catch (e) {
+          const err = e as Error & { status?: number };
+          return fail(err.status || 502, err.message || "SEC search failed.", headers);
+        }
+      }
+      if (request.method === "POST" && url.pathname === "/api/refresh") {
+        const body = await request.json().catch(() => ({})) as { investorId?: unknown };
+        const only = body?.investorId;
+        if (only !== undefined && typeof only !== "string") return fail(400, "Invalid investor", headers);
+        const ws = await store.getWorkspace();
+        if (only && !ws.investors.some((i) => i.id === only && !i.removed)) return fail(404, "Investor is not on your watchlist", headers);
+        const targets = ws.investors.filter((i) => !i.removed && (!only || i.id === only));
+        const state: RefreshState = {
+          running: false,
+          current: "Finished",
+          finishedAt: new Date().toISOString(),
+          completed: targets.length,
+          total: targets.length,
+          results: targets.map((i) => {
+            if (i.category === "13F" && (isBuiltin(i.id) || built.filers.includes(i.id))) return { id: i.id, status: "Unchanged" as const, message: "Already in the shared starter set; no SEC request needed." };
+            if (i.category !== "13F") return { id: i.id, status: "Unchanged" as const, message: "This Cloudflare copy serves the built-in 13F filings. Congress and commentary imports stay on the Node server." };
+            return { id: i.id, status: "Error" as const, message: "This Cloudflare copy serves the built-in filings. Importing another filer from EDGAR stays on the Node server." };
+          }),
+        };
+        return json(await store.putRefresh(state), 202, headers);
+      }
+      if (request.method === "PUT" && url.pathname === "/api/workspace") {
+        const parsed = workspaceStateSchema.safeParse(await request.json().catch(() => null));
+        if (!parsed.success) return fail(400, "Invalid workspace settings. Check names, HTTPS source links and numeric thresholds.", headers);
+        if (new Set(parsed.data.investors.map((i) => i.id)).size !== parsed.data.investors.length) return fail(400, "Duplicate investor IDs are not allowed.", headers);
+        const old = await store.getWorkspace();
+        const added = parsed.data.investors.filter((i) => !old.investors.some((o) => o.id === i.id) && i.category === "13F");
+        if (added.some((i) => !cikFromUrl(i.url))) return fail(400, "New institutional investors require an official SEC URL containing their CIK.", headers);
+        const capError = followCapError(old, parsed.data);
+        if (capError) return fail(400, capError, headers);
+        return json(await store.putWorkspace(parsed.data), 200, headers);
+      }
+      return fail(404, "Not found.", headers);
+    } catch (e) {
+      const err = e as Error & { status?: number };
+      const status = err.status || 500;
+      return fail(status, status === 500 ? "Internal Server Error" : err.message || "Request failed", headers);
+    }
+  },
+};

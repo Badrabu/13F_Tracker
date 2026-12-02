@@ -57,22 +57,6 @@ async function buildAll() {
     external: externals,
     logLevel: "info",
   });
-
-  // Module worker for `wrangler deploy`. Same server, with a default export.
-  await esbuild({
-    entryPoints: ["server/cloudflare.ts"],
-    platform: "node",
-    bundle: true,
-    format: "esm",
-    outfile: "dist/index.mjs",
-    define: {
-      "process.env.NODE_ENV": '"production"',
-      "process.env.FILING_WATCH_NO_LISTEN": '"1"',
-    },
-    minify: true,
-    external: ["cloudflare:node", ...externals],
-    logLevel: "info",
-  });
 }
 
 buildAll().catch((err) => {

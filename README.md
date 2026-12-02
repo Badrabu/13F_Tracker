@@ -26,6 +26,10 @@ The workflow has no schedule and never contacts SEC EDGAR.
 
 Deploy `dist/public` while the backend listens on port 5000. The preview host resolves `__PORT_5000__` and supplies `X-Visitor-Id`; visitor identity must not be accepted from arbitrary untrusted clients on a separately hosted server.
 
+## Cloudflare
+
+`wrangler.jsonc` deploys `worker/index.ts`, not the Express server. Express and SQLite do not start inside a Worker. Build with `npm run build`, then deploy with `npx wrangler deploy`. Wrangler first runs `script/build-cloudflare.ts`, which precomputes the starter 13F filings into `dist/public/cf`. Each browser's watchlist, thresholds, bookmarks and mutes are stored in a Durable Object. Supabase is not used. A filer outside the starter set is not imported from EDGAR on this host, and Congress disclosures and commentary are not included. `npm run dev:cf` serves the same Worker locally.
+
 ## Workspace identity (X-Visitor-Id)
 
 Filing Watch has no accounts. Each workspace (watchlist, thresholds, bookmarks, mutes, custom imports) is keyed by the `X-Visitor-Id` request header, hashed with SHA-256 before it touches disk or Supabase. Rules live in `server/identity.ts`:
