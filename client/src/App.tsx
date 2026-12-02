@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   QueryClientProvider,
   useMutation,
@@ -72,6 +72,7 @@ import {
 import { OptionsView, ExposureLine } from "./components/OptionsView";
 import { DossierView, NameCheckView } from "./components/Pages";
 import { HotTape } from "./components/HotTape";
+import { EvidenceSurface, useDesktopEvidence } from "./components/EvidenceSurface";
 import { MobileNav, useMobileNavigation } from "./components/MobileNav";
 import { hotTape } from "@shared/tape";
 
@@ -183,6 +184,39 @@ function Dashboard() {
   const [sort, setSort] = useState("relevance");
   const [limit, setLimit] = useState(25);
   const [selected, setSelected] = useState<Move | null>(null);
+  const desktopEvidence = useDesktopEvidence();
+  const origin = useRef<HTMLElement | null>(null);
+  const anchor = useRef<number | null>(null);
+  const returnFocus = useRef(false);
+  function openEvidence(m: Move, el: HTMLElement) {
+    anchor.current = desktopEvidence ? el.getBoundingClientRect().top : null;
+    origin.current = el;
+    setSelected(m);
+  }
+  function closeEvidence() {
+    const el = origin.current;
+    anchor.current = desktopEvidence && el?.isConnected ? el.getBoundingClientRect().top : null;
+    returnFocus.current = true;
+    setSelected(null);
+  }
+  useLayoutEffect(() => {
+    const el = origin.current;
+    if (anchor.current !== null && el?.isConnected) window.scrollBy(0, el.getBoundingClientRect().top - anchor.current);
+    anchor.current = null;
+    if (!selected) {
+      if (returnFocus.current) (el?.isConnected ? el : document.getElementById("main"))?.focus({preventScroll:true});
+      returnFocus.current = false;
+      return;
+    }
+    if (!desktopEvidence || !el) return;
+    el.setAttribute("aria-current","true");
+    const row = el.closest(".move-card,.overlap-row,li");
+    row?.setAttribute("data-evidence-selected","");
+    return () => {el.removeAttribute("aria-current"); row?.removeAttribute("data-evidence-selected");};
+  }, [selected, desktopEvidence]);
+  useLayoutEffect(() => {
+    if (selected && !origin.current?.isConnected) setSelected(null);
+  });
   const [addOpen, setAddOpen] = useState(false);
   const [removeId, setRemoveId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -196,6 +230,7 @@ function Dashboard() {
   },[view]);
   const workspace = useQuery<WorkspaceState>({ queryKey: ["/api/workspace"] });
   const [period, setPeriod] = useState(initialRoute.period || "");
+  useLayoutEffect(() => { setSelected(null); }, [view, target, period, scope, investorFilter, category]);
   // Same cache entry SourceRefresh polls; read here for the Follow button's Loading / Failed states.
   const refreshStatus = useQuery<RefreshState>({ queryKey: ["/api/refresh"] });
   const research = useQuery<ResearchData>({
@@ -412,7 +447,7 @@ function Dashboard() {
   function muteSecurity(m: Move) {
     if (state) {
       save({ ...state, mutedSecurities: [...state.mutedSecurities, m.cusip] });
-      setSelected(null);
+      closeEvidence();
     }
   }
   /** Follow button state. pendingKey lets a search result show Loading before its watchlist entry exists. */
@@ -533,7 +568,7 @@ function Dashboard() {
     ["Preferences", SlidersHorizontal],
   ] as const;
   return (
-    <div className="app-shell">
+    <div className={`app-shell${desktopEvidence && selected ? " inspecting-move" : ""}`}>
       <a
         href="#main"
         className="skip-link"
@@ -987,7 +1022,7 @@ function Dashboard() {
                           <button
                             className="move-open"
                             data-testid={`open-${m.id}`}
-                            onClick={() => setSelected(m)}
+                            onClick={e => openEvidence(m,e.currentTarget)}
                           >
                             <div>
                               <h2>{m.company}</h2>
@@ -1036,7 +1071,7 @@ function Dashboard() {
                             )}
                             <button
                               data-testid={`detail-${m.id}`}
-                              onClick={() => setSelected(m)}
+                              onClick={e => openEvidence(m,e.currentTarget)}
                             >
                               View evidence
                               <ArrowRight size={14} />
@@ -1392,7 +1427,7 @@ function Dashboard() {
                           className="overlap-row"
                           key={m.id}
                           data-testid={`overlap-move-${m.id}`}
-                          onClick={() => setSelected(m)}
+                          onClick={e => openEvidence(m,e.currentTarget)}
                         >
                           <span>
                             {shortName(investorMap[m.investorId].name)}
@@ -1452,7 +1487,7 @@ function Dashboard() {
               investor={investorMap[target]}
               coverage={data.coverage.find((c) => c.investorId === target)}
               book={data.options?.find((b) => b.investorId === target)}
-              onOpenMove={setSelected}
+              onOpenMove={openEvidence}
               onOpenName={openName}
               onMoves={() => openFiler(target)}
               onOptions={() => navigate("Options")}
@@ -1476,7 +1511,7 @@ function Dashboard() {
                 investorMap={investorMap}
                 onOpenDossier={openDossier}
                 onOpenName={openName}
-                onOpenMove={setSelected}
+                onOpenMove={openEvidence}
               />
             </>
           )}
@@ -1679,15 +1714,8 @@ function Dashboard() {
           </footer>
         </main>
       </div>
-      <Dialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
-        <DialogContent className="evidence-dialog">
-          {selected && (
-            <>
-              <DialogTitle>{selected.company}</DialogTitle>
-              <DialogDescription>
-                {investorMap[selected.investorId]?.name} ·{" "}
-                {selected.securityClass} · CUSIP {selected.cusip}
-              </DialogDescription>
+      {selected && <EvidenceSurface desktop={desktopEvidence} close={closeEvidence} selection={selected.id} title={selected.company}
+        description={`${investorMap[selected.investorId]?.name || selected.investorId} · ${selected.securityClass} · CUSIP ${selected.cusip}`}>
               <div className="dialog-pages">
                 <button type="button" className="link-button" data-testid="detail-name-check" onClick={() => openName(selected.cusip)}>
                   Name Check: who else holds this <ArrowRight size={14} />
@@ -1804,10 +1832,7 @@ function Dashboard() {
                   Mute security
                 </button>
               </div>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      </EvidenceSurface>}
       <InvestorForm
         open={addOpen}
         onOpenChange={setAddOpen}

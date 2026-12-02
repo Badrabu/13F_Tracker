@@ -159,3 +159,8 @@ A strip at the top of The Moves listing the 8 securities moved by the most funds
 ## v1.14: Phone navigation
 
 On screens up to 700px wide, a fixed bar links to Moves, Crowd, Options and Watchlist. More opens Congress Disclosures, The Fine Print and Preferences. The Congress shortcut (`#/congress`) opens the all-investor disclosure feed, not a 13F share feed. Supported pages retain the selected quarter and desk/floor scope. The sidebar stays in use above 700px. This navigation needs no new stored data or API.
+## v1.15: Desktop filing evidence
+
+At 1200px and wider, opening a move in The Moves, Crowd Check, a Dossier or Name Check shows its evidence in a non-modal right panel. Select another move to compare it without closing the list. Escape or Close returns focus to the originating control when it is still present. Narrower screens keep the evidence dialog; resizing with a move open changes its presentation, not its evidence.
+
+The two layouts use the same share counts, labels, option context, sources and actions. No changes to the backend, durable storage, filing calculations or feeds.

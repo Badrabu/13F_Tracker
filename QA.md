@@ -264,3 +264,8 @@ The same Filing Watch app asset was updated, not replaced with a new app. In a f
 ## v1.14: Phone navigation
 
 `node script/qa-item14.mjs` tests the five labels and all destinations at 375px, minimum touch-target height, current indicators, Escape and focus return, Congress reload, quarter persistence, back/forward, bottom clearance, and the 700/701px breakpoint. It also checks for overflow and duplicate primary navigation at 768px and 1280px. The test is included in `npm run qa:pages`; set `QA_SHOTS=docs/v1.14` to capture screenshots.
+## v1.15: Desktop filing evidence
+
+`script/qa-item15.mjs` exercises the four move-evidence entry points, the filer-filtered feed, keyboard opening/closing and focus return, switching entries, list position, source links, navigation, quarter changes, and responsive parity at 375, 768, 1199, 1200, 1280 and 1440px. The test compares history, dates, source URLs, share counts, caveats and tags across the breakpoint. It runs in `qa:pages`; `QA_SHOTS=docs/v1.15` saves review screenshots.
+
+With `QA_LOCAL_PORT` pointing to an isolated local-mode server, the test also checks a large reduction, a full share exit with calls still reported, and save/unsave/mute. It refuses to run these write checks against managed storage.

@@ -52,7 +52,7 @@ export function Sparkline({ points, testId }: { points: { period: string; shares
 
 export function DossierView({ d, loading, failed, data, state, investor, coverage, book, onOpenMove, onOpenName, onMoves, onOptions }: {
   d?: DossierData; loading: boolean; failed?: string; data: ResearchData; state?: WorkspaceState; investor?: Investor; coverage?: Coverage; book?: OptionBook;
-  onOpenMove: (m: Move) => void; onOpenName: (cusip: string) => void; onMoves: () => void; onOptions: () => void;
+  onOpenMove: (m: Move, el: HTMLElement) => void; onOpenName: (cusip: string) => void; onMoves: () => void; onOptions: () => void;
 }) {
   if (loading && !d) return <Skeleton label="Loading this filer's holdings" />;
   if (failed && !d) return <Problem testId="dossier-missing" title="No Dossier for this filer" text={failed} />;
@@ -122,7 +122,7 @@ export function DossierView({ d, loading, failed, data, state, investor, coverag
               {moves.slice(0, 12).map((m) => (
                 <li key={m.id}>
                   <span className={`tag ${["Addition", "New position"].includes(m.kind) ? "up" : "down"}`} title={m.label || m.kind}>{moveTag(m).text}</span>
-                  <button type="button" className="link-button" onClick={() => onOpenMove(m)} data-testid={`dmove-${m.id}`}>{m.company}</button>
+                  <button type="button" className="link-button" onClick={e => onOpenMove(m,e.currentTarget)} data-testid={`dmove-${m.id}`}>{m.company}</button>
                   <small>{num(m.previous)} → {num(m.current)} sh · weight {pct(m.weightBefore)} → {pct(m.weightAfter)}</small>
                 </li>
               ))}
@@ -165,7 +165,7 @@ export function DossierView({ d, loading, failed, data, state, investor, coverag
 export function NameCheckView({ n, loading, failed, data, state, scopedMap, investorMap, onOpenDossier, onOpenName, onOpenMove }: {
   n?: NameCheckData; loading: boolean; failed?: string; data: ResearchData; state?: WorkspaceState;
   scopedMap: Record<string, Investor>; investorMap: Record<string, Investor>;
-  onOpenDossier: (id: string) => void; onOpenName: (cusip: string) => void; onOpenMove: (m: Move) => void;
+  onOpenDossier: (id: string) => void; onOpenName: (cusip: string) => void; onOpenMove: (m: Move, el: HTMLElement) => void;
 }) {
   if (loading && !n) return <Skeleton label="Checking who holds this security" />;
   if (failed && !n) return <Problem testId="name-missing" title="Can't check this name" text={failed} />;
@@ -228,7 +228,7 @@ export function NameCheckView({ n, loading, failed, data, state, scopedMap, inve
               <Sparkline points={r.history} testId={`spark-${r.investorId}`} />
               <div className="ne-links">
                 <Out url={r.url}>13F filing</Out>
-                {move && <button type="button" className="link-button" onClick={() => onOpenMove(move)} data-testid={`ne-evidence-${r.investorId}`}>View evidence</button>}
+                {move && <button type="button" className="link-button" onClick={e => onOpenMove(move,e.currentTarget)} data-testid={`ne-evidence-${r.investorId}`}>View evidence</button>}
               </div>
             </li>
           ))}
