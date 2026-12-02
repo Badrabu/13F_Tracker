@@ -28,15 +28,7 @@ Deploy `dist/public` while the backend listens on port 5000. The preview host re
 
 ## Cloudflare
 
-The same desk can run on Cloudflare Workers. `npm run deploy:cf` builds the page, precomputes the built-in 13F filings, and deploys a Worker that serves both. Each browser's watchlist, thresholds, bookmarks and mutes live in a Durable Object. Supabase is not required for this copy, and the twelve starter funds are in the deploy.
-
-```sh
-npm ci
-npx wrangler login
-npm run deploy:cf
-```
-
-`npm run dev:cf` builds the same bundle and serves it locally. A filer that is not in the starter set is not imported from EDGAR here; that import stays on the Node server. Congress disclosures and commentary are not in this bundle unless those files were already in `runtime/` at build time. Put Cloudflare Access in front, or keep the workers.dev subdomain private, if the watchlist should not be on the open internet. The filing figures themselves are public SEC data.
+`wrangler.jsonc` deploys `worker/index.ts`, not the Express server. Express and SQLite do not start inside a Worker. Build with `npm run build`, then deploy with `npx wrangler deploy`. Wrangler first runs `script/build-cloudflare.ts`, which precomputes the starter 13F filings into `dist/public/cf`. Each browser's watchlist, thresholds, bookmarks and mutes are stored in a Durable Object. Supabase is not used. A filer outside the starter set is not imported from EDGAR on this host, and Congress disclosures and commentary are not included. `npm run dev:cf` serves the same Worker locally. Put Cloudflare Access in front if the watchlist should not be on the open internet; the filing figures themselves are public SEC data.
 
 ## Workspace identity (X-Visitor-Id)
 

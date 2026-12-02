@@ -1,8 +1,11 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "filing-watch",
+  "name": "13f-tracker",
   "main": "worker/index.ts",
-  "compatibility_date": "2026-12-01",
+  "compatibility_date": "2026-11-29",
+  "compatibility_flags": ["nodejs_compat"],
+  // Runs before every `wrangler deploy` / `wrangler dev`, after `npm run build` has written dist/public.
+  "build": { "command": "npx tsx script/build-cloudflare.ts" },
   "assets": {
     "directory": "./dist/public",
     "binding": "ASSETS",
@@ -12,5 +15,6 @@
   "durable_objects": {
     "bindings": [{ "name": "WORKSPACE", "class_name": "WorkspaceStore" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WorkspaceStore"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WorkspaceStore"] }],
+  "observability": { "enabled": true }
 }
