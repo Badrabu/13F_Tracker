@@ -191,7 +191,7 @@ export function HeatGrid({ rows, cols, cells, onSelect, testId }: {
       {cols.map((c) => <span key={c.key} className="heat-col" aria-hidden="true">{c.label}</span>)}
       {rows.map((r) => (
         <div key={r.key} className="heat-line">
-          {onSelect ? <button type="button" className="heat-row link-button" onClick={() => onSelect(r.key)}>{r.label}</button> : <span className="heat-row">{r.label}</span>}
+          {onSelect ? <button type="button" className="heat-label link-button" onClick={() => onSelect(r.key)}>{r.label}</button> : <span className="heat-label">{r.label}</span>}
           {cols.map((c) => {
             const v = at.get(`${r.key}|${c.key}`);
             const lvl = v === undefined ? 0 : heatLevel(v, max);

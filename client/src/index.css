@@ -310,7 +310,7 @@ button.dbar:hover,.dbar.selected{background:var(--surface-2)}
 .heat-grid{display:grid;grid-template-columns:minmax(140px,1.2fr) repeat(var(--heat-cols),minmax(0,1fr));gap:4px;font-size:var(--text-xs)}
 .heat-line{display:contents}
 .heat-col{color:var(--text-muted);font-weight:600;text-align:center;align-self:end}
-.heat-row{align-self:center;font-size:var(--text-sm);font-weight:600;color:var(--ink);min-height:44px;display:flex;align-items:center}
+.heat-label{align-self:center;font-size:var(--text-sm);font-weight:600;color:var(--ink);min-height:44px;display:flex;align-items:center}
 .heat-cell{position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:4px;font-family:var(--font-mono);color:var(--ink);background:var(--surface-2)}
 .heat-cell-col{display:none}
 .heat-cell:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
@@ -325,7 +325,7 @@ button.dbar:hover,.dbar.selected{background:var(--surface-2)}
  .heat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .heat-corner,.heat-col{display:none}
  .heat-line{display:grid;grid-column:1/-1;grid-template-columns:repeat(min(var(--heat-cols),3),minmax(0,1fr));gap:4px;padding:var(--space-2) 0;border-top:1px solid var(--line-soft)}
- .heat-line .heat-row{grid-column:1/-1;min-height:32px}
+ .heat-line .heat-label{grid-column:1/-1;min-height:32px}
  .heat-cell{flex-direction:column;padding:var(--space-1)}
  .heat-cell-col{display:block;font-family:var(--font-body);color:var(--ink);font-weight:400}
 }
