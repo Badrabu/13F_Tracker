@@ -269,3 +269,6 @@ The same Filing Watch app asset was updated, not replaced with a new app. In a f
 `script/qa-item15.mjs` exercises the four move-evidence entry points, the filer-filtered feed, keyboard opening/closing and focus return, switching entries, list position, source links, navigation, quarter changes, and responsive parity at 375, 768, 1199, 1200, 1280 and 1440px. The test compares history, dates, source URLs, share counts, caveats and tags across the breakpoint. It runs in `qa:pages`; `QA_SHOTS=docs/v1.15` saves review screenshots.
 
 With `QA_LOCAL_PORT` pointing to an isolated local-mode server, the test also checks a large reduction, a full share exit with calls still reported, and save/unsave/mute. It refuses to run these write checks against managed storage.
+## v1.16: Dossiers directory
+
+`script/qa-item16.mjs` tests desktop sidebar and mobile More navigation, alphabetical 13F-only results, firm/manager/CIK searches, empty states, quarter and history restoration, the evidence panel/dialog, and overflow at 375/768/1280px. It checks that browsing sends no individual Dossier requests, writes or SEC requests. Isolated browser fixtures cover paused, muted, removed, private custom, loading and failed filers; existing server verification checks private Dossier access across visitors. Use `QA_SHOTS=docs/v1.16` to capture review screenshots.

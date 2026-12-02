@@ -13,7 +13,7 @@
     "verify:cloud": "tsx script/verify-fixes.ts && tsx script/verify-durable.ts",
     "qa:browser": "node script/qa-item2.mjs && node script/qa-item3.mjs && node script/qa-item4.mjs && node script/qa-item7.mjs",
     "qa:desk": "node script/qa-item9.mjs",
-    "qa:pages": "node script/qa-item12.mjs && node script/qa-item13.mjs && node script/qa-item14.mjs && node script/qa-item15.mjs"
+    "qa:pages": "node script/qa-item12.mjs && node script/qa-item13.mjs && node script/qa-item14.mjs && node script/qa-item15.mjs && node script/qa-item16.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

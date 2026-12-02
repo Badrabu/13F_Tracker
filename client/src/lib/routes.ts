@@ -7,16 +7,17 @@ export const VIEW_SLUGS: Record<string, string> = {
   "Cross-investor": "cross-investor",
   Options: "options",
   Watchlist: "watchlist",
+  Dossiers: "dossiers",
   Sources: "sources",
   Preferences: "preferences",
 };
 /** Views that can show My Desk (default) or The Floor: #/changes?scope=floor */
-export const SCOPE_VIEWS = ["Changes", "Cross-investor", "Options", "Name Check"];
+export const SCOPE_VIEWS = ["Changes", "Cross-investor", "Options", "Name Check", "Dossiers"];
 /** Pages for one filer or one security; their id is in Route.target. */
 export const PAGE_SLUGS: Record<string, string> = { Dossier: "dossiers", "Name Check": "names" };
 export type Scope = "desk" | "floor";
 /** Views whose content depends on the selected quarter. */
-export const QUARTER_VIEWS = ["Changes", "Cross-investor", "Options", "Sources", "Dossier", "Name Check"];
+export const QUARTER_VIEWS = ["Changes", "Cross-investor", "Options", "Sources", "Dossier", "Name Check", "Dossiers"];
 const QUARTER_END: Record<string, string> = { "1": "03-31", "2": "06-30", "3": "09-30", "4": "12-31" };
 
 /** "2026-Q2" -> "2026-06-30"; anything else -> undefined. */

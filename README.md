@@ -164,3 +164,8 @@ On screens up to 700px wide, a fixed bar links to Moves, Crowd, Options and Watc
 At 1200px and wider, opening a move in The Moves, Crowd Check, a Dossier or Name Check shows its evidence in a non-modal right panel. Select another move to compare it without closing the list. Escape or Close returns focus to the originating control when it is still present. Narrower screens keep the evidence dialog; resizing with a move open changes its presentation, not its evidence.
 
 The two layouts use the same share counts, labels, option context, sources and actions. No changes to the backend, durable storage, filing calculations or feeds.
+## v1.16: Dossiers directory
+
+Open **Dossiers** in the sidebar or **More → Dossiers** on phones. `#/dossiers` lists followed 13F filers; `#/dossiers?scope=floor` lists starter 13F filers. Search within the list by fund/manager name, firm or CIK. Private custom filers are not included on The Floor. Open an available filing history without following the filer; a separate Follow control uses the existing confirmation and import paths. Filers without stored filings have an explicit availability message rather than a broken link.
+
+The selected quarter carries into the Dossier. Returning with Back restores the list entry's scope, query, focus and scroll position. Listing and searching use data already loaded for the current visitor, not a Dossier request per fund. No new service, storage or migration.

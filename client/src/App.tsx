@@ -14,6 +14,7 @@ import { followStatus, followCik, followId, floorInvestors, isBuiltin, type Foll
 const badQuarterNote = (q: string) => `"${q}" isn't a quarter like 2026-Q2, so the latest comparison is shown.`;
 import {
   Activity,
+  FolderOpen,
   Users,
   GitCompareArrows,
   FileText,
@@ -72,6 +73,7 @@ import {
 import { OptionsView, ExposureLine } from "./components/OptionsView";
 import { DossierView, NameCheckView } from "./components/Pages";
 import { HotTape } from "./components/HotTape";
+import { DossiersIndex } from "./components/DossiersIndex";
 import { EvidenceSurface, useDesktopEvidence } from "./components/EvidenceSurface";
 import { MobileNav, useMobileNavigation } from "./components/MobileNav";
 import { hotTape } from "@shared/tape";
@@ -564,6 +566,7 @@ function Dashboard() {
     ["Cross-investor", GitCompareArrows],
     ["Options", Layers],
     ["Watchlist", Users],
+    ["Dossiers", FolderOpen],
     ["Sources", FileText],
     ["Preferences", SlidersHorizontal],
   ] as const;
@@ -592,7 +595,7 @@ function Dashboard() {
               key={label}
               aria-current={view === label ? "page" : undefined}
               className={`nav-item ${view === label ? "selected" : ""}`}
-              onClick={() => navigate(label)}
+              onClick={() => { if(label==="Dossiers") {setScope("desk"); window.scrollTo(0,0);} navigate(label); }}
             >
               <Icon size={18} />
               {viewLabel(label)}
@@ -643,6 +646,7 @@ function Dashboard() {
       </aside>
       {mobileNav && <MobileNav current={view === "Changes" && category === "Congress" ? "Congress" : view}
         onGo={key => {
+          if (key === "Dossiers") setScope("desk");
           if (key === "Congress" || key === "Changes") {
             setPendingFiler(undefined);
             setInvestorFilter("all");
@@ -712,6 +716,7 @@ function Dashboard() {
                     ? "The Options Book"
                     : view === "Watchlist"
                       ? "Your investor watchlist"
+                      : view === "Dossiers" ? "Dossiers"
                       : view === "Sources"
                         ? "The Fine Print"
                         : "Make the signal yours"}
@@ -731,6 +736,7 @@ function Dashboard() {
                     ? "Calls and puts, kept apart from share moves, so a hedge or a switch into calls isn't mistaken for a sale."
                     : view === "Watchlist"
                       ? "Follow the names you care about. Change them anytime."
+                      : view === "Dossiers" ? "Find a 13F filer and open its filing history."
                       : view === "Sources"
                         ? "Know what’s included, when it was filed, and what’s missing."
                         : "Tune your feed without changing the underlying research."}
@@ -738,7 +744,7 @@ function Dashboard() {
             </div>
             <div className="heading-actions">
             {SCOPE_VIEWS.includes(view) && (
-              <div className="scope-toggle" role="group" aria-label="Whose moves to show">
+              <div className="scope-toggle" role="group" aria-label={view==="Dossiers" ? "Which filers to show" : "Whose moves to show"}>
                 {(["desk", "floor"] as const).map((sc) => (
                   <button
                     key={sc}
@@ -782,13 +788,13 @@ function Dashboard() {
             ) : null}
             </div>
           </div>
-          {onFloor && (
+          {onFloor && view!=="Dossiers" && (
             <p className="floor-note" data-testid="floor-note">
               <Info size={15} aria-hidden="true" />
               The Floor shows the {floor.length} starter names for everyone, whether or not you follow them. Your thresholds and muted securities still apply.
             </p>
           )}
-          <SourceRefresh />
+          {view !== "Dossiers" && <SourceRefresh />}
           {notice && (
             <div
               role="status"
@@ -805,7 +811,7 @@ function Dashboard() {
               </button>
             </div>
           )}
-          {deskEmpty && (
+          {deskEmpty && view!=="Dossiers" && (
             <EmptyDesk statusOf={(id) => statusOf(id, id)} onFollow={followById} onFloor={() => setScope("floor")} />
           )}
           {view === "Changes" && !deskEmpty && (
@@ -1471,6 +1477,13 @@ function Dashboard() {
               <OptionsView books={data.options || []} investors={scoped} onOpenDossier={openDossier} />
             </>
           )}
+          {view === "Dossiers" && <>
+            <div className="scope-line"><span>{onFloor ? "Starter 13F filers, including funds you do not follow." : "13F filers you follow, including paused and muted funds."}</span>
+              <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData}/></div>
+            <DossiersIndex investors={scoped} coverage={data.coverage} scope={scope} period={period} onFloor={()=>setScope("floor")}
+              onOpen={openDossier} follow={id=>followButtonFor(id,`directory-follow-${id}`,true)}/>
+            <SourceRefresh />
+          </>}
           {view === "Dossier" && (
             <>
             <div className="scope-line">
