@@ -19,6 +19,7 @@ import {
   FolderOpen,
   Users,
   GitCompareArrows,
+  LayoutGrid,
   FileText,
   SlidersHorizontal,
   Search,
@@ -75,6 +76,7 @@ import {
 } from "./components/SourceTools";
 import { OptionsView, ExposureLine } from "./components/OptionsView";
 import { DossierView, NameCheckView } from "./components/Pages";
+import { RotationView, ROTATION_SUBTITLE } from "./components/RotationView";
 import { HotTape } from "./components/HotTape";
 import { DossiersIndex } from "./components/DossiersIndex";
 import { EvidenceSurface, useDesktopEvidence } from "./components/EvidenceSurface";
@@ -576,6 +578,7 @@ function Dashboard() {
   const tabs = [
     ["Changes", Activity],
     ["Cross-investor", GitCompareArrows],
+    ["Rotation", LayoutGrid],
     ["Options", Layers],
     ["Congress", Landmark],
     ["Watchlist", Users],
@@ -726,6 +729,8 @@ function Dashboard() {
                   ? `13F SHARE CHANGES · ${quarter(data.previousPeriod)} → ${quarter(data.period)}`
                   : view === "Cross-investor"
                     ? "CROWD CHECK · SAME SECURITY, SAME QUARTER"
+                    : view === "Rotation"
+                    ? "SECTOR MAP · SIC-DERIVED SECTORS"
                     : view === "Dossier"
                     ? "DOSSIER · 13F FILER"
                     : view === "Name Check"
@@ -743,6 +748,8 @@ function Dashboard() {
                   ? "The Moves"
                   : view === "Cross-investor"
                     ? "Who else moved this name"
+                    : view === "Rotation"
+                    ? "Sector map"
                     : view === "Options"
                     ? "The Options Book"
                     : view === "Watchlist"
@@ -763,6 +770,8 @@ function Dashboard() {
                   ? "New positions. Full exits. Changes worth a closer look."
                   : view === "Cross-investor"
                     ? "Compare disclosed share changes, not assumed intentions."
+                    : view === "Rotation"
+                    ? (onFloor ? ROTATION_SUBTITLE.replace("among funds you follow", "among the starter funds on The Floor") : ROTATION_SUBTITLE)
                     : view === "Options"
                     ? "Calls and puts, kept apart from share moves, so a hedge or a switch into calls isn't mistaken for a sale."
                     : view === "Watchlist"
@@ -819,7 +828,7 @@ function Dashboard() {
             ) : null}
             </div>
           </div>
-          {onFloor && view!=="Dossiers" && (
+          {onFloor && view!=="Dossiers" && view!=="Rotation" && (
             <p className="floor-note" data-testid="floor-note">
               <Info size={15} aria-hidden="true" />
               The Floor shows the {floor.length} starter names for everyone, whether or not you follow them. Your thresholds and muted securities still apply.
@@ -1506,6 +1515,17 @@ function Dashboard() {
               </div>
               <AwaitingNote data={data} investors={scoped} />
               <OptionsView books={data.options || []} investors={scoped} onOpenDossier={openDossier} />
+            </>
+          )}
+          {view === "Rotation" && !deskEmpty && (
+            <>
+              <div className="scope-line">
+                <Info size={16} />
+                <span>{onFloor ? `The ${floor.filter((i) => i.category === "13F").length} starter 13F filers, whether or not you follow them.` : "13F funds you follow, not paused or muted."} Thresholds don't filter this map; every share-count change counts.</span>
+                <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData} />
+              </div>
+              <RotationView scope={onFloor ? "floor" : "desk"} period={data.period} investorMap={investorMap} onOpenName={openName} onOpenDossier={openDossier}
+                deskKey={investors.filter((i) => i.category === "13F" && !i.paused && !i.muted).map((i) => i.id).join(",")} />
             </>
           )}
           {view === "Dossiers" && <>

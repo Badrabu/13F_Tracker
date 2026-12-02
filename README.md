@@ -225,3 +225,11 @@ The SIC lookup uses SEC data only. The CUSIP is found in the SEC fails-to-delive
 - `HeatGrid` shows a sector × quarter grid of signed flow and becomes stacked cards on phones.
 
 Colors are CSS tokens only: `--flow-pos` (blue, net buying) and `--flow-neg` (orange, net selling) in Ledger Light and the dark desk. Values always carry a sign and an arrow. `script/verify-charts.ts` checks token use, AA contrast for the pair and every heat tint in both themes, that the pair is blue/orange rather than red/green, that table fallbacks match the series, and the chart states.
+
+## v1.18 — Sector map
+
+`#/rotation` is the Sector map: estimated trading flow by SIC-derived sector for the funds in view. My Desk is the 13F filers you follow, excluding paused and muted ones. The Floor is the starter 13F set only. `GET /api/rotation` aggregates those filers and no one else. The browser receives the sector totals, never a raw share book.
+
+The primary number is trading flow from the holdings delta. Reported value change is shown beside it and labeled "includes price movement." Unclassified is a sector of its own and stays inside every total. The coverage line is the share of share-book value with a sector. Below 60% the page shows a low-coverage state instead of the chart, until you ask for the partial map.
+
+On a desktop the entry sits in the left rail next to Crowd Check. On a phone it is under More, and the primary tabs stay at four. Choosing a sector lists the CUSIPs whose share counts changed, and each one opens Name Check. A fund name in that list opens its Dossier. A quarter with no compared filing says so, naming the fund. `script/verify-rotation.ts` checks the sums against the holdings delta.

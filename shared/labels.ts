@@ -7,6 +7,7 @@ export const APP_TAGLINE = "Follow the money. Read the filings.";
 export const VIEW_LABELS: Record<string, string> = {
   Changes: "The Moves",
   "Cross-investor": "Crowd Check",
+  Rotation: "Sector map",
   Options: "The Options Book",
   Watchlist: "Watchlist",
   Sources: "The Fine Print",

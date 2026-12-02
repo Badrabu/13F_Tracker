@@ -1,10 +1,11 @@
 // Hash routes keep views bookmarkable on static hosting (the preview and pplx.app serve one index.html).
-// #/changes  #/cross-investor  #/options  #/watchlist  #/sources  #/preferences  #/filers/:id
+// #/changes  #/cross-investor  #/rotation (Sector map)  #/options  #/watchlist  #/sources  #/preferences  #/filers/:id
 // v1.12 pages: #/dossiers/:id (one 13F filer)  #/names/:cusip (one security)
 // Data views can carry the compared quarter: #/options?q=2026-Q2. No q means "follow the latest quarter".
 export const VIEW_SLUGS: Record<string, string> = {
   Changes: "changes",
   "Cross-investor": "cross-investor",
+  Rotation: "rotation",
   Options: "options",
   Watchlist: "watchlist",
   Dossiers: "dossiers",
@@ -12,12 +13,12 @@ export const VIEW_SLUGS: Record<string, string> = {
   Preferences: "preferences",
 };
 /** Views that can show My Desk (default) or The Floor: #/changes?scope=floor */
-export const SCOPE_VIEWS = ["Changes", "Cross-investor", "Options", "Name Check", "Dossiers"];
+export const SCOPE_VIEWS = ["Changes", "Cross-investor", "Rotation", "Options", "Name Check", "Dossiers"];
 /** Pages for one filer or one security; their id is in Route.target. */
 export const PAGE_SLUGS: Record<string, string> = { Dossier: "dossiers", "Name Check": "names" };
 export type Scope = "desk" | "floor";
 /** Views whose content depends on the selected quarter. */
-export const QUARTER_VIEWS = ["Changes", "Cross-investor", "Options", "Sources", "Dossier", "Name Check", "Dossiers"];
+export const QUARTER_VIEWS = ["Changes", "Cross-investor", "Rotation", "Options", "Sources", "Dossier", "Name Check", "Dossiers"];
 const QUARTER_END: Record<string, string> = { "1": "03-31", "2": "06-30", "3": "09-30", "4": "12-31" };
 
 /** "2026-Q2" -> "2026-06-30"; anything else -> undefined. */

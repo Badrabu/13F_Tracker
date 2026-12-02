@@ -6,7 +6,7 @@ import { loadSets, prepareBooks, selectPeriod, cleanName, type Prepared } from "
 type Opts = { period?: string; active?: string[]; custom?: { id: string; cik: string }[] };
 const cache = new Map<string, { at: number; prepared: Prepared[] }>();
 /** Built books per viewer, kept briefly so a Dossier then a Name Check doesn't re-read every filing. */
-function booksFor(visitor: string | undefined, dataDir: string, opts: Opts): Prepared[] {
+export function booksFor(visitor: string | undefined, dataDir: string, opts: Opts): Prepared[] {
   const key = `${visitor}|${dataDir}|${JSON.stringify(opts.custom || [])}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < 15000) return hit.prepared;

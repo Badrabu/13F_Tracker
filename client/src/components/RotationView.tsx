@@ -1,0 +1,194 @@
+// Sector map (#/rotation): estimated trading flow by SIC-derived sector among the funds in view.
+// Takes the precomputed /api/rotation aggregate only; the share books never reach the browser.
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { AlertTriangle, ExternalLink, Info } from "lucide-react";
+import { apiRequest } from "@/lib/queryClient";
+import type { Investor } from "@shared/schema";
+import { coverageLine, type RotationData } from "@shared/rotation";
+import { LAG_LINE, SNAPSHOT_LINE } from "@shared/labels";
+import { FLOW_RULE } from "@shared/delta";
+import { LOW_COVERAGE, UNCLASSIFIED } from "@shared/sectors";
+import { divergingTable, heatTable, pairLabel, pct1, quarterLabel, signedUsd, toneOf, toneWord, usd, type DivergingDatum } from "@shared/charts";
+import { ChartFrame, DivergingBars, FlowLegend, HeatGrid } from "./charts";
+
+export const ROTATION_SUBTITLE = "Estimated trading flow among funds you follow, from quarter-end share-count changes. Sectors are SIC-derived (SEC), not GICS. 13F is not a trade feed.";
+const nameOf = (m: Record<string, Investor>, id: string) => m[id]?.name || id;
+
+export function RotationView({ scope, period, deskKey, investorMap, onOpenName, onOpenDossier }: {
+  scope: "desk" | "floor"; period?: string; deskKey: string; investorMap: Record<string, Investor>;
+  onOpenName: (cusip: string) => void; onOpenDossier: (id: string) => void;
+}) {
+  const [sector, setSector] = useState<string>();
+  const [showPartial, setShowPartial] = useState(false);
+  const q = useQuery<RotationData>({
+    queryKey: ["/api/rotation", scope, period, sector, scope === "desk" ? deskKey : ""],
+    queryFn: async () => {
+      const qs = new URLSearchParams({ scope });
+      if (period) qs.set("period", period);
+      if (sector) qs.set("sector", sector);
+      return (await apiRequest("GET", `/api/rotation?${qs}`)).json();
+    },
+    placeholderData: (prev) => prev,
+  });
+  const d = q.data;
+  if (q.isError && !d) return <p className="chart-state" role="alert" data-testid="rotation-error">Couldn't load the Sector map. The filings on file are unchanged; try again.</p>;
+  if (!d) return <ChartFrame title="Net estimated trading flow by sector" unit="USD" state="loading" testId="rotation-chart" />;
+
+  const compared = d.filers.length;
+  const pair = pairLabel(d.period, d.previousPeriod);
+  const filed = [...new Set(d.filers.map((f) => f.filed))].sort();
+  const filedText = filed.length ? (filed.length === 1 ? `filed ${filed[0]}` : `filed ${filed[0]} to ${filed[filed.length - 1]}`) : "";
+  const data: DivergingDatum[] = d.sectors.map((s) => ({
+    key: s.id, label: s.name, value: s.flow,
+    sub: `${s.fundsBuying} ${s.fundsBuying === 1 ? "fund" : "funds"} net buying · ${s.fundsSelling} net selling · buys ${usd(s.buys)}, sells ${usd(s.sells)}`,
+    context: `${pair} · ${compared} funds · ${filedText} · SEC 13F. Reported value ${usd(s.valueBefore)} → ${usd(s.valueAfter)} (${signedUsd(s.valueChange)}, includes price movement).`,
+  }));
+  const sel = d.sectors.find((s) => s.id === sector);
+  const low = d.lowCoverage;
+
+  return (
+    <div className="page-stack" data-testid="rotation">
+      <p className="rotation-lines" data-testid="rotation-lines"><Info size={15} aria-hidden="true" /> {SNAPSHOT_LINE} {LAG_LINE} Weights are share-book, not AUM.</p>
+
+      {compared === 0 && d.notCompared.length === 0 ? (
+        <section className="page-card" data-testid="rotation-empty">
+          <h2>No 13F funds in this view</h2>
+          <p>The Sector map counts 13F filers you follow. Follow a fund, or switch to The Floor for the starter set.</p>
+        </section>
+      ) : compared === 0 ? (
+        <section className="page-card" data-testid="rotation-not-compared">
+          <h2>No compared quarter for this view</h2>
+          <p>The Sector map needs two complete 13F quarters for the same fund. None of the funds in view has both for {d.period ? quarterLabel(d.period) : "the selected quarter"}.</p>
+          <NotCompared d={d} investorMap={investorMap} onOpenDossier={onOpenDossier} open />
+        </section>
+      ) : (
+        <>
+          <section className="page-card rotation-summary" aria-label="Sector map summary">
+            <dl>
+              <div><dt>Compared</dt><dd data-testid="rotation-pair">{pair}</dd></div>
+              <div><dt>Funds</dt><dd data-testid="rotation-funds">{compared}{d.notCompared.length ? ` of ${compared + d.notCompared.length}` : ""}</dd></div>
+              <div><dt>Net estimated flow</dt><dd className={`flow-${toneOf(d.totals.flow)}`} data-testid="rotation-net">{signedUsd(d.totals.flow)}</dd></div>
+              <div><dt>Gross buys / sells</dt><dd>{usd(d.totals.buys)} / {usd(d.totals.sells)}</dd></div>
+            </dl>
+            <p className={`rotation-coverage${low ? " low" : ""}`} data-testid="rotation-coverage" data-percent={d.coverage.percent.toFixed(1)}>{coverageLine(d.coverage.percent)}</p>
+            <p className="page-fine">{filedText ? `${filedText[0].toUpperCase()}${filedText.slice(1)} · ` : ""}Reported value {usd(d.totals.valueBefore)} → {usd(d.totals.valueAfter)} ({signedUsd(d.totals.valueChange)}, includes price movement).</p>
+          </section>
+
+          {low && (
+            <section className="page-card rotation-low" role="note" data-testid="rotation-low-coverage">
+              <h2><AlertTriangle size={18} aria-hidden="true" /> Low sector coverage</h2>
+              <p>Only {pct1(d.coverage.percent)} of the share-book value in view has an SEC SIC code, below the {LOW_COVERAGE}% this map needs to say much. Most of the flow lands in Unclassified, so read sector bars as partial.</p>
+              {!showPartial && <button type="button" className="button" onClick={() => setShowPartial(true)} data-testid="rotation-show-partial">Show the partial map</button>}
+            </section>
+          )}
+
+          {(!low || showPartial) && (
+            <ChartFrame
+              title="Net estimated trading flow by sector" headingLevel={2}
+              unit={`USD, ${pair}, implied 13F prices`}
+              legend={<FlowLegend />}
+              table={divergingTable(`Net estimated trading flow by sector, ${pair}`, "Net flow", data)}
+              state={data.length ? "ready" : "empty"}
+              stateText="These funds report no share positions for this pair."
+              note={<>Select a sector to see the positions behind it. {FLOW_RULE}</>}
+              testId="rotation-chart"
+            >
+              <DivergingBars data={data} onSelect={(k) => setSector(k === sector ? undefined : k)} selected={sector} testId="rotation-bars" />
+            </ChartFrame>
+          )}
+
+          {(!low || showPartial) && d.history.length > 1 && <Heat d={d} onSelect={setSector} />}
+
+          {sector && (
+            <section className="page-card rotation-detail" aria-labelledby="rot-detail-h" data-testid="rotation-detail" data-sector={sector}>
+              <div className="page-card-head">
+                <h2 id="rot-detail-h">{sel?.name || "Sector"}</h2>
+                <span>{pair} · net {signedUsd(sel?.flow || 0)}{sel ? ` · reported value change ${signedUsd(sel.valueChange)}, includes price movement` : ""}</span>
+                <button type="button" className="link-button" onClick={() => setSector(undefined)}>Close</button>
+              </div>
+              {sector === UNCLASSIFIED && <p className="page-fine">No SEC SIC code was found for these CUSIPs, or the issuer isn't an SEC registrant. They still count in every total.</p>}
+              {!d.constituents || d.constituents.sector !== sector ? (
+                <div className="chart-state" role="status"><span className="sr-only">Loading positions</span><div className="skeleton-line" /><div className="skeleton-line" /></div>
+              ) : d.constituents.rows.length === 0 ? (
+                <p className="chart-state" data-testid="rotation-detail-empty">No share counts changed in this sector for this pair.</p>
+              ) : (
+                <>
+                  <ul className="rot-list" data-testid="rotation-constituents">
+                    {d.constituents.rows.map((c) => (
+                      <li key={c.cusip} data-testid={`rot-row-${c.cusip}`}>
+                        <div className="rot-main">
+                          <button type="button" className="link-button" onClick={() => onOpenName(c.cusip)}>{c.company || c.cusip}</button>
+                          <small className="mono">{c.cusip}{c.securityClass ? ` · ${c.securityClass}` : ""}</small>
+                        </div>
+                        <div className="rot-nums">
+                          <strong className={`flow-${toneOf(c.flow)}`} aria-label={`${signedUsd(c.flow)}, ${toneWord(c.flow)}`}>{c.flow > 0 ? "▲" : c.flow < 0 ? "▼" : "•"} {signedUsd(c.flow)}</strong>
+                          <span>{c.added} added · {c.cut} cut</span>
+                        </div>
+                        <details className="rot-funds">
+                          <summary>Funds ({c.funds.length})</summary>
+                          <ul>
+                            {c.funds.map((f) => (
+                              <li key={f.investorId}>
+                                <button type="button" className="link-button" onClick={() => onOpenDossier(f.investorId)}>{nameOf(investorMap, f.investorId)}</button>
+                                <span>{f.kind} · {f.sharesBefore.toLocaleString("en-US")} → {f.sharesAfter.toLocaleString("en-US")} sh · {signedUsd(f.flow)}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      </li>
+                    ))}
+                  </ul>
+                  {d.constituents.more > 0 && <p className="page-fine" data-testid="rotation-more">{d.constituents.more} smaller changed positions in this sector aren't listed. They are included in the sector total.</p>}
+                </>
+              )}
+            </section>
+          )}
+
+          <details className="page-card rotation-sources" data-testid="rotation-sources">
+            <summary>Filings used ({compared})</summary>
+            <ul>
+              {d.filers.map((f) => (
+                <li key={f.investorId}>
+                  <button type="button" className="link-button" onClick={() => onOpenDossier(f.investorId)}>{nameOf(investorMap, f.investorId)}</button>
+                  <span>{pairLabel(f.period, f.previousPeriod)} · filed {f.filed}</span>
+                  {f.url && <a href={f.url} target="_blank" rel="noreferrer">SEC filing <ExternalLink size={13} aria-hidden="true" /></a>}
+                </li>
+              ))}
+            </ul>
+          </details>
+          {d.notCompared.length > 0 && <NotCompared d={d} investorMap={investorMap} onOpenDossier={onOpenDossier} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Heat({ d, onSelect }: { d: RotationData; onSelect: (s: string) => void }) {
+  const cols = [...d.history].reverse().map((h) => ({ key: h.period, label: pairLabel(h.period, h.previousPeriod), context: `${h.funds} funds compared` }));
+  const rows = d.sectors.map((s) => ({ key: s.id, label: s.name }));
+  const cells = d.history.flatMap((h) => Object.entries(h.sectors).map(([row, value]) => ({ row, col: h.period, value })));
+  return (
+    <ChartFrame title="Net flow by quarter" unit="USD, implied 13F prices, same funds" legend={<FlowLegend />}
+      table={heatTable("Net estimated trading flow by sector and quarter", rows, cols, cells)}
+      note="Each column compares a quarter with the one before it. A fund appears only in columns where both quarters are on file." testId="rotation-heat">
+      <HeatGrid rows={rows} cols={cols} cells={cells} onSelect={onSelect} testId="rotation-heat-grid" />
+    </ChartFrame>
+  );
+}
+
+function NotCompared({ d, investorMap, onOpenDossier, open }: { d: RotationData; investorMap: Record<string, Investor>; onOpenDossier: (id: string) => void; open?: boolean }) {
+  return (
+    <details className="page-card rotation-sources" data-testid="rotation-skipped" open={open}>
+      <summary>Not compared ({d.notCompared.length})</summary>
+      <ul>
+        {d.notCompared.map((n) => (
+          <li key={n.investorId}>
+            <button type="button" className="link-button" onClick={() => onOpenDossier(n.investorId)}>{nameOf(investorMap, n.investorId)}</button>
+            <span>{n.reason}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}

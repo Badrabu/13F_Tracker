@@ -10,6 +10,8 @@ import {followedCustom,syncFollows,sweepCold,followCapError,isBuiltinId} from ".
 import {searchSec} from "./secSearch";
 import {requestVisitor} from "./cursorVisitor";
 import {dossier,nameCheck,clearPageCache,CUSIP_RE} from "./pages";
+import {rotation} from "./rotation";
+import {rotationIds} from "@shared/rotation";
 export async function registerRoutes(httpServer:Server,app:Express):Promise<Server>{
  app.use("/api",(_req,res,next)=>{res.setHeader("Cache-Control","private, no-store");next();});
  recoverInterruptedRefreshes();
@@ -60,6 +62,15 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
    if(!CUSIP_RE.test(cusip))return res.status(400).json({message:"A CUSIP is 9 letters and digits."});
    const {id,opts}=await pageOpts(req);
    res.json(nameCheck(id,cusip,"data",opts));
+ });
+ // Sector map: My Desk = followed 13F filers (not paused or muted, like Hot Tape); The Floor = the starter set.
+ app.get("/api/rotation",async(req,res)=>{
+   const {id,opts}=await pageOpts(req);
+   const ws=await storage.getWorkspace(id);
+   const scope=req.query.scope==="floor"?"floor":"desk";
+   const ids=rotationIds(scope,ws.investors);
+   const sector=typeof req.query.sector==="string"&&/^[a-z-]{1,40}$/.test(req.query.sector)?req.query.sector:undefined;
+   res.json(rotation(id,"data",{period:opts.period,scope,ids,custom:opts.custom,sector}));
  });
  app.get("/api/refresh",async(req,res)=>res.json(refreshState(await requestVisitor(req))));
  app.post("/api/refresh",async(req,res)=>{
