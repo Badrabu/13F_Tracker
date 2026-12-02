@@ -16,6 +16,8 @@
     "qa:pages": "node script/qa-item12.mjs && node script/qa-item13.mjs && node script/qa-item14.mjs && node script/qa-item15.mjs && node script/qa-item16.mjs"
   },
   "dependencies": {
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
     "@hookform/resolvers": "^5.4.0",
     "@jridgewell/trace-mapping": "^0.3.25",
     "@radix-ui/react-accordion": "^1.2.4",

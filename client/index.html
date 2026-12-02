@@ -5,8 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
   <title>Filing Watch | Meaningful investor moves</title>
   <meta name="description" content="A source-backed research workspace for meaningful institutional portfolio changes, an editable investor watchlist, and cross-investor comparisons."/>
-  <link rel="preconnect" href="https://api.fontshare.com"/>
-  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet"/>
+  <script>
+   try {
+    var saved = localStorage.getItem("filing-watch-theme");
+    var theme = saved === "dark" || saved === "light" ? saved : (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+   } catch (e) {}
+  </script>
  </head>
  <body><div id="root"></div><script>window.__API_BASE__ = "__PORT_5000__";</script><script type="module" src="/src/main.tsx"></script></body>
 </html>
