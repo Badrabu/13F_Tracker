@@ -71,6 +71,8 @@ import {
 } from "./components/SourceTools";
 import { OptionsView, ExposureLine } from "./components/OptionsView";
 import { DossierView, NameCheckView } from "./components/Pages";
+import { HotTape } from "./components/HotTape";
+import { hotTape } from "@shared/tape";
 
 const num = (n: number) => n.toLocaleString("en-US");
 const pct = (n: number) => `${n.toFixed(2)}%`;
@@ -330,6 +332,12 @@ function Dashboard() {
           }),
     [data, state, scope, onFloor],
   );
+  // v1.13 Hot Tape: same names, thresholds and mutes as the feed; 13F shares only.
+  const tape = useMemo(
+    () => (!data || !state ? [] : hotTape(data.moves, scopedMap, state.settings, state.mutedSecurities)),
+    [data, state, scope, onFloor],
+  );
+  const showTape = view === "Changes" && investorFilter === "all" && category !== "Congress";
   const filtered = useMemo(
     () =>
       eligible
@@ -797,6 +805,13 @@ function Dashboard() {
                 </button>
               </div>
               <AwaitingNote data={data} investors={scoped} />
+              {showTape && (
+                <HotTape
+                  items={tape}
+                  title={`Most moved ${onFloor ? "on The Floor" : "on your desk"} · ${quarter(data.period)} vs ${quarter(data.previousPeriod)}`}
+                  onOpen={openName}
+                />
+              )}
               <div className="feed-layout">
                 <section className="feed-panel" aria-label="Changes feed">
                   <div className="feed-tools">

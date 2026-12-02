@@ -252,3 +252,12 @@ The same Filing Watch app asset was updated, not replaced with a new app. In a f
 - `npm run qa:pages` (desktop 1440 and mobile 375): Leopold Dossier (5 holdings, Sharonai 82.73% was 2.27%), evidence window → Name Check, top holding → Name Check and back/forward, Microsoft Name Check chips and 6 sparklines, The Floor toggle keeps the page, chip → Dossier, links in from move cards, Crowd Check and Watchlist, missing pages show a message. No overflow, no console errors.
 - `npm run qa:browser` and `npm run qa:desk` (local mode): PASS, no console errors.
 - Screenshots at 375, 768 and 1280 (`script/shots-pages.mjs`): no horizontal overflow; fund chips are 2 per row on mobile; evidence rows stack on tablet and mobile.
+
+## v1.13 — Hot Tape
+
+- `npm run check`, `npm run verify` (now includes verify-tape and 29 contrast pairs), `npm run verify:cloud`: PASS.
+- verify-tape: Q3 2026 desk order is Microsoft (4 funds, 3↑ 1↓), Nvidia (3, 3↑), Space Exploration Techn Corp (3, 3↑), Amazon Com Inc (3, 1↑ 2↓), Asml Hldg Nv (3, 1↑ 2↓), Advanced Micro Devices Inc (3, 3↓), Taiwan Semiconductor Manufac (3, 3↓) and Meta Platforms Inc (2, 2↑). Amazon is ahead of ASML only because of the A–Z tie-break. Each fund is counted once; options, Congress trades, paused, removed and muted funds and muted CUSIPs are excluded; the 2-fund minimum and the 8-name cap hold; changes under your thresholds don't count.
+- `npm run qa:pages` (`script/qa-item13.mjs`, at 1440, 768 and 375): chip order and labels, strip above the feed, 44px chips, sideways scroll on mobile, chip → Name Check and back/forward, The Floor title, hidden on filer pages, the Congress source and other views, earlier-quarter title. No overflow, no console errors.
+- Existing behaviour, unchanged: going from a Congress filer page back to `#/changes` keeps the Congress source filter, so the strip stays hidden until the filter is changed. The earlier-quarter check loads the page fresh for this reason.
+- `npm run qa:browser` and `npm run qa:desk` (local mode): PASS.
+- Screenshots at 375, 768 and 1280 (`script/shots-tape.mjs`): no horizontal overflow.
