@@ -9,6 +9,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fw-name-"));
 process.env.FILING_WATCH_RUNTIME = path.join(tmp, "runtime");
 for (const k of ["SUPABASE_URL", "SUPABASE_ANON_KEY", "FILING_WATCH_DB_TOKEN"]) process.env[k] = "";
 const { nameCheck, CUSIP_RE } = await import("../server/pages");
+const { tradingFlow } = await import("../shared/delta");
 const { loadResearch } = await import("../server/research");
 const { nameStatus, moveId, qualifies } = await import("../shared/pages");
 const { initialState } = await import("../shared/seed");
@@ -64,6 +65,27 @@ assert.ok(other.related.some((x) => x.cusip === a.cusip), "relation is two-way")
 const none = nameCheck(undefined, "000000000");
 assert.equal(none.rows.length, 0);
 assert.equal(none.company, "");
+assert.equal(none.sector.id, "unclassified", "an unmapped CUSIP is Unclassified, not a guessed sector");
+assert.equal(Object.hasOwn(none, "ticker"), false, "no ticker is attached when nothing maps this CUSIP");
+// Flow on every compared row is the holdings-delta rule, and the chart's selected quarter sums those flows.
+{
+  let chart = 0;
+  for (const r of n.rows) {
+    assert.equal(typeof r.history[0]?.value, "number", "history carries reported value so flow can be rebuilt");
+    if (!r.compared) { assert.equal(r.flow, null); continue; }
+    assert.equal(r.flow, tradingFlow(r.previousShares, r.shares, r.previousValue, r.value));
+    assert.equal(r.valueChange, r.value - r.previousValue);
+    const before = r.history.find((h) => h.period === r.previousPeriod), after = r.history.find((h) => h.period === r.period);
+    chart += tradingFlow(before!.shares, after!.shares, before!.value, after!.value);
+  }
+  assert.equal(chart, n.rows.reduce((s, r) => s + (r.flow || 0), 0), "net-flow chart total equals the sum of visible funds' flows");
+  const changed = n.rows.find((r) => r.compared && r.shares !== r.previousShares);
+  assert.ok(changed && changed.flow !== changed.valueChange, "a share change is not reported as the value change");
+}
+const ui = fs.readFileSync("client/src/components/Pages.tsx", "utf8");
+for (const id of ["name-check", "name-heat", "name-evidence", "name-sector", "name-flow-chart", "name-shares-chart", "name-timeline"]) assert.ok(ui.includes(id), id);
+assert.ok(ui.includes("No ticker is shown"));
+assert.equal(/ticker badge|Ticker</i.test(ui), false);
 for (const ok of ["594918104", "02079K305", "G11448100"]) assert.ok(CUSIP_RE.test(ok));
 for (const bad of ["59491810", "5949181045", "59491810-", "594918104 "]) assert.ok(!CUSIP_RE.test(bad));
 fs.rmSync(tmp, { recursive: true, force: true });

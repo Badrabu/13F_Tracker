@@ -3,7 +3,11 @@ import type { ReactNode } from "react";
 import { ArrowRight, ExternalLink, Info } from "lucide-react";
 import type { Coverage, DossierData, Investor, Move, NameCheckData, OptionBook, ResearchData, WorkspaceState } from "@shared/schema";
 import { moveTag } from "@shared/labels";
+import { FLOW_RULE, deltaKind, tradingFlow } from "@shared/delta";
+import { SECTOR_SOURCE_LINE } from "@shared/sectors";
+import { pairLabel, quarterLabel, seriesTable, signedUsd, type SeriesRow } from "@shared/charts";
 import { moveId, nameStatus, qualifies } from "@shared/pages";
+import { ChartFrame, DivergingBars, FlowLegend, LineSeries } from "./charts";
 
 const num = (n: number) => n.toLocaleString("en-US");
 const pct = (n: number) => `${n.toFixed(2)}%`;
@@ -162,6 +166,78 @@ export function DossierView({ d, loading, failed, data, state, investor, coverag
   );
 }
 
+function NameCharts({ rows }: { rows: { r: NameCheckData["rows"][number]; who?: Investor }[] }) {
+  const periods = [...new Set(rows.flatMap((x) => x.r.history.map((h) => h.period)))].sort();
+  const pairs = periods.slice(1).map((period, i) => ({ period, previous: periods[i]! }));
+  const flow = pairs.map((pair) => {
+    let value = 0, valueChange = 0;
+    const movers: { name: string; kind: string; shares: string; flow: number }[] = [];
+    for (const { r, who } of rows) {
+      const a = r.history.find((h) => h.period === pair.previous);
+      const b = r.history.find((h) => h.period === pair.period);
+      if (!a || !b) continue;
+      const f = tradingFlow(a.shares, b.shares, a.value, b.value);
+      value += f;
+      valueChange += b.value - a.value;
+      if (a.shares !== b.shares) movers.push({ name: who?.name || r.investorId, kind: deltaKind(a.shares, b.shares), shares: `${num(a.shares)} → ${num(b.shares)}`, flow: f });
+    }
+    movers.sort((a, z) => Math.abs(z.flow) - Math.abs(a.flow));
+    return { ...pair, value, valueChange, movers };
+  });
+  const shareSeries = rows.map((x) => ({ key: x.r.investorId, name: x.who?.name || x.r.investorId }));
+  const shareRows: SeriesRow[] = periods.map((period) => {
+    const row: SeriesRow = { label: quarterLabel(period), context: "Reported quarter-end shares, not a price. SEC 13F." };
+    for (const { r } of rows) {
+      const h = r.history.find((p) => p.period === period);
+      if (h) row[r.investorId] = h.shares;
+    }
+    return row;
+  });
+  return (
+    <>
+      <ChartFrame title="Net estimated flow for this CUSIP" headingLevel={2} unit="USD, implied 13F prices, funds in this view"
+        legend={<FlowLegend />}
+        state={flow.length ? "ready" : "empty"}
+        stateText="This CUSIP needs two retained quarters in this view before a flow can be summed."
+        table={seriesTable("Net estimated flow by quarter", "Quarter", [{ key: "flow", name: "Implied 13F price flow" }, { key: "valueChange", name: "Reported value change (includes price movement)" }], flow.map((f) => ({ label: pairLabel(f.period, f.previous), flow: f.value, valueChange: f.valueChange })), signedUsd)}
+        note={<>The bar is the sum of implied-13F-price flow across the funds in this view. {FLOW_RULE} Options are not included.</>}
+        testId="name-flow-chart">
+        <DivergingBars testId="name-flow-bars" data={flow.map((f) => ({
+          key: f.period, label: pairLabel(f.period, f.previous), value: f.value,
+          sub: `Reported value change ${signedUsd(f.valueChange)}, includes price movement`,
+          context: `${rows.length} funds in this view · SEC 13F`,
+        }))} />
+      </ChartFrame>
+
+      <ChartFrame title="Reported shares by fund" unit="Shares, quarter-end, not a price"
+        state={shareRows.length ? "ready" : "empty"}
+        table={seriesTable("Reported quarter-end shares by fund", "Quarter", shareSeries, shareRows, (n) => num(n))}
+        note="Each line is one fund's reported share count. A dash pattern repeats when there are more funds than colors, and the table has every number."
+        testId="name-shares-chart">
+        <LineSeries rows={shareRows} series={shareSeries} format={(n) => num(n)} context="Reported quarter-end shares. SEC 13F." testId="name-shares" />
+      </ChartFrame>
+
+      <section className="page-card" aria-labelledby="tl-h">
+        <div className="page-card-head"><h2 id="tl-h">Who changed this name</h2><span>Filing history, not a trade tape</span></div>
+        {flow.every((f) => f.movers.length === 0) ? <p className="page-empty" data-testid="name-timeline">No share count changed across the retained quarters in this view.</p> : (
+          <div data-testid="name-timeline">
+            {flow.filter((f) => f.movers.length).map((f) => (
+              <div key={f.period} className="name-quarter">
+                <h3>{pairLabel(f.period, f.previous)}</h3>
+                <ul>
+                  {f.movers.map((m) => (
+                    <li key={m.name}><span>{m.name}</span><span>{m.kind} · {m.shares} sh</span><strong>{signedUsd(m.flow)}</strong></li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
 export function NameCheckView({ n, loading, failed, data, state, scopedMap, investorMap, onOpenDossier, onOpenName, onOpenMove }: {
   n?: NameCheckData; loading: boolean; failed?: string; data: ResearchData; state?: WorkspaceState;
   scopedMap: Record<string, Investor>; investorMap: Record<string, Investor>;
@@ -192,9 +268,13 @@ export function NameCheckView({ n, loading, failed, data, state, scopedMap, inve
           <div><dt>Class</dt><dd>{n.securityClass || "—"}</dd></div>
           <div><dt>CUSIP</dt><dd className="mono" data-testid="name-cusip">{n.cusip}</dd></div>
           <div><dt>Holding now</dt><dd data-testid="name-holders">{holders} of {rows.length} funds · {quarter(n.period)}</dd></div>
+          <div><dt>Sector</dt><dd data-testid="name-sector">{n.sector.name}</dd></div>
         </dl>
+        <p className="page-fine" data-testid="name-sector-source">{SECTOR_SOURCE_LINE} {n.sector.sic ? `SIC ${n.sector.sic}${n.sector.sicDescription ? `, ${n.sector.sicDescription}` : ""}, source ${n.sector.source}.` : (n.sector.note || "No SEC SIC found for this CUSIP.")}</p>
         <p className="page-fine">Matched by exact CUSIP, so other share classes are listed separately. No ticker is shown, because tickers aren't in 13F filings.</p>
       </section>
+
+      <NameCharts rows={rows} />
 
       <section className="page-card" aria-labelledby="heat-h">
         <div className="page-card-head"><h2 id="heat-h">What each fund did</h2><span>Shares, {quarter(n.period)} vs prior quarter</span></div>
@@ -224,6 +304,7 @@ export function NameCheckView({ n, loading, failed, data, state, scopedMap, inve
                 <span>Shares <strong>{num(r.previousShares)} → {num(r.shares)}</strong></span>
                 <span>Weight <strong>{pct(r.previousWeight)} → {pct(r.weight)}</strong>{r.rank && r.shares ? ` · #${r.rank}` : ""}</span>
                 <span>Value <strong>{usd(r.previousValue)} → {usd(r.value)}</strong></span>
+                <span>Implied 13F price flow <strong data-testid={`flow-${r.investorId}`}>{r.flow == null ? "Not compared" : signedUsd(r.flow)}</strong></span>
               </div>
               <Sparkline points={r.history} testId={`spark-${r.investorId}`} />
               <div className="ne-links">

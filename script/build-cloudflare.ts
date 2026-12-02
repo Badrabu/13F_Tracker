@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { loadResearch, loadSets, prepareBooks, selectPeriod, cleanName, type Prepared } from "../server/research";
-import { dossier, nameCheck } from "../server/pages";
+import { dossier, nameCheck, nameHistory, namePair, nameSector } from "../server/pages";
 import type { NameCheckData, NameCheckRow } from "../shared/schema";
 import { filerInput, rotation, sectorNames } from "../server/rotation";
 import { sectors } from "../server/sectors";
@@ -70,7 +70,8 @@ function nameIndex(prepared: Prepared[], period: string): Map<string, NameCheckD
         rank: current.rank.get(cusip),
         calls: oc?.shares || 0, previousCalls: pc?.shares || 0, puts: op?.shares || 0, previousPuts: pp?.shares || 0,
         callValue: oc?.value || 0, putValue: op?.value || 0,
-        history: [...x.books!].reverse().map((q) => ({ period: q.period, shares: q.holdings.get(cusip)?.shares || 0 })),
+        history: nameHistory(x, cusip),
+        ...namePair(b.compared, now?.shares || 0, before?.shares || 0, now?.value || 0, before?.value || 0),
         filed: current.base.filed, url: current.base.url,
       });
       rows.set(cusip, list);
@@ -89,7 +90,8 @@ function nameIndex(prepared: Prepared[], period: string): Map<string, NameCheckD
       .map((r) => ({ cusip: r.cusip, company: r.company, securityClass: r.securityClass, funds: r.funds.size }))
       .sort((a, z) => z.funds - a.funds);
     const named = meta.get(cusip);
-    out.set(cusip, { cusip, company: named?.company || "", securityClass: named?.securityClass || "", period: selected, rows: list, related });
+    const company = named?.company || "", securityClass = named?.securityClass || "";
+    out.set(cusip, { cusip, company, securityClass, period: selected, sector: nameSector("data", cusip, company, securityClass), rows: list, related });
   }
   return out;
 }

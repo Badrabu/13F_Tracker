@@ -1,7 +1,10 @@
 // v1.12 Dossier (one 13F filer) and Name Check (one CUSIP). Read-only views over the holdings already stored
 // for research: same loader, same retained quarters, same period selection. No SEC requests, no new storage.
-import type { DossierData, NameCheckData, NameCheckRow } from "@shared/schema";
+import type { DossierData, NameCheckData, NameCheckRow, NameSector } from "@shared/schema";
+import { tradingFlow } from "@shared/delta";
+import { classify, sectorName } from "@shared/sectors";
 import { loadSets, prepareBooks, selectPeriod, cleanName, type Prepared } from "./research";
+import { sectors } from "./sectors";
 
 type Opts = { period?: string; active?: string[]; custom?: { id: string; cik: string }[] };
 const cache = new Map<string, { at: number; prepared: Prepared[] }>();
@@ -53,6 +56,24 @@ export function dossier(visitor: string | undefined, id: string, dataDir = "data
 }
 
 export const CUSIP_RE = /^[0-9A-Z]{9}$/;
+/** Quarter-end shares and reported value for one CUSIP, oldest first. Value is 0 in a quarter the fund didn't hold it. */
+export function nameHistory(x: Prepared, cusip: string): NameCheckRow["history"] {
+  return [...x.books!].reverse().map((q) => {
+    const h = q.holdings.get(cusip);
+    return { period: q.period, shares: h?.shares || 0, value: h?.value || 0 };
+  });
+}
+/** Implied-13F-price flow for the shown pair. Null when that filer isn't compared. */
+export function namePair(compared: boolean, shares: number, previousShares: number, value: number, previousValue: number): { flow: number | null; valueChange: number | null } {
+  return compared
+    ? { flow: tradingFlow(previousShares, shares, previousValue, value), valueChange: value - previousValue }
+    : { flow: null, valueChange: null };
+}
+export function nameSector(dataDir: string, cusip: string, company: string, securityClass: string): NameSector {
+  const ctx = sectors(dataDir);
+  const hit = classify(ctx, { cusip, name: company, securityClass });
+  return { id: hit.sector, name: sectorName(ctx.taxonomy, hit.sector), source: hit.source, sic: hit.sic, sicDescription: hit.sicDescription, note: hit.note };
+}
 export function nameCheck(visitor: string | undefined, cusipRaw: string, dataDir = "data", opts: Opts = {}): NameCheckData {
   const cusip = cusipRaw.toUpperCase();
   const prepared = booksFor(visitor, dataDir, opts);
@@ -87,13 +108,14 @@ export function nameCheck(visitor: string | undefined, cusipRaw: string, dataDir
       rank: current.rank.get(cusip),
       calls: oc?.shares || 0, previousCalls: pc?.shares || 0, puts: op?.shares || 0, previousPuts: pp?.shares || 0,
       callValue: oc?.value || 0, putValue: op?.value || 0,
-      history: [...x.books!].reverse().map((q) => ({ period: q.period, shares: q.holdings.get(cusip)?.shares || 0 })),
+      history: nameHistory(x, cusip),
+      ...namePair(b.compared, now?.shares || 0, before?.shares || 0, now?.value || 0, before?.value || 0),
       filed: current.base.filed, url: current.base.url,
     });
   }
   rows.sort((a, z) => Math.max(z.value, z.previousValue) - Math.max(a.value, a.previousValue));
   return {
-    cusip, company, securityClass, period: selected, rows,
+    cusip, company, securityClass, period: selected, sector: nameSector(dataDir, cusip, company, securityClass), rows,
     related: [...related.values()].map((r) => ({ cusip: r.cusip, company: r.company, securityClass: r.securityClass, funds: r.funds.size })).sort((a, z) => z.funds - a.funds),
   };
 }
