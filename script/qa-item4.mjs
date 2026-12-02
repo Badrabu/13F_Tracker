@@ -8,9 +8,9 @@ for (const [name, vp] of [["desktop", { width: 1440, height: 1000 }], ["mobile",
   await p.goto("http://127.0.0.1:5000/", { waitUntil: "networkidle" });
   await p.waitForSelector(".move-card", { timeout: 60000 });
   await p.locator(".move-card").first().getByText("View evidence").click();
-  await p.waitForSelector(".evidence-dialog [data-testid=row-note]");
-  out[name + "_dialog"] = await p.locator(".evidence-dialog [data-testid=row-note]").allTextContents();
-  await p.locator(".evidence-dialog h3", { hasText: "Original evidence" }).scrollIntoViewIfNeeded();
+  await p.waitForSelector("[data-testid=move-evidence] [data-testid=row-note]");
+  out[name + "_dialog"] = await p.getByTestId("move-evidence").getByTestId("row-note").allTextContents();
+  await p.getByTestId("move-evidence").locator("h3", { hasText: "Original evidence" }).scrollIntoViewIfNeeded();
   await p.screenshot({ path: `/tmp/u-${name}-dialog.png` });
   await p.keyboard.press("Escape");
   if (name === "mobile") await p.getByTestId("nav-more").click();

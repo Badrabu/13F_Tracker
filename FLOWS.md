@@ -3,6 +3,7 @@
 ## Preserve existing flows
 - Changes: open feed, search, investor/category/move filters, sort, pagination, saved-only and reset.
 - Evidence: open a change, review dates/history/sources, click original filing, save/unsave and mute.
+- At 1200px and wider, switch moves in the selected evidence rail without closing it; close returns focus to the originating control. The Moves, Crowd Check, Dossier and Name Check share the same evidence body as the smaller-screen dialog.
 - Watchlist: search, add, priority toggle, pause/resume, mute/unmute, cancel/remove/restore.
 - Cross-investor: search, all three overlap modes, open constituent evidence.
 - Sources: original links, complete/partial coverage and methodology.
