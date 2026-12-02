@@ -58,6 +58,8 @@ export function parseFiling(raw:string,meta:Omit<FilingDoc,"rows"|"reportedCount
  const rowCounts={shares:rows.length,options:optionRows.length,other:all.length-rows.length-optionRows.length};
  return {...meta,amendmentType:xmlValue(raw,"amendmentType"),reportedCount:count,parsedCount:all.length,rows,optionRows,rowCounts,valueScale:valueScaleFor(meta.filed)};
 }
+/** Post-import SIC lookups: on in production, off elsewhere; FILING_WATCH_SECTOR_LOOKUP=1 or 0 overrides. */
+export const sectorLookupEnabled=()=>process.env.FILING_WATCH_SECTOR_LOOKUP?process.env.FILING_WATCH_SECTOR_LOOKUP==="1":process.env.NODE_ENV==="production";
 export type ImportResult={status:"Updated"|"Unchanged";message:string};
 /**
  * Import a 13F filer. Built-in funds write data/<id>.json; every other filer writes ONE shared copy keyed by CIK.
@@ -109,6 +111,9 @@ async function importFromEdgar(investor:Investor,visitor:string,cik:string,isSta
  if(previous&&changed)writeJson(path.join(runtime,"filing-backups",`${isStandard?investor.id:"cik-"+cik}-${Date.now()}.json`),previous);
  if(isStandard){await persistSource("public","filing:"+investor.id,set);writeJson(standard,set);}
  else await writeShared(cik,set);
+ if(changed||!previous){const {writeDeltaFor}=await import("./delta");writeDeltaFor(set);}
+ // Sector SIC lookup for the new CUSIPs runs after the import, in the background, through the same queue and pacing.
+ if(!isStandard&&sectorLookupEnabled())void import("./sectors").then(m=>enqueueImport("sectors:"+cik,()=>m.lookupAfterImport(set,getPublic))).catch(e=>console.error("sector lookup failed:",(e as Error).message));
  return {status:changed?"Updated" as const:"Unchanged" as const,message:`${submissions.name}: ${imported.length} complete documents; latest period ${periods[0]}. Options retained as context.`};
 }
 function isoDate(date:string){const [m,d,y]=date.split("/");return `${y.length===2?"20"+y:y}-${m.padStart(2,"0")}-${d.padStart(2,"0")}`;}

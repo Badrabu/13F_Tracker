@@ -75,6 +75,24 @@ export type ResearchData = { observedAt: string; period: string; previousPeriod:
 // v1.12 Dossier and Name Check payloads (read-only views over stored 13F holdings).
 export type DossierHolding = { cusip: string; company: string; securityClass: string; shares: number; value: number; weight: number; rank: number; previousShares: number; previousWeight: number; previousRank?: number };
 export type DossierQuarter = { period: string; filed: string; url: string; positions: number; totalValue: number; optionLines: number; amended: boolean };
-export type DossierData = { id: string; name: string; cik: string; period: string; compared: boolean; shownPeriod?: string; previousPeriod?: string; filed?: string; url?: string; positions: number; totalValue: number; top: DossierHolding[]; quarters: DossierQuarter[]; filings: Coverage["filings"]; error?: string };
-export type NameCheckRow = { investorId: string; compared: boolean; period: string; previousPeriod?: string; shares: number; previousShares: number; value: number; previousValue: number; weight: number; previousWeight: number; rank?: number; calls: number; previousCalls: number; puts: number; previousPuts: number; callValue: number; putValue: number; history: { period: string; shares: number }[]; filed: string; url: string };
-export type NameCheckData = { cusip: string; company: string; securityClass: string; period: string; rows: NameCheckRow[]; related: { cusip: string; company: string; securityClass: string; funds: number }[] };
+export type DossierChange = import("./dossier-metrics").DossierChange;
+export type DossierConcentration = import("./dossier-metrics").DossierConcentration;
+export type DossierTurnover = import("./dossier-metrics").DossierTurnover;
+export type DossierSectorMix = import("./dossier-metrics").DossierSectorMix;
+export type DossierPairSummary = import("./dossier-metrics").DossierPairSummary;
+export type DossierData = {
+  id: string; name: string; cik: string; period: string; compared: boolean; shownPeriod?: string; previousPeriod?: string;
+  filed?: string; url?: string; positions: number; totalValue: number; top: DossierHolding[]; quarters: DossierQuarter[];
+  filings: Coverage["filings"]; error?: string;
+  /** Present when this quarter is compared with the prior one. Absent on a skipped pair (for example Ackman Q1). */
+  changes?: DossierChange[]; held?: DossierChange[];
+  pair?: DossierPairSummary;
+  history?: DossierPairSummary[];
+  concentration?: DossierConcentration;
+  turnover?: DossierTurnover;
+  sectors?: DossierSectorMix[];
+  sectorCoverage?: { percent: number; classified: number; total: number };
+};
+export type NameCheckRow = { investorId: string; compared: boolean; period: string; previousPeriod?: string; shares: number; previousShares: number; value: number; previousValue: number; weight: number; previousWeight: number; rank?: number; calls: number; previousCalls: number; puts: number; previousPuts: number; callValue: number; putValue: number; history: { period: string; shares: number; value: number }[]; /** Implied-13F-price flow for this pair. Null when the filer isn't compared this quarter. */ flow: number | null; /** Reported value change. Null when not compared. Includes price movement. */ valueChange: number | null; filed: string; url: string };
+export type NameSector = { id: string; name: string; source: "fund-vehicle" | "override" | "sic" | "unclassified"; sic?: string; sicDescription?: string; note?: string };
+export type NameCheckData = { cusip: string; company: string; securityClass: string; period: string; sector: NameSector; rows: NameCheckRow[]; related: { cusip: string; company: string; securityClass: string; funds: number }[] };

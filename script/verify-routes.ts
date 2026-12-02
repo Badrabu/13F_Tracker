@@ -61,5 +61,8 @@ assert.deepEqual(parseRoute("#/dossiers/leopold?scope=floor"), { view: "Dossier"
 assert.equal(routeHash("Dossier", undefined, undefined, undefined, "leopold"), "#/dossiers/leopold");
 assert.equal(routeHash("Dossier", "all", "2026-06-30", "floor", "leopold"), "#/dossiers/leopold?q=2026-Q2");
 assert.equal(routeHash("Name Check", undefined, undefined, "floor", "594918104"), "#/names/594918104?scope=floor");
+assert.deepEqual(parseRoute("#/rotation?scope=floor&q=2026-Q2"), { view: "Rotation", scope: "floor", period: "2026-06-30" });
+assert.equal(routeHash("Rotation", undefined, "2026-06-30", "floor"), "#/rotation?scope=floor&q=2026-Q2");
+assert.equal(routeHash("Rotation"), "#/rotation");
 assert.deepEqual(parseRoute(routeHash("Dossier", undefined, undefined, undefined, odd)), { view: "Dossier", target: odd }, "page ids round-trip");
 console.log("verify-routes: PASS (every view slug, fallback, /filers/:id, encoding round-trip, quarter ?q= parse/format/round-trip, ?scope=floor, #/dossiers/:id, #/names/:cusip)");

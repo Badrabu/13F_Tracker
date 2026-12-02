@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "note": "Per-CUSIP sector overrides. Each needs a source note citing an SEC record. Overrides win over the SIC lookup; they never apply to fund or ETP rows.",
+  "overrides": {}
+}

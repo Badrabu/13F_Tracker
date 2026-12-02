@@ -186,3 +186,76 @@ The follow model, names, Hot Tape, Dossier, Name Check and phone tabs are unchan
 - **Filing chip.** The top bar says `As of {quarter end}`. It adds `Filed {date}` when every compared filing for that quarter shares one date, and `Latest filing {date}` when the dates differ.
 - **Congress Disclosures** is in the desktop sidebar, the same feed as More → Congress Disclosures on a phone. The name stays Congress Disclosures.
 - Filled buttons on the dark desk use near-black text on the bright accent so the label still clears 4.5:1. `script/verify-contrast.ts` checks both themes.
+
+## v1.18 — Holdings delta and estimated trading flow
+
+`shared/delta.ts` compares two quarter-end share books CUSIP by CUSIP. For each security it records shares, reported value and implied 13F price (value ÷ shares) before and after, the reported value change, a kind (New position, Full exit, Addition, Reduction, Unchanged) and an **estimated trading flow**:
+
+| Kind | Flow |
+| --- | --- |
+| New position | + value this quarter |
+| Full exit | − value last quarter |
+| Continuing position | (shares now − shares before) × (value now ÷ shares now) |
+| Unchanged share count | 0, even if the reported value moved |
+
+Flow is not price movement and not a trade record; the reported value change includes price movement. Option rows stay out of the share book. Values use the same dollar scaling as The Moves, so pre-2023 thousands are converted. Review reasons (possible split, possible identifier change) are copied from The Moves rule, with no corporate-action adjustment. A pair The Moves refuses (Pershing Square Q2 vs Q1) is stored as skipped with no rows.
+
+`server/delta.ts` keeps one delta file per filer, never per viewer: `data/deltas/<id>.json` for the starter funds (gitignored, rebuilt from `data/<id>.json`) and `runtime/shared/deltas/cik-<cik>.json` for custom filers. Each file has a fingerprint of the filings it came from. An import or amendment rebuilds it, a stale fingerprint is rebuilt on read, and the cold sweep deletes it along with the filings. No SEC or OpenFIGI requests. `script/verify-delta.ts` is part of `npm run verify`.
+
+## v1.18 — SIC-derived sectors
+
+Sectors are SIC-derived from SEC filer metadata, not GICS. `data/sector-taxonomy.json` defines each Filing Watch sector only by SEC Standard Industrial Classification codes and ranges; when several match, the narrowest range wins. Rules for one 13F share row, in order:
+
+1. **Funds & ETPs** when the 13F class or issuer name has a fund token from the taxonomy (ETF, ETN, ETP, iShares, SPDR and other listed sponsors). The trust's or adviser's own SIC is never used.
+2. **Override** from `data/sector-overrides.json`. Each needs an SEC source note. Empty for now.
+3. **Issuer SIC** from `data/sector-cache.json` (starter funds) or `runtime/shared/sector-cache.json` (custom filers), per CUSIP and then per CUSIP-6 issuer. SIC 8880 (ADR catch-all) is Unclassified ("ADR, no business SIC").
+4. Anything else is **Unclassified**. Nothing is guessed from the issuer name.
+
+The SIC lookup uses SEC data only. The CUSIP is found in the SEC fails-to-deliver files to get a symbol. The symbol leads to a CIK in SEC `company_tickers.json`, and the CIK leads to `sic` in `data.sec.gov/submissions`. The path is rejected when the SEC company title doesn't match the CUSIP's issuer. The symbol is only a bridge and is never stored or shown. OpenFIGI is not used, so no ticker strings are cached. Lookups run with the EDGAR User-Agent and the global 600ms pacing. For the starter funds that's `npm run sectors:lookup`, a one-off local run. For custom filers it runs in the background after an import, on by default in production; `FILING_WATCH_SECTOR_LOOKUP=1` or `0` overrides that. Page requests and CI never look anything up. `script/verify-sectors.ts` uses fixtures only.
+
+`sectorCoverage` reports classified share-book value over total share-book value, with Unclassified in the total. Sector views show that percentage and switch to a low-coverage state below 60%.
+
+## v1.18 — Shared chart system
+
+`client/src/components/charts/` is the one chart kit used by Sector map, Name Check and Dossier. Helpers shared with the tests are in `shared/charts.ts`.
+
+- `ChartFrame` holds a visible title and unit, a legend, loading, empty and not-compared states, and a **Show the numbers as a table** disclosure. The table is built from the same rows as the chart.
+- `DivergingBars` shows signed flow around a zero axis. It's HTML, so long labels wrap and each row is a button or a focusable item with a tooltip that names the quarter pair.
+- `ColumnSeries` and `LineSeries` use Recharts, the only chart library. Animation is off under `prefers-reduced-motion`. Line series also differ by dash pattern, so color isn't the only cue.
+- `HeatGrid` shows a sector × quarter grid of signed flow and becomes stacked cards on phones.
+
+Colors are CSS tokens only: `--flow-pos` (blue, net buying) and `--flow-neg` (orange, net selling) in Ledger Light and the dark desk. Values always carry a sign and an arrow. `script/verify-charts.ts` checks token use, AA contrast for the pair and every heat tint in both themes, that the pair is blue/orange rather than red/green, that table fallbacks match the series, and the chart states.
+
+## v1.18 — Sector map
+
+`#/rotation` is the Sector map: estimated trading flow by SIC-derived sector for the funds in view. My Desk is the 13F filers you follow, excluding paused and muted ones. The Floor is the starter 13F set only. `GET /api/rotation` aggregates those filers and no one else. The browser receives the sector totals, never a raw share book.
+
+The primary number is trading flow from the holdings delta. Reported value change is shown beside it and labeled "includes price movement." Unclassified is a sector of its own and stays inside every total. The coverage line is the share of share-book value with a sector. Below 60% the page shows a low-coverage state instead of the chart, until you ask for the partial map.
+
+On a desktop the entry sits in the left rail next to Crowd Check. On a phone it is under More, and the primary tabs stay at four. Choosing a sector lists the CUSIPs whose share counts changed, and each one opens Name Check. A fund name in that list opens its Dossier. A quarter with no compared filing says so, naming the fund. `script/verify-rotation.ts` checks the sums against the holdings delta.
+
+## v1.18 — Name Check charts
+
+Name Check (`#/names/:cusip`) keeps one page per CUSIP. Each holder row now shows implied-13F-price flow next to shares, weight, and reported value, and says "Not compared" when that filer has no pair for the quarter. A diverging chart sums that flow across the funds in view for every retained quarter pair, with the reported value change labeled "includes price movement." A line chart shows each fund's reported quarter-end share count, with the same numbers in a table. "Who changed this name" lists the funds whose share count changed, quarter by quarter. The sector line is the SIC-derived sector, or Unclassified, with the SIC when one was found. No ticker is shown. Options stay in their own section. `script/verify-namecheck.ts` checks the flow against the holdings delta.
+
+## v1.18 — Dossier charts
+
+The Dossier (`#/dossiers/:id`) stays one page per filer. When a quarter is compared it adds:
+
+- Buys vs sells from estimated trading flow, for this pair and every retained pair that isn't skipped.
+- A full "This quarter's changes" list of every new, added, trimmed, or exited share-book CUSIP, with a toggle between "Meet my thresholds" and "All share-book changes." Unchanged holdings sit in a "Held, unchanged shares" disclosure. Default sort is largest |flow|.
+- Share-book concentration: top 1, 5 and 10 weights, plus HHI (sum of squared weight fractions). Options excluded.
+- One-way share-book turnover at implied 13F prices: `0.5 × Σ|flow| / average of the two books`, with gross buys and sells. Books with more than 500 share positions get a note that high turnover can mean activity, not a single view.
+- A sector mix for this filer only, with coverage and a link to the Sector map.
+
+A skipped pair (Pershing Square Q2 vs Q1) keeps the reason and does not invent turnover or a buys-vs-sells chart. `script/verify-dossier.ts` covers concentration, turnover from flow, and that skip.
+
+## v1.18 — Reconciliation
+
+`script/verify-reconcile.ts` checks that Dossier, Sector map and Name Check totals match the holdings delta and the share books: valueBefore / valueAfter, net flow, turnover from flow (not value change), Floor sector-map flow including Unclassified, Name Check CUSIP flow, and a price-up / unchanged-shares fixture that stays at flow 0 everywhere. It also scans the new pages for banned marketing wording and confirms verify scripts do not fetch EDGAR or OpenFIGI.
+
+### Remaining gaps
+
+- **Sector coverage on the starter set is high.** `data/sector-cache.json` ships with the T2 branch (6663 CUSIPs checked via SEC FTD → company_tickers → submissions; 4879 with an SIC). On The Floor, classified share-book value is about **99%** for Q3 2026, **98.6%** for Q2, and **98.3%** for Q1 (Funds & ETPs count as classified; Unclassified is ~1–2%). Rerun `npm run sectors:lookup` locally when starter filings add new CUSIPs.
+- **No ticker map ships.** OpenFIGI was not used. Name Check and every other page stay CUSIP-only; there is no ticker badge and no `#/tickers/:ticker` alias.
+- **`npm run verify:cloud` needs Supabase credentials** in this environment to hydrate Congress / commentary. The chart and sector work does not change that. `npm run check`, `npm run build`, and `npm run verify` pass offline.

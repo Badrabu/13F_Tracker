@@ -4,6 +4,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { workspaceStateSchema, type RefreshState, type WorkspaceState } from "../shared/schema";
 import { cikFromUrl, isBuiltin } from "../shared/follows";
+import { aggregateConstituents, aggregateRotation, historyColumn, rotationIds, type ConstituentRow, type FilerInput, type RotationData } from "../shared/rotation";
 import { initialState } from "../shared/seed";
 import { searchSec } from "../server/secSearch";
 
@@ -65,7 +66,7 @@ function visitor(request: Request): { id: string; headers: Headers } {
   return { id, headers };
 }
 
-type Meta = { defaultPeriod: string; periods: string[]; filers: string[] };
+type Meta = { defaultPeriod: string; periods: string[]; filers: string[]; sectorNames: Record<string, string> };
 let metaCache: Meta | undefined;
 
 async function meta(request: Request, env: Env): Promise<Meta> {
@@ -135,6 +136,32 @@ export default {
         const page = shard[cusip] || { cusip, company: "", securityClass: "", period, rows: [], related: [] };
         headers.set("cache-control", "public, max-age=300");
         return json(page, 200, headers);
+      }
+      if (request.method === "GET" && url.pathname === "/api/rotation") {
+        const period = periodOf(url, built);
+        const scope = url.searchParams.get("scope") === "floor" ? "floor" : "desk";
+        const sectorParam = url.searchParams.get("sector") || "";
+        const sector = /^[a-z-]{1,40}$/.test(sectorParam) && built.sectorNames[sectorParam] ? sectorParam : undefined;
+        const ids = rotationIds(scope, (await store.getWorkspace()).investors);
+        const builtIds = ids.filter((i) => built.filers.includes(i));
+        const outside: FilerInput[] = ids.filter((i) => !built.filers.includes(i)).map((investorId) => ({ investorId, reason: "This Cloudflare copy serves the built-in filings only. Imported filers stay on the Node server." }));
+        const load = async (p: string) => Promise.all(builtIds.map(async (fid) => {
+          const r = await env.ASSETS.fetch(new URL(`/cf/rotation/${fid}/${p}.json`, request.url));
+          return r.ok ? await r.json() as FilerInput : { investorId: fid, reason: "Not compared for this quarter." };
+        }));
+        const inputs = [...await load(period), ...outside];
+        const comparable = builtIds.length ? built.periods : [];
+        const base = aggregateRotation(scope, period, comparable, inputs, built.sectorNames);
+        const history = (await Promise.all(comparable.map(async (p) => historyColumn(p, p === period ? inputs : await load(p))))).filter((h): h is NonNullable<typeof h> => !!h);
+        let constituents: RotationData["constituents"];
+        if (sector) {
+          const lists = await Promise.all(inputs.filter((i) => i.summary).map(async (i) => {
+            const r = await env.ASSETS.fetch(new URL(`/cf/rotation/${i.investorId}/${period}/${sector}.json`, request.url));
+            return { investorId: i.investorId, rows: r.ok ? await r.json() as ConstituentRow[] : [] };
+          }));
+          constituents = aggregateConstituents(sector, lists);
+        }
+        return json({ ...base, history, constituents }, 200, headers);
       }
       if (request.method === "GET" && url.pathname === "/api/sec-search") {
         const q = url.searchParams.get("q") || "";

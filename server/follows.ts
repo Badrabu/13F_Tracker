@@ -83,6 +83,7 @@ export async function sweepCold(now = new Date()) {
     const tomb: Tombstone = { cold: true, cik, coldAt: now.toISOString() };
     await persistSource("public", `filing:cik-${cik}`, tomb); // overwrite the cloud copy with a few bytes
     writeJson(sharedFilingFile(cik), tomb);
+    fs.rmSync(path.join(runtimeDir(), "shared", "deltas", `cik-${cik}.json`), { force: true });
     Object.assign(e, { cold: true, coldAt: tomb.coldAt });
     cleared.push(cik);
   }

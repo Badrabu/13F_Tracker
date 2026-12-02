@@ -9,6 +9,8 @@ import { queryClient, apiRequest } from "./lib/queryClient";
 import { parseRoute, routeHash, QUARTER_VIEWS, SCOPE_VIEWS, PAGE_SLUGS, type Scope } from "./lib/routes";
 import { FollowButton, EmptyDesk, FollowListTools, FindFiler } from "./components/Follow";
 import { APP_TAGLINE, viewLabel, CONGRESS_NAME, CONGRESS_SUBTITLE, SNAPSHOT_LINE, LAG_LINE, FOOTER_LINE, awaitingLabel, moveTag } from "@shared/labels";
+import { FLOW_RULE } from "@shared/delta";
+import { SECTOR_SOURCE_LINE } from "@shared/sectors";
 import { followStatus, followCik, followId, floorInvestors, isBuiltin, type FollowResult } from "@shared/follows";
 
 const badQuarterNote = (q: string) => `"${q}" isn't a quarter like 2026-Q2, so the latest comparison is shown.`;
@@ -17,6 +19,7 @@ import {
   FolderOpen,
   Users,
   GitCompareArrows,
+  LayoutGrid,
   FileText,
   SlidersHorizontal,
   Search,
@@ -73,6 +76,7 @@ import {
 } from "./components/SourceTools";
 import { OptionsView, ExposureLine } from "./components/OptionsView";
 import { DossierView, NameCheckView } from "./components/Pages";
+import { RotationView, ROTATION_SUBTITLE } from "./components/RotationView";
 import { HotTape } from "./components/HotTape";
 import { DossiersIndex } from "./components/DossiersIndex";
 import { EvidenceSurface, useDesktopEvidence } from "./components/EvidenceSurface";
@@ -574,6 +578,7 @@ function Dashboard() {
   const tabs = [
     ["Changes", Activity],
     ["Cross-investor", GitCompareArrows],
+    ["Rotation", LayoutGrid],
     ["Options", Layers],
     ["Congress", Landmark],
     ["Watchlist", Users],
@@ -724,6 +729,8 @@ function Dashboard() {
                   ? `13F SHARE CHANGES · ${quarter(data.previousPeriod)} → ${quarter(data.period)}`
                   : view === "Cross-investor"
                     ? "CROWD CHECK · SAME SECURITY, SAME QUARTER"
+                    : view === "Rotation"
+                    ? "SECTOR MAP · SIC-DERIVED SECTORS"
                     : view === "Dossier"
                     ? "DOSSIER · 13F FILER"
                     : view === "Name Check"
@@ -741,6 +748,8 @@ function Dashboard() {
                   ? "The Moves"
                   : view === "Cross-investor"
                     ? "Who else moved this name"
+                    : view === "Rotation"
+                    ? "Sector map"
                     : view === "Options"
                     ? "The Options Book"
                     : view === "Watchlist"
@@ -761,6 +770,8 @@ function Dashboard() {
                   ? "New positions. Full exits. Changes worth a closer look."
                   : view === "Cross-investor"
                     ? "Compare disclosed share changes, not assumed intentions."
+                    : view === "Rotation"
+                    ? (onFloor ? ROTATION_SUBTITLE.replace("among funds you follow", "among the starter funds on The Floor") : ROTATION_SUBTITLE)
                     : view === "Options"
                     ? "Calls and puts, kept apart from share moves, so a hedge or a switch into calls isn't mistaken for a sale."
                     : view === "Watchlist"
@@ -817,7 +828,7 @@ function Dashboard() {
             ) : null}
             </div>
           </div>
-          {onFloor && view!=="Dossiers" && (
+          {onFloor && view!=="Dossiers" && view!=="Rotation" && (
             <p className="floor-note" data-testid="floor-note">
               <Info size={15} aria-hidden="true" />
               The Floor shows the {floor.length} starter names for everyone, whether or not you follow them. Your thresholds and muted securities still apply.
@@ -1506,6 +1517,17 @@ function Dashboard() {
               <OptionsView books={data.options || []} investors={scoped} onOpenDossier={openDossier} />
             </>
           )}
+          {view === "Rotation" && !deskEmpty && (
+            <>
+              <div className="scope-line">
+                <Info size={16} />
+                <span>{onFloor ? `The ${floor.filter((i) => i.category === "13F").length} starter 13F filers, whether or not you follow them.` : "13F funds you follow, not paused or muted."} Thresholds don't filter this map; every share-count change counts.</span>
+                <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData} />
+              </div>
+              <RotationView scope={onFloor ? "floor" : "desk"} period={data.period} investorMap={investorMap} onOpenName={openName} onOpenDossier={openDossier}
+                deskKey={investors.filter((i) => i.category === "13F" && !i.paused && !i.muted).map((i) => i.id).join(",")} />
+            </>
+          )}
           {view === "Dossiers" && <>
             <div className="scope-line"><span>{onFloor ? "Starter 13F filers, including funds you do not follow." : "13F filers you follow, including paused and muted funds."}</span>
               <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData}/></div>
@@ -1649,12 +1671,30 @@ function Dashboard() {
                     </p>
                   </div>
                   <div>
+                    <h3>Estimated trading flow</h3>
+                    <p data-testid="fine-print-flow">{FLOW_RULE}</p>
+                  </div>
+                  <div>
+                    <h3>Sectors and coverage</h3>
+                    <p data-testid="fine-print-sectors">
+                      {SECTOR_SOURCE_LINE} Each Filing Watch sector is a documented
+                      range of SEC Standard Industrial Classification codes. An
+                      issuer's SIC comes from its SEC submissions record, reached
+                      through the SEC fails-to-deliver CUSIP list and SEC company
+                      tickers. Funds and exchange-traded products are grouped as
+                      Funds &amp; ETPs. ADRs with only the depositary SIC, and anything
+                      with no SEC record, are Unclassified. Sector views show
+                      the share of share-book value that is classified, with
+                      Unclassified counted in the total. No ticker is shown,
+                      because tickers aren't in 13F filings.
+                    </p>
+                  </div>
+                  <div>
                     <h3>A deliberately limited denominator</h3>
                     <p>
                       Share-book weight is a position’s reported value divided
                       by all imported non-option SH holdings in that filing. It
-                      is not total AUM, net exposure or cash allocation. Dollar
-                      trade sizes are not inferred. Values are whole dollars for
+                      is not total AUM, net exposure or cash allocation. Values are whole dollars for
                       reports filed on or after January 3, 2023; earlier reports
                       used thousands and are converted. Principal-amount rows
                       (bonds, notes) are counted on each filing but excluded.

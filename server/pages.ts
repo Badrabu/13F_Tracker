@@ -1,12 +1,17 @@
 // v1.12 Dossier (one 13F filer) and Name Check (one CUSIP). Read-only views over the holdings already stored
 // for research: same loader, same retained quarters, same period selection. No SEC requests, no new storage.
-import type { DossierData, NameCheckData, NameCheckRow } from "@shared/schema";
+import type { DossierData, NameCheckData, NameCheckRow, NameSector } from "@shared/schema";
+import { tradingFlow } from "@shared/delta";
+import { changeRows, concentration, sectorMix, turnover, type DossierPairSummary } from "@shared/dossier-metrics";
+import { classify, sectorName } from "@shared/sectors";
 import { loadSets, prepareBooks, selectPeriod, cleanName, type Prepared } from "./research";
+import { deltaFor } from "./delta";
+import { sectors } from "./sectors";
 
 type Opts = { period?: string; active?: string[]; custom?: { id: string; cik: string }[] };
 const cache = new Map<string, { at: number; prepared: Prepared[] }>();
 /** Built books per viewer, kept briefly so a Dossier then a Name Check doesn't re-read every filing. */
-function booksFor(visitor: string | undefined, dataDir: string, opts: Opts): Prepared[] {
+export function booksFor(visitor: string | undefined, dataDir: string, opts: Opts): Prepared[] {
   const key = `${visitor}|${dataDir}|${JSON.stringify(opts.custom || [])}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < 15000) return hit.prepared;
@@ -36,7 +41,8 @@ export function dossier(visitor: string | undefined, id: string, dataDir = "data
   const b = pick(x, selected);
   if (!b) return { ...base, compared: false, error: x.error, top: [], quarters: [], positions: 0, totalValue: 0 };
   const { current, previous } = b;
-  const top = [...current.holdings.values()].sort((a, z) => z.value - a.value).slice(0, 10).map((h) => {
+  const holdings = [...current.holdings.values()];
+  const top = [...holdings].sort((a, z) => z.value - a.value).slice(0, 10).map((h) => {
     const before = previous?.holdings.get(h.cusip);
     return {
       cusip: h.cusip, company: cleanName(h.name), securityClass: h.class, shares: h.shares, value: h.value,
@@ -45,14 +51,62 @@ export function dossier(visitor: string | undefined, id: string, dataDir = "data
       previousRank: previous?.rank.get(h.cusip),
     };
   });
-  return {
+  const conc = concentration(holdings);
+  const ctx = sectors(dataDir);
+  const delta = deltaFor(x, dataDir);
+  const history: DossierPairSummary[] = delta.pairs.map((p) => ({
+    period: p.period, previousPeriod: p.previousPeriod, filed: p.filed, url: p.url,
+    buys: p.totals.buys, sells: p.totals.sells, flow: p.totals.flow, valueChange: p.totals.valueChange, skipped: p.skipped,
+  }));
+  const pair = delta.pairs.find((p) => p.period === current.period);
+  const out: DossierData = {
     ...base, compared: b.compared, shownPeriod: current.period, previousPeriod: previous?.period,
     filed: current.base.filed, url: current.base.url, positions: current.holdings.size, totalValue: current.total, top,
     quarters: x.books!.map((q) => ({ period: q.period, filed: q.base.filed, url: q.base.url, positions: q.holdings.size, totalValue: q.total, optionLines: q.optionLines, amended: q.docs.length > 1 })),
+    concentration: conc, history,
   };
+  // A skipped pair (Ackman Q2 vs Q1) keeps the reason and does not invent turnover or a buys/sells chart.
+  if (pair?.skipped) {
+    out.pair = history.find((h) => h.period === current.period);
+    out.error = out.error || pair.skipped;
+    return out;
+  }
+  if (b.compared && pair) {
+    const { changed, held } = changeRows(pair.rows, pair.totals.valueBefore, pair.totals.valueAfter);
+    const mix = sectorMix(ctx, holdings.map((h) => ({ cusip: h.cusip, name: h.name, class: h.class, value: h.value })), pair.rows);
+    out.changes = changed;
+    out.held = held;
+    out.pair = history.find((h) => h.period === current.period);
+    out.turnover = turnover(pair.totals, current.holdings.size);
+    out.sectors = mix.sectors;
+    out.sectorCoverage = mix.coverage;
+  } else if (!b.compared) {
+    const mix = sectorMix(ctx, holdings.map((h) => ({ cusip: h.cusip, name: h.name, class: h.class, value: h.value })), []);
+    out.sectors = mix.sectors;
+    out.sectorCoverage = mix.coverage;
+  }
+  return out;
 }
 
 export const CUSIP_RE = /^[0-9A-Z]{9}$/;
+/** Quarter-end shares and reported value for one CUSIP, oldest first. Value is 0 in a quarter the fund didn't hold it. */
+export function nameHistory(x: Prepared, cusip: string): NameCheckRow["history"] {
+  return [...x.books!].reverse().map((q) => {
+    const h = q.holdings.get(cusip);
+    return { period: q.period, shares: h?.shares || 0, value: h?.value || 0 };
+  });
+}
+/** Implied-13F-price flow for the shown pair. Null when that filer isn't compared. */
+export function namePair(compared: boolean, shares: number, previousShares: number, value: number, previousValue: number): { flow: number | null; valueChange: number | null } {
+  return compared
+    ? { flow: tradingFlow(previousShares, shares, previousValue, value), valueChange: value - previousValue }
+    : { flow: null, valueChange: null };
+}
+export function nameSector(dataDir: string, cusip: string, company: string, securityClass: string): NameSector {
+  const ctx = sectors(dataDir);
+  const hit = classify(ctx, { cusip, name: company, securityClass });
+  return { id: hit.sector, name: sectorName(ctx.taxonomy, hit.sector), source: hit.source, sic: hit.sic, sicDescription: hit.sicDescription, note: hit.note };
+}
 export function nameCheck(visitor: string | undefined, cusipRaw: string, dataDir = "data", opts: Opts = {}): NameCheckData {
   const cusip = cusipRaw.toUpperCase();
   const prepared = booksFor(visitor, dataDir, opts);
@@ -87,13 +141,14 @@ export function nameCheck(visitor: string | undefined, cusipRaw: string, dataDir
       rank: current.rank.get(cusip),
       calls: oc?.shares || 0, previousCalls: pc?.shares || 0, puts: op?.shares || 0, previousPuts: pp?.shares || 0,
       callValue: oc?.value || 0, putValue: op?.value || 0,
-      history: [...x.books!].reverse().map((q) => ({ period: q.period, shares: q.holdings.get(cusip)?.shares || 0 })),
+      history: nameHistory(x, cusip),
+      ...namePair(b.compared, now?.shares || 0, before?.shares || 0, now?.value || 0, before?.value || 0),
       filed: current.base.filed, url: current.base.url,
     });
   }
   rows.sort((a, z) => Math.max(z.value, z.previousValue) - Math.max(a.value, a.previousValue));
   return {
-    cusip, company, securityClass, period: selected, rows,
+    cusip, company, securityClass, period: selected, sector: nameSector(dataDir, cusip, company, securityClass), rows,
     related: [...related.values()].map((r) => ({ cusip: r.cusip, company: r.company, securityClass: r.securityClass, funds: r.funds.size })).sort((a, z) => z.funds - a.funds),
   };
 }

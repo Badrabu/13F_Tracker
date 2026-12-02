@@ -5,8 +5,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { loadResearch, loadSets, prepareBooks, selectPeriod, cleanName, type Prepared } from "../server/research";
-import { dossier, nameCheck } from "../server/pages";
+import { dossier, nameCheck, nameHistory, namePair, nameSector } from "../server/pages";
 import type { NameCheckData, NameCheckRow } from "../shared/schema";
+import { filerInput, rotation, sectorNames } from "../server/rotation";
+import { sectors } from "../server/sectors";
+import { aggregateConstituents, aggregateRotation, historyColumn } from "../shared/rotation";
+import { floorInvestors } from "../shared/follows";
 
 const outDir = path.resolve("dist/public/cf");
 type Book = NonNullable<Prepared["books"]>[number];
@@ -66,7 +70,8 @@ function nameIndex(prepared: Prepared[], period: string): Map<string, NameCheckD
         rank: current.rank.get(cusip),
         calls: oc?.shares || 0, previousCalls: pc?.shares || 0, puts: op?.shares || 0, previousPuts: pp?.shares || 0,
         callValue: oc?.value || 0, putValue: op?.value || 0,
-        history: [...x.books!].reverse().map((q) => ({ period: q.period, shares: q.holdings.get(cusip)?.shares || 0 })),
+        history: nameHistory(x, cusip),
+        ...namePair(b.compared, now?.shares || 0, before?.shares || 0, now?.value || 0, before?.value || 0),
         filed: current.base.filed, url: current.base.url,
       });
       rows.set(cusip, list);
@@ -85,7 +90,8 @@ function nameIndex(prepared: Prepared[], period: string): Map<string, NameCheckD
       .map((r) => ({ cusip: r.cusip, company: r.company, securityClass: r.securityClass, funds: r.funds.size }))
       .sort((a, z) => z.funds - a.funds);
     const named = meta.get(cusip);
-    out.set(cusip, { cusip, company: named?.company || "", securityClass: named?.securityClass || "", period: selected, rows: list, related });
+    const company = named?.company || "", securityClass = named?.securityClass || "";
+    out.set(cusip, { cusip, company, securityClass, period: selected, sector: nameSector("data", cusip, company, securityClass), rows: list, related });
   }
   return out;
 }
@@ -137,9 +143,46 @@ for (const period of periodsAvailable) {
   console.log(`cloudflare ${period}: ${research.moves.length} moves, ${names.size} names, ${shards.size} shards, research ${body.length} bytes`);
 }
 
+// Sector map: one small summary per filer and period, plus its changed positions per sector for the drill-down.
+const ctx = sectors("data");
+const floorIds = floorInvestors().filter((i) => i.category === "13F").map((i) => i.id);
+for (const x of prepared) {
+  for (const period of periodsAvailable) {
+    const { rows, ...input } = filerInput(x, period, ctx);
+    const dir = path.join(outDir, "rotation", x.s.id);
+    fs.mkdirSync(path.join(dir, period), { recursive: true });
+    fs.writeFileSync(path.join(dir, `${period}.json`), JSON.stringify(input));
+    for (const [sector, list] of Object.entries(rows || {})) fs.writeFileSync(path.join(dir, period, `${sector}.json`), JSON.stringify(list));
+  }
+}
+const readInput = (id: string, period: string) => {
+  const file = path.join(outDir, "rotation", id, `${period}.json`);
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { investorId: id, reason: "No filings on file for this fund." };
+};
+for (const period of periodsAvailable) {
+  const live = roundTrip(rotation(undefined, "data", { period, scope: "floor", ids: floorIds }));
+  const inputs = floorIds.map((id) => readInput(id, period));
+  const built = roundTrip(aggregateRotation("floor", live.period, live.periods, inputs, sectorNames(ctx)));
+  const history = live.periods.map((p) => historyColumn(p, floorIds.map((id) => readInput(id, p)))).filter((h) => !!h);
+  const same = (r: typeof live) => ({ scope: r.scope, period: r.period, periods: r.periods, filers: r.filers, notCompared: r.notCompared, sectors: r.sectors, totals: r.totals, coverage: r.coverage, lowCoverage: r.lowCoverage });
+  assert.deepEqual(same(live), same(built), `rotation ${period}`);
+  assert.deepEqual(live.history, history, `rotation history ${period}`);
+  const top = live.sectors[0];
+  if (top) {
+    const drilled = roundTrip(rotation(undefined, "data", { period, scope: "floor", ids: floorIds, sector: top.id }));
+    const lists = drilled.filers.map((f) => {
+      const file = path.join(outDir, "rotation", f.investorId, period, `${top.id}.json`);
+      return { investorId: f.investorId, rows: fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [] };
+    });
+    assert.deepEqual(drilled.constituents, aggregateConstituents(top.id, lists), `rotation constituents ${period}`);
+  }
+  console.log(`cloudflare ${period}: sector map ${live.sectors.length} sectors, ${live.coverage.percent.toFixed(1)}% of share-book value classified`);
+}
+
 fs.writeFileSync(path.join(outDir, "meta.json"), JSON.stringify({
   defaultPeriod,
   periods: periodsAvailable,
   filers: prepared.map((x) => x.s.id),
+  sectorNames: sectorNames(ctx),
 }));
 console.log(`cloudflare data ready in ${outDir}`);
