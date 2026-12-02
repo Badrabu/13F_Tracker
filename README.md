@@ -214,3 +214,14 @@ Sectors are SIC-derived from SEC filer metadata, not GICS. `data/sector-taxonomy
 The SIC lookup uses SEC data only. The CUSIP is found in the SEC fails-to-deliver files to get a symbol. The symbol leads to a CIK in SEC `company_tickers.json`, and the CIK leads to `sic` in `data.sec.gov/submissions`. The path is rejected when the SEC company title doesn't match the CUSIP's issuer. The symbol is only a bridge and is never stored or shown. OpenFIGI is not used, so no ticker strings are cached. Lookups run with the EDGAR User-Agent and the global 600ms pacing. For the starter funds that's `npm run sectors:lookup`, a one-off local run. For custom filers it runs in the background after an import, on by default in production; `FILING_WATCH_SECTOR_LOOKUP=1` or `0` overrides that. Page requests and CI never look anything up. `script/verify-sectors.ts` uses fixtures only.
 
 `sectorCoverage` reports classified share-book value over total share-book value, with Unclassified in the total. Sector views show that percentage and switch to a low-coverage state below 60%.
+
+## v1.18 — Shared chart system
+
+`client/src/components/charts/` is the one chart kit used by Sector map, Name Check and Dossier. Helpers shared with the tests are in `shared/charts.ts`.
+
+- `ChartFrame` holds a visible title and unit, a legend, loading, empty and not-compared states, and a **Show the numbers as a table** disclosure. The table is built from the same rows as the chart.
+- `DivergingBars` shows signed flow around a zero axis. It's HTML, so long labels wrap and each row is a button or a focusable item with a tooltip that names the quarter pair.
+- `ColumnSeries` and `LineSeries` use Recharts, the only chart library. Animation is off under `prefers-reduced-motion`. Line series also differ by dash pattern, so color isn't the only cue.
+- `HeatGrid` shows a sector × quarter grid of signed flow and becomes stacked cards on phones.
+
+Colors are CSS tokens only: `--flow-pos` (blue, net buying) and `--flow-neg` (orange, net selling) in Ledger Light and the dark desk. Values always carry a sign and an arrow. `script/verify-charts.ts` checks token use, AA contrast for the pair and every heat tint in both themes, that the pair is blue/orange rather than red/green, that table fallbacks match the series, and the chart states.
