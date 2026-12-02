@@ -9,12 +9,13 @@ import {managedStorage,durableGet,hydrateSources,hydratePublic} from "./durable"
 import {followedCustom,syncFollows,sweepCold,followCapError,isBuiltinId} from "./follows";
 import {searchSec} from "./secSearch";
 import {resolveVisitor} from "./identity";
+import {dossier,nameCheck,clearPageCache,CUSIP_RE} from "./pages";
 const visitor=(req:Request):string=>resolveVisitor({header:req.get("X-Visitor-Id"),remoteAddress:req.socket.remoteAddress,hostname:req.hostname});
 export async function registerRoutes(httpServer:Server,app:Express):Promise<Server>{
  recoverInterruptedRefreshes();
  // Cold sweep: clears shared filings nobody has followed for COLD_AFTER_DAYS. Runs at start, daily and after
  // follow changes. It never contacts SEC; re-following a cold filer re-imports it.
- const sweep=()=>hydratePublic().then(()=>sweepCold()).then(c=>{if(c.length){cache.clear();console.log(`cold sweep cleared ${c.length} shared filer(s)`);}}).catch(e=>console.error("cold sweep failed:",(e as Error).message));
+ const sweep=()=>hydratePublic().then(()=>sweepCold()).then(c=>{if(c.length){cache.clear();clearPageCache();console.log(`cold sweep cleared ${c.length} shared filer(s)`);}}).catch(e=>console.error("cold sweep failed:",(e as Error).message));
  void sweep();setInterval(sweep,864e5).unref();
  const cache=new Map<string,{at:number;json:string;gzip:Buffer}>();
  app.get("/api/research",async(req,res)=>{
@@ -37,6 +38,29 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
      res.send(payload.gzip);
    }else res.send(payload.json);
  });
+ // v1.12 Dossier and Name Check: same visitor rules and filer set as /api/research.
+ const pageOpts=async(req:Request)=>{
+   const id=visitor(req);
+   await hydrateSources(id);
+   const ws=await storage.getWorkspace(id);
+   const period=typeof req.query.period==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(req.query.period)?req.query.period:undefined;
+   const active=ws.investors.filter(i=>i.category==="13F"&&!i.removed&&!i.paused).map(i=>i.id);
+   return {id,opts:{period,active,custom:followedCustom(ws)}};
+ };
+ app.get("/api/dossier/:id",async(req,res)=>{
+   const fid=String(req.params.id||"");
+   if(!fid||fid.length>100)return res.status(400).json({message:"Invalid filer."});
+   const {id,opts}=await pageOpts(req);
+   const d=dossier(id,fid,"data",opts);
+   if(!d)return res.status(404).json({message:"That filer isn't on your desk or The Floor."});
+   res.json(d);
+ });
+ app.get("/api/name/:cusip",async(req,res)=>{
+   const cusip=String(req.params.cusip||"").toUpperCase();
+   if(!CUSIP_RE.test(cusip))return res.status(400).json({message:"A CUSIP is 9 letters and digits."});
+   const {id,opts}=await pageOpts(req);
+   res.json(nameCheck(id,cusip,"data",opts));
+ });
  app.get("/api/refresh",(req,res)=>res.json(refreshState(visitor(req))));
  app.post("/api/refresh",async(req,res)=>{
    const id=visitor(req),state=await storage.getWorkspace(id);
@@ -44,7 +68,7 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
    if(only&&typeof only!=="string")return res.status(400).json({message:"Invalid investor"});
    if(only&&!state.investors.some(i=>i.id===only&&!i.removed))return res.status(404).json({message:"Investor is not on your watchlist"});
    const {status,job}=await runRefresh(id,state.investors,only);
-   job.finally(()=>cache.clear());
+   job.finally(()=>{cache.clear();clearPageCache();});
    res.status(202).json(status);
  });
  const searchGate=new Map<string,number>();
@@ -74,9 +98,9 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
    await hydrateSources(id); // registry must reflect the cloud copy before it is updated
    const result=await storage.putWorkspace(id,parsed.data);
    await syncFollows(id,result);
-   cache.clear();void sweep();
+   cache.clear();clearPageCache();void sweep();
    const toImport=[...added,...restored];
-   if(toImport.length)void runRefresh(id,toImport,undefined,true,{reuse:true}).then(({job})=>job.finally(()=>cache.clear())).catch(e=>{
+   if(toImport.length)void runRefresh(id,toImport,undefined,true,{reuse:true}).then(({job})=>job.finally(()=>{cache.clear();clearPageCache();})).catch(e=>{
     if(!refreshState(id).running)writeJson(stateFile(id),{running:false,current:"Import needs retry",completed:0,total:toImport.length,finishedAt:new Date().toISOString(),results:toImport.map(i=>({id:i.id,status:"Error",message:(e as Error).message}))});
    });
    return res.json(result);

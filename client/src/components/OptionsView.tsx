@@ -31,7 +31,7 @@ export function ExposureLine({ exposure, compact }: { exposure: { previous: Expo
   );
 }
 
-export function OptionsView({ books, investors }: { books: OptionBook[]; investors: Investor[] }) {
+export function OptionsView({ books, investors, onOpenDossier }: { books: OptionBook[]; investors: Investor[]; onOpenDossier?: (id: string) => void }) {
   const [showHighVolume, setShowHighVolume] = useState(false);
   const [type, setType] = useState("All");
   const active = useMemo(() => new Map(investors.filter((i) => !i.paused && !i.muted && !i.removed).map((i) => [i.id, i])), [investors]);
@@ -84,7 +84,9 @@ export function OptionsView({ books, investors }: { books: OptionBook[]; investo
         <article key={m.id} className="move-card option-card" data-testid={`option-${m.id}`}>
           <div className="move-top">
             <span className="investor-byline">
-              {active.get(m.investorId)?.name}
+              {onOpenDossier ? (
+                <button type="button" className="byline-link" onClick={() => onOpenDossier(m.investorId)}>{active.get(m.investorId)?.name}</button>
+              ) : active.get(m.investorId)?.name}
               <span className="source-type">13F options</span>
             </span>
             <span className={`tag ${tone(m.label)}`} title={m.label} data-testid={`option-tag-${m.id}`}>{optionTag(m.label).text}</span>

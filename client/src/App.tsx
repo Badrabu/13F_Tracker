@@ -6,7 +6,7 @@ import {
   keepPreviousData,
 } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "./lib/queryClient";
-import { parseRoute, routeHash, QUARTER_VIEWS, SCOPE_VIEWS, type Scope } from "./lib/routes";
+import { parseRoute, routeHash, QUARTER_VIEWS, SCOPE_VIEWS, PAGE_SLUGS, type Scope } from "./lib/routes";
 import { FollowButton, EmptyDesk, FollowListTools, FindFiler } from "./components/Follow";
 import { APP_TAGLINE, viewLabel, CONGRESS_NAME, CONGRESS_SUBTITLE, SNAPSHOT_LINE, LAG_LINE, FOOTER_LINE, awaitingLabel, moveTag } from "@shared/labels";
 import { followStatus, followCik, followId, floorInvestors, isBuiltin, type FollowResult } from "@shared/follows";
@@ -59,6 +59,8 @@ import type {
   RowCounts,
   Settings,
   WorkspaceState,
+  DossierData,
+  NameCheckData,
 } from "@shared/schema";
 import {
   SourceRefresh,
@@ -68,6 +70,7 @@ import {
   CommentaryFeed,
 } from "./components/SourceTools";
 import { OptionsView, ExposureLine } from "./components/OptionsView";
+import { DossierView, NameCheckView } from "./components/Pages";
 
 const num = (n: number) => n.toLocaleString("en-US");
 const pct = (n: number) => `${n.toFixed(2)}%`;
@@ -166,6 +169,8 @@ function Dashboard() {
   const initialRoute = parseRoute(window.location.hash);
   const [view, setView] = useState(initialRoute.view);
   const [pendingFiler, setPendingFiler] = useState<string | undefined>(initialRoute.filer);
+  // v1.12: the filer id (Dossier) or CUSIP (Name Check) the page is about.
+  const [target, setTarget] = useState(initialRoute.target || "");
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState("All moves");
   const [investorFilter, setInvestorFilter] = useState(initialRoute.filer || "all");
@@ -225,6 +230,7 @@ function Dashboard() {
       if (window.location.hash && !window.location.hash.startsWith("#/")) return;
       const r = parseRoute(window.location.hash);
       navigate(r.view);
+      setTarget(r.target || "");
       if (QUARTER_VIEWS.includes(r.view)) setPeriod(r.period || "");
       if (SCOPE_VIEWS.includes(r.view)) setScope(r.scope || "desk");
       if (r.badQuarter) addNotice(badQuarterNote(r.badQuarter));
@@ -264,17 +270,19 @@ function Dashboard() {
     if (initialRoute.badQuarter) addNotice(badQuarterNote(initialRoute.badQuarter));
   }, []);
   // State -> hash. View changes add a history entry; filter and quarter changes replace the current one.
-  const lastView = useRef(view);
+  const lastView = useRef(PAGE_SLUGS[view] ? `${view}|${target}` : view);
   useEffect(() => {
     if (pendingFiler) return;
-    const target = routeHash(view, investorFilter, period, scope);
-    if (window.location.hash !== target) {
-      const url = window.location.pathname + window.location.search + target;
-      if (lastView.current !== view) window.history.pushState(null, "", url);
+    const hash = routeHash(view, investorFilter, period, scope, target);
+    // Opening another Dossier or Name Check is a new page too, so it gets its own history entry.
+    const page = PAGE_SLUGS[view] ? `${view}|${target}` : view;
+    if (window.location.hash !== hash) {
+      const url = window.location.pathname + window.location.search + hash;
+      if (lastView.current !== page) window.history.pushState(null, "", url);
       else window.history.replaceState(null, "", url);
     }
-    lastView.current = view;
-  }, [view, investorFilter, period, pendingFiler, scope]);
+    lastView.current = page;
+  }, [view, investorFilter, period, pendingFiler, scope, target]);
   function save(s: WorkspaceState) {
     setNotice("");
     mutation.mutate(s);
@@ -425,6 +433,33 @@ function Dashboard() {
     } catch (e) {
       setNotice(`Couldn't start the import: ${(e as Error).message.replace(/^\d+:\s*/, "")}`);
     }
+  }
+  const isPage = !!PAGE_SLUGS[view] && !!target;
+  const pageQuery = useQuery<DossierData | NameCheckData>({
+    queryKey: ["/api/page", view, target, data?.period],
+    enabled: isPage && !!data,
+    retry: false,
+    queryFn: async () => {
+      const path = view === "Dossier" ? `/api/dossier/${encodeURIComponent(target)}` : `/api/name/${encodeURIComponent(target)}`;
+      return (await apiRequest("GET", `${path}?period=${data!.period}`)).json();
+    },
+  });
+  const pageError = (() => {
+    if (!pageQuery.error) return undefined;
+    const m = /^\d{3}: (.*)$/s.exec((pageQuery.error as Error).message);
+    try { return m ? String(JSON.parse(m[1]).message || m[1]) : "Couldn't load this page. Try again."; } catch { return m ? m[1] : "Couldn't load this page. Try again."; }
+  })();
+  function openDossier(id: string) {
+    setSelected(null);
+    navigate("Dossier");
+    setTarget(id);
+    window.scrollTo(0, 0);
+  }
+  function openName(cusip: string) {
+    setSelected(null);
+    navigate("Name Check");
+    setTarget(cusip.toUpperCase());
+    window.scrollTo(0, 0);
   }
   function openFiler(id: string) {
     const followed = investors.some((i) => i.id === id);
@@ -597,10 +632,18 @@ function Dashboard() {
                   ? `13F SHARE CHANGES · ${quarter(data.previousPeriod)} → ${quarter(data.period)}`
                   : view === "Cross-investor"
                     ? "CROWD CHECK · SAME SECURITY, SAME QUARTER"
+                    : view === "Dossier"
+                    ? "DOSSIER · 13F FILER"
+                    : view === "Name Check"
+                    ? `NAME CHECK · CUSIP ${target}`
                     : "YOUR RESEARCH DESK"}
               </div>
               <h1>
-                {view === "Changes" && category === "Congress"
+                {view === "Dossier"
+                  ? investorMap[target]?.name || (pageQuery.data as DossierData | undefined)?.name || "Dossier"
+                  : view === "Name Check"
+                  ? (pageQuery.data as NameCheckData | undefined)?.company || "Name Check"
+                  : view === "Changes" && category === "Congress"
                   ? CONGRESS_NAME
                   : view === "Changes"
                   ? "The Moves"
@@ -615,7 +658,11 @@ function Dashboard() {
                         : "Make the signal yours"}
               </h1>
               <p>
-                {view === "Changes" && category === "Congress"
+                {view === "Dossier"
+                  ? "Top holdings, this quarter's moves and every retained filing for one 13F filer."
+                  : view === "Name Check"
+                  ? "Which funds added, cut, held or exited this security, from their 13F filings."
+                  : view === "Changes" && category === "Congress"
                   ? `${CONGRESS_SUBTITLE}.`
                   : view === "Changes"
                   ? "New positions. Full exits. Changes worth a closer look."
@@ -654,6 +701,7 @@ function Dashboard() {
             )}
             {view === "Changes" && investorFilter !== "all" && investorMap[investorFilter] &&
               followButtonFor(investorFilter, "follow-filer")}
+            {view === "Dossier" && investorMap[target] && followButtonFor(target, "follow-dossier")}
             {view === "Watchlist" ? (
               <button
                 data-testid="add-investor"
@@ -883,7 +931,9 @@ function Dashboard() {
                               <span className="mini-initial">
                                 {initials(investorMap[m.investorId].name)}
                               </span>
-                              {shortName(investorMap[m.investorId].name)}
+                              <button type="button" className="byline-link" data-testid={`dossier-link-${m.id}`} onClick={() => openDossier(m.investorId)}>
+                                {shortName(investorMap[m.investorId].name)}
+                              </button>
                               <span className="source-type">13F</span>
                             </div>
                             <button
@@ -1132,7 +1182,11 @@ function Dashboard() {
                             />
                           </button>
                         </div>
-                        <h2>{i.name}</h2>
+                        <h2>
+                          {i.category === "13F" ? (
+                            <button type="button" className="link-button" data-testid={`watch-dossier-${i.id}`} onClick={() => openDossier(i.id)}>{i.name}</button>
+                          ) : i.name}
+                        </h2>
                         <p>{i.firm}</p>
                         <div className="tags">
                           <span className="tag neutral">
@@ -1295,8 +1349,10 @@ function Dashboard() {
                           <span className="section-label">
                             {g.moves.length} INVESTORS
                           </span>
-                          <h2>{g.name}</h2>
-                          <small>CUSIP {g.cusip}</small>
+                          <h2>
+                            <button type="button" className="link-button" data-testid={`name-link-${g.cusip}`} onClick={() => openName(g.cusip)}>{g.name}</button>
+                          </h2>
+                          <small>CUSIP {g.cusip} · <button type="button" className="link-button" onClick={() => openName(g.cusip)}>Name Check</button></small>
                         </div>
                         <span className="tag neutral">{g.label}</span>
                       </div>
@@ -1346,7 +1402,51 @@ function Dashboard() {
                 <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData} />
               </div>
               <AwaitingNote data={data} investors={scoped} />
-              <OptionsView books={data.options || []} investors={scoped} />
+              <OptionsView books={data.options || []} investors={scoped} onOpenDossier={openDossier} />
+            </>
+          )}
+          {view === "Dossier" && (
+            <>
+            <div className="scope-line">
+              <Info size={16} />
+              <span>{quarter(data.previousPeriod)} → {quarter(data.period)} · Values as of quarter-end · Shares only; options kept separate</span>
+              <QuarterPicker data={data} value={period} onChange={setPeriod} busy={pageQuery.isFetching} />
+            </div>
+            <DossierView
+              d={pageQuery.data as DossierData | undefined}
+              loading={pageQuery.isLoading || (!pageQuery.data && statusOf(target) === "Loading")}
+              failed={target ? pageError : "Open a Dossier from a filer's name."}
+              data={data}
+              state={state}
+              investor={investorMap[target]}
+              coverage={data.coverage.find((c) => c.investorId === target)}
+              book={data.options?.find((b) => b.investorId === target)}
+              onOpenMove={setSelected}
+              onOpenName={openName}
+              onMoves={() => openFiler(target)}
+              onOptions={() => navigate("Options")}
+            />
+            </>
+          )}
+          {view === "Name Check" && !deskEmpty && (
+            <>
+              <div className="scope-line">
+                <Info size={16} />
+                <span>{quarter(data.previousPeriod)} → {quarter(data.period)} · Values as of quarter-end · Shares and options shown separately</span>
+                <QuarterPicker data={data} value={period} onChange={setPeriod} busy={pageQuery.isFetching} />
+              </div>
+              <NameCheckView
+                n={pageQuery.data as NameCheckData | undefined}
+                loading={pageQuery.isLoading}
+                failed={target ? pageError : "Open Name Check from a company name."}
+                data={data}
+                state={state}
+                scopedMap={scopedMap}
+                investorMap={investorMap}
+                onOpenDossier={openDossier}
+                onOpenName={openName}
+                onOpenMove={setSelected}
+              />
             </>
           )}
           {view === "Sources" && (
@@ -1557,6 +1657,14 @@ function Dashboard() {
                 {investorMap[selected.investorId]?.name} ·{" "}
                 {selected.securityClass} · CUSIP {selected.cusip}
               </DialogDescription>
+              <div className="dialog-pages">
+                <button type="button" className="link-button" data-testid="detail-name-check" onClick={() => openName(selected.cusip)}>
+                  Name Check: who else holds this <ArrowRight size={14} />
+                </button>
+                <button type="button" className="link-button" data-testid="detail-dossier" onClick={() => openDossier(selected.investorId)}>
+                  {shortName(investorMap[selected.investorId]?.name || "")} Dossier <ArrowRight size={14} />
+                </button>
+              </div>
               <div className="tags">
                 <span className={`tag ${tone(selected)}`} data-testid="detail-tag">{moveTag(selected).text}</span>
                 {moveTag(selected).detail && <span className="tag neutral">{moveTag(selected).detail}</span>}

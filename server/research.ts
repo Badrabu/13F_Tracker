@@ -20,7 +20,7 @@ function aggregate(rows:Holding[]){
   }
   return map;
 }
-function cleanName(n:string){return n===n.toUpperCase()?n.toLowerCase().replace(/\b\w/g,s=>s.toUpperCase()):n;}
+export function cleanName(n:string){return n===n.toUpperCase()?n.toLowerCase().replace(/\b\w/g,s=>s.toUpperCase()):n;}
 const normalizedSecurity=(h:Holding)=>`${h.name} ${h.class}`.toLowerCase().replace(/[^a-z0-9]/g,"");
 // Label rules. These are descriptions of reported numbers, not inferred intent.
 export const TRIM_MAX_CUT=30; // a cut under 30% of the share position (position remains) is a "Trim"
@@ -45,8 +45,9 @@ const quarterName=(p:string)=>`Q${Math.ceil(Number(p.slice(5,7))/3)} ${p.slice(0
  * opts.custom: the viewer's followed custom 13F filers ({id, cik}). Each resolves to the ONE shared copy for that CIK
  * (falling back to a pre-v1.8 per-viewer copy). Without opts.custom, the viewer's legacy folder is read as before.
  */
-export function loadResearch(visitor?:string,dataDir="data",opts:{period?:string;active?:string[];custom?:{id:string;cik:string}[]}={}):ResearchData {
- const {period:requested,active}=opts;
+type LoadOpts={period?:string;active?:string[];custom?:{id:string;cik:string}[]};
+/** Reads the viewer's filing sets: seed filers plus followed custom filers (shared copy per CIK). */
+export function loadSets(visitor?:string,dataDir="data",opts:LoadOpts={}){
  const directory=path.resolve(dataDir);
  const extra:Coverage[]=[],importErrors=new Map<string,string>();
  const sets=fs.readdirSync(directory).filter(n=>n.endsWith(".json")&&n!=="filing-index.json").map(n=>JSON.parse(fs.readFileSync(path.join(directory,n),"utf8")) as FilingSet);
@@ -74,10 +75,11 @@ export function loadResearch(visitor?:string,dataDir="data",opts:{period?:string
    }
   }else if(fs.existsSync(custom))for(const f of fs.readdirSync(custom).filter(n=>n.endsWith(".json")))sets.push(readJson<FilingSet>(path.join(custom,f),null!));
  }
- const moves:Move[]=[],coverage:Coverage[]=[],optionBooks:OptionBook[]=[];
- let filingCount=0;
- // Pass 1: build every retained quarter's book (only the latest RETAINED_QUARTERS are used).
- const prepared=sets.map(s=>{
+ return {sets,extra,importErrors};
+}
+/** Pass 1: every retained quarter's book per filer (only the latest RETAINED_QUARTERS). Used by research, Dossier and Name Check. */
+export function prepareBooks(sets:FilingSet[]){
+ return sets.map(s=>{
    const originals=s.docs.filter(d=>!d.amendmentType&&!d.error);
    const amendments=s.docs.filter(d=>!!d.amendmentType&&!d.error);
    const valid=s.docs.every(d=>!d.error&&d.reportedCount===d.parsedCount&&d.parsedCount>0);
@@ -107,12 +109,24 @@ export function loadResearch(visitor?:string,dataDir="data",opts:{period?:string
    });
    return {s,sourceRows,periods,books,amendments};
  });
- // Comparison periods: the newer quarter of each adjacent pair still on disk.
- const comparable=(x:typeof prepared[number])=>x.periods?x.periods.slice(0,-1):[];
+}
+export type Prepared=ReturnType<typeof prepareBooks>[number];
+/** Comparison periods: the newer quarter of each adjacent pair still on disk. Same rule for every view. */
+export function selectPeriod(prepared:Prepared[],requested?:string,active?:string[]){
+ const comparable=(x:Prepared)=>x.periods?x.periods.slice(0,-1):[];
  const periodsAvailable=[...new Set(prepared.flatMap(comparable))].sort().reverse();
  const activePrepared=active?.length?prepared.filter(x=>active.includes(x.s.id)):prepared;
  const defaultPeriod=[...new Set(activePrepared.flatMap(comparable))].sort().reverse()[0]||periodsAvailable[0]||"";
  const selected=requested&&periodsAvailable.includes(requested)?requested:defaultPeriod;
+ return {periodsAvailable,defaultPeriod,selected};
+}
+export function loadResearch(visitor?:string,dataDir="data",opts:LoadOpts={}):ResearchData {
+ const {period:requested,active}=opts;
+ const {sets,extra,importErrors}=loadSets(visitor,dataDir,opts);
+ const prepared=prepareBooks(sets);
+ const {periodsAvailable,defaultPeriod,selected}=selectPeriod(prepared,requested,active);
+ const moves:Move[]=[],coverage:Coverage[]=[],optionBooks:OptionBook[]=[];
+ let filingCount=0;
  for(const x of prepared){
    const s=x.s,sourceRows=x.sourceRows;
    if(!x.periods||!x.books){coverage.push({investorId:s.id,status:"Source only",reason:x.error!,filings:sourceRows});continue;}
