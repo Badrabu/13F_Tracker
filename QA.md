@@ -261,3 +261,6 @@ The same Filing Watch app asset was updated, not replaced with a new app. In a f
 - Existing behaviour, unchanged: going from a Congress filer page back to `#/changes` keeps the Congress source filter, so the strip stays hidden until the filter is changed. The earlier-quarter check loads the page fresh for this reason.
 - `npm run qa:browser` and `npm run qa:desk` (local mode): PASS.
 - Screenshots at 375, 768 and 1280 (`script/shots-tape.mjs`): no horizontal overflow.
+## v1.14: Phone navigation
+
+`node script/qa-item14.mjs` tests the five labels and all destinations at 375px, minimum touch-target height, current indicators, Escape and focus return, Congress reload, quarter persistence, back/forward, bottom clearance, and the 700/701px breakpoint. It also checks for overflow and duplicate primary navigation at 768px and 1280px. The test is included in `npm run qa:pages`; set `QA_SHOTS=docs/v1.14` to capture screenshots.

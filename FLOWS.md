@@ -7,7 +7,7 @@
 - Cross-investor: search, all three overlap modes, open constituent evidence.
 - Sources: original links, complete/partial coverage and methodology.
 - Preferences: thresholds, new/exit switches, reset/save, security unmute and reload persistence.
-- Desktop and mobile: preserve the existing sidebar, typography, colors and panel arrangement.
+- Desktop/tablet: preserve the sidebar. Mobile (up to 700px): Moves, Crowd, Options and Watchlist open their existing pages; More opens Congress Disclosures, The Fine Print and Preferences. Escape restores focus to More. Back/forward retains the selected comparison quarter, and the final control clears the fixed bar.
 
 ## Requested fixes and acceptance checks
 - Refresh: real SEC request, progress, checked timestamp, partial-failure messaging, keep last-good data.

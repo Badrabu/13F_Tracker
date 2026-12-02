@@ -72,6 +72,7 @@ import {
 import { OptionsView, ExposureLine } from "./components/OptionsView";
 import { DossierView, NameCheckView } from "./components/Pages";
 import { HotTape } from "./components/HotTape";
+import { MobileNav, useMobileNavigation } from "./components/MobileNav";
 import { hotTape } from "@shared/tape";
 
 const num = (n: number) => n.toLocaleString("en-US");
@@ -168,6 +169,7 @@ function App() {
 }
 
 function Dashboard() {
+  const mobileNav = useMobileNavigation();
   const initialRoute = parseRoute(window.location.hash);
   const [view, setView] = useState(initialRoute.view);
   const [pendingFiler, setPendingFiler] = useState<string | undefined>(initialRoute.filer);
@@ -176,7 +178,7 @@ function Dashboard() {
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState("All moves");
   const [investorFilter, setInvestorFilter] = useState(initialRoute.filer || "all");
-  const [category, setCategory] = useState("All sources");
+  const [category, setCategory] = useState(initialRoute.congress ? "Congress" : "All sources");
   const [savedOnly, setSavedOnly] = useState(false);
   const [sort, setSort] = useState("relevance");
   const [limit, setLimit] = useState(25);
@@ -237,7 +239,10 @@ function Dashboard() {
       if (SCOPE_VIEWS.includes(r.view)) setScope(r.scope || "desk");
       if (r.badQuarter) addNotice(badQuarterNote(r.badQuarter));
       if (r.filer) setPendingFiler(r.filer);
-      else if (r.view === "Changes") setInvestorFilter("all");
+      else if (r.view === "Changes") {
+        setInvestorFilter("all");
+        setCategory(r.congress ? "Congress" : "All sources");
+      }
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
@@ -275,16 +280,17 @@ function Dashboard() {
   const lastView = useRef(PAGE_SLUGS[view] ? `${view}|${target}` : view);
   useEffect(() => {
     if (pendingFiler) return;
-    const hash = routeHash(view, investorFilter, period, scope, target);
+    const congressPage = view === "Changes" && investorFilter === "all" && category === "Congress";
+    const hash = routeHash(view, investorFilter, period, scope, target, congressPage);
     // Opening another Dossier or Name Check is a new page too, so it gets its own history entry.
-    const page = PAGE_SLUGS[view] ? `${view}|${target}` : view;
+    const page = congressPage ? "Congress" : PAGE_SLUGS[view] ? `${view}|${target}` : view;
     if (window.location.hash !== hash) {
       const url = window.location.pathname + window.location.search + hash;
       if (lastView.current !== page) window.history.pushState(null, "", url);
       else window.history.replaceState(null, "", url);
     }
     lastView.current = page;
-  }, [view, investorFilter, period, pendingFiler, scope, target]);
+  }, [view, investorFilter, period, pendingFiler, scope, target, category]);
   function save(s: WorkspaceState) {
     setNotice("");
     mutation.mutate(s);
@@ -544,7 +550,7 @@ function Dashboard() {
           Filing Watch<span className="tagline">{APP_TAGLINE}</span>
         </div>
         <div className="nav-label">DISCOVER</div>
-        <nav aria-label="Primary">
+        {!mobileNav && <nav aria-label="Primary">
           {tabs.map(([label, Icon]) => (
             <button
               data-testid={`nav-${label}`}
@@ -560,7 +566,7 @@ function Dashboard() {
               )}
             </button>
           ))}
-        </nav>
+        </nav>}
         <div className="priority-nav">
           <div className="nav-label">PRIORITY NAMES</div>
           {investors
@@ -600,6 +606,16 @@ function Dashboard() {
           </button>
         </div>
       </aside>
+      {mobileNav && <MobileNav current={view === "Changes" && category === "Congress" ? "Congress" : view}
+        onGo={key => {
+          if (key === "Congress" || key === "Changes") {
+            setPendingFiler(undefined);
+            setInvestorFilter("all");
+            setCategory(key === "Congress" ? "Congress" : "All sources");
+          }
+          navigate(key === "Congress" ? "Changes" : key);
+          window.scrollTo(0, 0);
+        }} />}
       <div className="workspace">
         <header className="topbar">
           <div className="breadcrumb">

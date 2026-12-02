@@ -50,6 +50,8 @@ for (const h of ["#/changes?scope=floor", "#/filers/buffett?scope=floor&q=2026-Q
   const r = parseRoute(h); assert.equal(routeHash(r.view, r.filer, r.period, r.scope), h, `round-trip ${h}`);
 }
 // v1.12 pages
+assert.deepEqual(parseRoute(routeHash("Changes", "all", "2026-06-30", "floor", undefined, true)),
+  { view: "Changes", congress: true, scope: "floor", period: "2026-06-30" }, "Congress shortcut keeps scope and quarter");
 assert.deepEqual(parseRoute("#/dossiers/leopold"), { view: "Dossier", target: "leopold" });
 assert.deepEqual(parseRoute("#/names/02079k305"), { view: "Name Check", target: "02079K305" }, "CUSIP is uppercased");
 assert.deepEqual(parseRoute("#/dossiers/"), { view: "Changes" }, "a page with no id falls back");

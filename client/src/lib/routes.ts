@@ -32,7 +32,7 @@ export function periodToQuarter(p: string): string | undefined {
 }
 
 const safeDecode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
-export type Route = { view: string; filer?: string; target?: string; period?: string; badQuarter?: string; scope?: Scope };
+export type Route = { view: string; filer?: string; target?: string; period?: string; badQuarter?: string; scope?: Scope; congress?: boolean };
 export function parseRoute(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#\/?/, "").split("?");
   const parts = path.split("/").filter(Boolean).map(safeDecode);
@@ -44,6 +44,7 @@ export function parseRoute(hash: string): Route {
       ? { view: "Changes", filer: parts[1] }
       : { view: Object.keys(VIEW_SLUGS).find((v) => VIEW_SLUGS[v] === parts[0]) || "Changes" };
   const params = new URLSearchParams(query), q = params.get("q");
+  if (parts[0] === "congress") route.congress = true;
   if (params.get("scope") === "floor" && SCOPE_VIEWS.includes(route.view)) route.scope = "floor";
   if (q && QUARTER_VIEWS.includes(route.view)) {
     const period = quarterToPeriod(q);
@@ -52,11 +53,11 @@ export function parseRoute(hash: string): Route {
   }
   return route;
 }
-export function routeHash(view: string, filer?: string, period?: string, scope?: Scope, target?: string): string {
+export function routeHash(view: string, filer?: string, period?: string, scope?: Scope, target?: string, congress = false): string {
   const base =
     PAGE_SLUGS[view] && target
       ? `#/${PAGE_SLUGS[view]}/${encodeURIComponent(target)}`
-      : view === "Changes" && filer && filer !== "all" ? `#/filers/${encodeURIComponent(filer)}` : `#/${VIEW_SLUGS[view] || "changes"}`;
+      : view === "Changes" && filer && filer !== "all" ? `#/filers/${encodeURIComponent(filer)}` : congress && view === "Changes" ? "#/congress" : `#/${VIEW_SLUGS[view] || "changes"}`;
   const q = period && QUARTER_VIEWS.includes(view) ? periodToQuarter(period) : undefined;
   const params = [scope === "floor" && SCOPE_VIEWS.includes(view) ? "scope=floor" : "", q ? `q=${q}` : ""].filter(Boolean);
   return params.length ? `${base}?${params.join("&")}` : base;
