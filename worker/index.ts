@@ -82,15 +82,24 @@ function periodOf(url: URL, built: Meta) {
   return PERIOD.test(asked) && built.periods.includes(asked) ? asked : built.defaultPeriod;
 }
 
+/** Assets SPA fallback returns 200 HTML for missing /cf/* files; never treat that as JSON. */
+async function cfJson<T>(env: Env, request: Request, pathname: string): Promise<T | null> {
+  const asset = await env.ASSETS.fetch(new URL(pathname, request.url));
+  const type = (asset.headers.get("content-type") || "").toLowerCase();
+  if (!asset.ok || !type.includes("json")) return null;
+  try { return await asset.json() as T; }
+  catch { return null; }
+}
+
 async function research(request: Request, env: Env, built: Meta) {
   const period = periodOf(new URL(request.url), built);
   const name = period === built.defaultPeriod && !new URL(request.url).searchParams.get("period")
     ? "research-default.json"
     : `research-${period}.json`;
-  const asset = await env.ASSETS.fetch(new URL(`/cf/${name}`, request.url));
-  if (!asset.ok) return fail(404, "That quarter is not in the built-in filings.");
+  const body = await cfJson<unknown>(env, request, `/cf/${name}`);
+  if (!body) return fail(404, "That quarter is not in the built-in filings.");
   const headers = new Headers({ "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300" });
-  return new Response(asset.body, { headers });
+  return new Response(JSON.stringify(body), { headers });
 }
 
 const searchGate = new Map<string, number>();
@@ -120,19 +129,17 @@ export default {
         const fid = decodeURIComponent(dossierId[1] || "");
         if (!FILER.test(fid)) return fail(400, "Invalid filer.", headers);
         const period = periodOf(url, built);
-        const asset = await env.ASSETS.fetch(new URL(`/cf/dossier/${fid}/${period}.json`, request.url));
-        if (!asset.ok) return fail(404, "That filer isn't on your desk or The Floor.", headers);
-        headers.set("content-type", "application/json; charset=utf-8");
+        const page = await cfJson<unknown>(env, request, `/cf/dossier/${fid}/${period}.json`);
+        if (!page) return fail(404, "That filer isn't on your desk or The Floor.", headers);
         headers.set("cache-control", "public, max-age=300");
-        return new Response(asset.body, { headers });
+        return json(page, 200, headers);
       }
       const nameId = url.pathname.match(/^\/api\/name\/([^/]+)$/);
       if (request.method === "GET" && nameId) {
         const cusip = decodeURIComponent(nameId[1] || "").toUpperCase();
         if (!CUSIP.test(cusip)) return fail(400, "A CUSIP is 9 letters and digits.", headers);
         const period = periodOf(url, built);
-        const asset = await env.ASSETS.fetch(new URL(`/cf/name/${period}/${cusip.slice(0, 2)}.json`, request.url));
-        const shard = asset.ok ? await asset.json() as Record<string, unknown> : {};
+        const shard = await cfJson<Record<string, unknown>>(env, request, `/cf/name/${period}/${cusip.slice(0, 2)}.json`) || {};
         const page = shard[cusip] || { cusip, company: "", securityClass: "", period, rows: [], related: [] };
         headers.set("cache-control", "public, max-age=300");
         return json(page, 200, headers);
@@ -146,8 +153,8 @@ export default {
         const builtIds = ids.filter((i) => built.filers.includes(i));
         const outside: FilerInput[] = ids.filter((i) => !built.filers.includes(i)).map((investorId) => ({ investorId, reason: "This Cloudflare copy serves the built-in filings only. Imported filers stay on the Node server." }));
         const load = async (p: string) => Promise.all(builtIds.map(async (fid) => {
-          const r = await env.ASSETS.fetch(new URL(`/cf/rotation/${fid}/${p}.json`, request.url));
-          return r.ok ? await r.json() as FilerInput : { investorId: fid, reason: "Not compared for this quarter." };
+          const row = await cfJson<FilerInput>(env, request, `/cf/rotation/${fid}/${p}.json`);
+          return row || { investorId: fid, reason: "Not compared for this quarter." };
         }));
         const inputs = [...await load(period), ...outside];
         const comparable = builtIds.length ? built.periods : [];
@@ -156,8 +163,8 @@ export default {
         let constituents: RotationData["constituents"];
         if (sector) {
           const lists = await Promise.all(inputs.filter((i) => i.summary).map(async (i) => {
-            const r = await env.ASSETS.fetch(new URL(`/cf/rotation/${i.investorId}/${period}/${sector}.json`, request.url));
-            return { investorId: i.investorId, rows: r.ok ? await r.json() as ConstituentRow[] : [] };
+            const rows = await cfJson<ConstituentRow[]>(env, request, `/cf/rotation/${i.investorId}/${period}/${sector}.json`);
+            return { investorId: i.investorId, rows: rows || [] };
           }));
           constituents = aggregateConstituents(sector, lists);
         }

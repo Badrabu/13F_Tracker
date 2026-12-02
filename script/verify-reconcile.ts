@@ -147,6 +147,10 @@ const close = (a: number, b: number) => Math.abs(a - b) < 1e-6 * Math.max(1, Mat
     const body = fs.readFileSync(path.join("script", script), "utf8");
     assert.ok(!/\bfetch\(\s*[`'"]https?:\/\/(api\.openfigi|data\.sec\.gov|www\.sec\.gov)/i.test(body), `${script} must not call EDGAR/OpenFIGI`);
   }
+  // Cloudflare Assets SPA fallback returns 200 HTML for missing files; the Worker must refuse that as JSON.
+  const worker = fs.readFileSync("worker/index.ts", "utf8");
+  assert.ok(worker.includes("cfJson") && worker.includes('type.includes("json")'), "Worker must reject non-JSON /cf assets");
+  assert.ok(fs.readFileSync("client/src/components/SourceTools.tsx", "utf8").includes("congress-unavailable"), "Congress empty state on CF");
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });
