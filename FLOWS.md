@@ -5,6 +5,7 @@
 - Evidence: open a change, review dates/history/sources, click original filing, save/unsave and mute.
 - At 1200px and wider, switch moves in the selected evidence rail without closing it; close returns focus to the originating control. The Moves, Crowd Check, Dossier and Name Check share the same evidence body as the smaller-screen dialog.
 - Watchlist: search, add, priority toggle, pause/resume, mute/unmute, cancel/remove/restore.
+- Dossiers: sidebar or More → Dossiers, search My Desk or The Floor, open a filing history and return with the same quarter, scope, search and list position. Browsing is read-only.
 - Cross-investor: search, all three overlap modes, open constituent evidence.
 - Sources: original links, complete/partial coverage and methodology.
 - Preferences: thresholds, new/exit switches, reset/save, security unmute and reload persistence.

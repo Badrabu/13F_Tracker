@@ -14,7 +14,7 @@ const primary = [
   ["Options", "Options", Layers], ["Watchlist", "Watchlist", Users],
 ] as const;
 export function MobileNav({ current, onGo }: { current: string; onGo: (key: string) => void }) {
-  const moreCurrent = ["Congress", "Sources", "Preferences"].includes(current);
+  const moreCurrent = ["Congress", "Sources", "Preferences", "Dossiers","Dossier"].includes(current);
   return <nav className="mobile-tabs" aria-label="Primary">
     {primary.map(([key, label, Icon]) => <button key={key} data-testid={`nav-${key}`}
       aria-current={current === key ? "page" : undefined} onClick={() => onGo(key)}>
@@ -25,7 +25,7 @@ export function MobileNav({ current, onGo }: { current: string; onGo: (key: stri
         <Ellipsis aria-hidden="true" size={19}/><span>More</span>
       </button></Menu.Trigger>
       <Menu.Portal><Menu.Content className="mobile-more" side="top" align="end" sideOffset={8} collisionPadding={8}>
-        {["Congress", "Sources", "Preferences"].map(key => <Menu.Item key={key} data-testid={`nav-${key}`}
+        {["Dossiers", "Congress", "Sources", "Preferences"].map(key => <Menu.Item key={key} data-testid={`nav-${key}`}
           aria-current={current === key ? "page" : undefined} onSelect={() => onGo(key)}>
           {key === "Congress" ? CONGRESS_NAME : viewLabel(key)}
         </Menu.Item>)}

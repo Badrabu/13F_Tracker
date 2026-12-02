@@ -54,7 +54,8 @@ assert.deepEqual(parseRoute(routeHash("Changes", "all", "2026-06-30", "floor", u
   { view: "Changes", congress: true, scope: "floor", period: "2026-06-30" }, "Congress shortcut keeps scope and quarter");
 assert.deepEqual(parseRoute("#/dossiers/leopold"), { view: "Dossier", target: "leopold" });
 assert.deepEqual(parseRoute("#/names/02079k305"), { view: "Name Check", target: "02079K305" }, "CUSIP is uppercased");
-assert.deepEqual(parseRoute("#/dossiers/"), { view: "Changes" }, "a page with no id falls back");
+assert.deepEqual(parseRoute("#/dossiers/"), { view: "Dossiers" }, "a directory link needs no id");
+assert.deepEqual(parseRoute(routeHash("Dossiers",undefined,"2026-06-30","floor")), {view:"Dossiers",scope:"floor",period:"2026-06-30"});
 assert.deepEqual(parseRoute("#/names/594918104?scope=floor&q=2026-Q2"), { view: "Name Check", target: "594918104", scope: "floor", period: "2026-06-30" });
 assert.deepEqual(parseRoute("#/dossiers/leopold?scope=floor"), { view: "Dossier", target: "leopold" }, "Dossier has no scope toggle");
 assert.equal(routeHash("Dossier", undefined, undefined, undefined, "leopold"), "#/dossiers/leopold");
