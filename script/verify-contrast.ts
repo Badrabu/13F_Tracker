@@ -18,6 +18,8 @@ const text: [string, string][] = [
   ["green", "surface"], ["green", "green-bg"], ["red", "surface"], ["red", "red-bg"],
   ["gold-text", "surface"], ["gold-text", "gold-bg"], ["gold-text", "warn-bg"], ["gold-text", "bg"],
   ["note-ink", "note-bg"], ["navy", "gold-bg"],
+  // v1.13 Hot Tape chips (rest and hover)
+  ["green", "surface-2"], ["red", "surface-2"], ["ink", "surface-2"], ["green", "blue-light"], ["red", "blue-light"], ["ink", "blue-light"], ["text-muted", "blue-light"],
 ];
 const indicators: [string, string][] = [["gold", "surface"], ["gold", "gold-bg"], ["gold", "bg"], ["blue", "surface"]];
 const lines: string[] = [];

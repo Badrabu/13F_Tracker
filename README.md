@@ -146,3 +146,13 @@ Two read-only pages built from the 13F holdings already stored. No new SEC reque
 - Both pages follow the quarter picker (`?q=2026-Q2`), and Name Check also follows `?scope=floor`. Opening another page adds a history entry, so back and forward work.
 - Server: `server/pages.ts` reuses `loadSets`, `prepareBooks` and `selectPeriod` from `server/research.ts`, so moves and coverage are identical to v1.11. Rules shared with the client live in `shared/pages.ts`.
 - Tests: `script/verify-dossier.ts` and `script/verify-namecheck.ts` (part of `npm run verify`), page routes in `verify-routes.ts`, and browser QA in `npm run qa:pages` (`script/qa-item12.mjs`).
+
+## v1.13 — Hot Tape
+
+A strip at the top of The Moves listing the 8 securities moved by the most funds this quarter. Built from the moves already shown, so there are no new SEC requests, no new storage and no Supabase changes.
+
+- Where it shows: The Moves with All investors selected, on My Desk ("Most moved on your desk") or The Floor ("Most moved on The Floor"). It is hidden on filer pages, the Congress source and other views.
+- What counts: 13F share moves only (options and Congress trades are excluded) that meet your thresholds, from funds that are not paused, removed or muted, on CUSIPs that are not muted. Each fund counts once per CUSIP, and a security needs at least 2 funds.
+- Order: number of funds, then number adding or opening, then company name A–Z. Each chip shows the fund count, the number added or new (↑, green) and the number cut or exited (↓, red), and opens that name's Name Check.
+- It follows the quarter picker (`?q=2026-Q2`) and the title names both quarters. Chips are at least 44px tall. They sit in 4 columns on desktop and 2 on tablet, and scroll sideways on mobile.
+- Code: rules in `shared/tape.ts`, the component in `client/src/components/HotTape.tsx`. Tests: `script/verify-tape.ts` (part of `npm run verify`) and `script/qa-item13.mjs` (part of `npm run qa:pages`).
