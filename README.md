@@ -249,3 +249,13 @@ The Dossier (`#/dossiers/:id`) stays one page per filer. When a quarter is compa
 - A sector mix for this filer only, with coverage and a link to the Sector map.
 
 A skipped pair (Pershing Square Q2 vs Q1) keeps the reason and does not invent turnover or a buys-vs-sells chart. `script/verify-dossier.ts` covers concentration, turnover from flow, and that skip.
+
+## v1.18 — Reconciliation
+
+`script/verify-reconcile.ts` checks that Dossier, Sector map and Name Check totals match the holdings delta and the share books: valueBefore / valueAfter, net flow, turnover from flow (not value change), Floor sector-map flow including Unclassified, Name Check CUSIP flow, and a price-up / unchanged-shares fixture that stays at flow 0 everywhere. It also scans the new pages for live / real-time / smart-money wording and confirms verify scripts do not fetch EDGAR or OpenFIGI.
+
+### Remaining gaps
+
+- **Sector coverage on the starter set is still low.** With the SIC cache empty (the local `npm run sectors:lookup` run was still requesting SEC submissions and had not written `data/sector-cache.json`), The Floor shows about **4.0%** of share-book value classified for Q3 2026 vs Q2 2026 and **3.4%** for Q2 vs Q1. Almost all flow lands in Unclassified or Funds & ETPs (fund-vehicle tokens). The Sector map correctly shows the low-coverage state below 60%. Commit the cache on the T2 branch once the lookup finishes, then remeasure.
+- **No ticker map ships.** OpenFIGI was not used. Name Check and every other page stay CUSIP-only; there is no ticker badge and no `#/tickers/:ticker` alias.
+- **`npm run verify:cloud` needs Supabase credentials** in this environment to hydrate Congress / commentary. The chart and sector work does not change that. `npm run check`, `npm run build`, and `npm run verify` pass offline.

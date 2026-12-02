@@ -11,7 +11,7 @@
     "start": "NODE_ENV=production node dist/index.cjs",
     "check": "tsc",
     "db:push": "drizzle-kit push",
-    "verify": "tsx script/verify-labels.ts && tsx script/verify-research.ts && tsx script/verify-delta.ts && tsx script/verify-sectors.ts && tsx script/verify-periods.ts && tsx script/verify-units.ts && tsx script/verify-auth.ts && tsx script/verify-routes.ts && tsx script/verify-follow.ts && tsx script/verify-desk.ts && tsx script/verify-names.ts && tsx script/verify-contrast.ts && tsx script/verify-charts.ts && tsx script/verify-rotation.ts && tsx script/verify-dossier.ts && tsx script/verify-namecheck.ts && tsx script/verify-tape.ts",
+    "verify": "tsx script/verify-labels.ts && tsx script/verify-research.ts && tsx script/verify-delta.ts && tsx script/verify-sectors.ts && tsx script/verify-periods.ts && tsx script/verify-units.ts && tsx script/verify-auth.ts && tsx script/verify-routes.ts && tsx script/verify-follow.ts && tsx script/verify-desk.ts && tsx script/verify-names.ts && tsx script/verify-contrast.ts && tsx script/verify-charts.ts && tsx script/verify-rotation.ts && tsx script/verify-dossier.ts && tsx script/verify-namecheck.ts && tsx script/verify-tape.ts && tsx script/verify-reconcile.ts",
     "verify:cloud": "tsx script/verify-fixes.ts && tsx script/verify-durable.ts",
     "qa:browser": "node script/qa-item2.mjs && node script/qa-item3.mjs && node script/qa-item4.mjs && node script/qa-item7.mjs",
     "qa:desk": "node script/qa-item9.mjs",
