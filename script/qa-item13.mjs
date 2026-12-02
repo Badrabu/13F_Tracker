@@ -42,7 +42,7 @@ for (const [name, vp] of [["desktop", { width: 1440, height: 1000 }], ["tablet",
   }
   await p.goto(`${B}/#/filers/pelosi`); await p.waitForTimeout(1500);
   assert.equal(await p.locator("[data-testid=hot-tape]").count(), 0, "not on Congress");
-  // An earlier quarter changes the title (fresh load: the Source filter from a Congress page is kept on hash changes, as before)
+  // An earlier-quarter deep link loads the corresponding strip on a fresh page.
   await p.goto(`${B}/#/changes?q=2026-Q2`); await p.reload(); await p.waitForSelector("[data-testid=hot-tape] .tape-chip", { timeout: 90000 });
   assert.match(await p.locator("#tape-h").textContent(), /Q2 2026 vs Q1 2026$/);
   assert.deepEqual(errs, [], `${name} console errors`);

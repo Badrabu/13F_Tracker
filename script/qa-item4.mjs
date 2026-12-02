@@ -13,6 +13,7 @@ for (const [name, vp] of [["desktop", { width: 1440, height: 1000 }], ["mobile",
   await p.locator(".evidence-dialog h3", { hasText: "Original evidence" }).scrollIntoViewIfNeeded();
   await p.screenshot({ path: `/tmp/u-${name}-dialog.png` });
   await p.keyboard.press("Escape");
+  if (name === "mobile") await p.getByTestId("nav-more").click();
   await p.locator("[data-testid=nav-Sources]").click();
   await p.waitForSelector(".source-table [data-testid=row-note]");
   const cohen = p.locator(".source-table article", { hasText: "Point72" });

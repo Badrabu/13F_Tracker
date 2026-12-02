@@ -33,6 +33,7 @@ for (const [name, vp] of [["desktop", { width: 1440, height: 1000 }], ["mobile",
     out[name + "_" + v] = [await p.locator(".scope-line span").first().textContent(), await p.locator("[data-testid=quarter-picker]").first().inputValue()];
     await p.screenshot({ path: `/tmp/q-${name}-${v}.png` });
   }
+  if (name === "mobile") await p.getByTestId("nav-more").click();
   await p.locator("[data-testid=nav-Sources]").click();
   await p.waitForSelector(".methodology");
   out[name + "_method"] = await p.locator(".method-grid h3").allTextContents();

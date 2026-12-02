@@ -3,7 +3,7 @@
 // Usage: node script/qa-item9.mjs   (server on 127.0.0.1:5000)
 import { chromium } from "playwright";
 import fs from "node:fs";
-const BASE = "http://127.0.0.1:5000";
+const BASE = `http://127.0.0.1:${process.env.QA_LOCAL_PORT || "5000"}`;
 const storage = await (await fetch(BASE + "/api/storage")).json();
 if (storage.mode !== "local") { console.error("qa-item9 needs a local-mode server (SUPABASE_* empty)."); process.exit(2); }
 const run = Date.now().toString(36);

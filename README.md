@@ -156,3 +156,6 @@ A strip at the top of The Moves listing the 8 securities moved by the most funds
 - Order: number of funds, then number adding or opening, then company name A–Z. Each chip shows the fund count, the number added or new (↑, green) and the number cut or exited (↓, red), and opens that name's Name Check.
 - It follows the quarter picker (`?q=2026-Q2`) and the title names both quarters. Chips are at least 44px tall. They sit in 4 columns on desktop and 2 on tablet, and scroll sideways on mobile.
 - Code: rules in `shared/tape.ts`, the component in `client/src/components/HotTape.tsx`. Tests: `script/verify-tape.ts` (part of `npm run verify`) and `script/qa-item13.mjs` (part of `npm run qa:pages`).
+## v1.14: Phone navigation
+
+On screens up to 700px wide, a fixed bar links to Moves, Crowd, Options and Watchlist. More opens Congress Disclosures, The Fine Print and Preferences. The Congress shortcut (`#/congress`) opens the all-investor disclosure feed, not a 13F share feed. Supported pages retain the selected quarter and desk/floor scope. The sidebar stays in use above 700px. This navigation needs no new stored data or API.

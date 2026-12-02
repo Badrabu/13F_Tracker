@@ -20,6 +20,7 @@ for (const [name, vp] of [["desktop", { width: 1440, height: 1000 }], ["mobile",
   out[name + "_card"] = await p.locator(".move-card .move-evidence span").first().textContent();
   await p.screenshot({ path: `/tmp/r-${name}-filer.png` });
   // Nav click pushes history; back returns to filer link
+  if (name === "mobile") await p.getByTestId("nav-more").click();
   await p.locator("[data-testid=nav-Sources]").click();
   out[name + "_afterClick"] = [p.url().split("#")[1], await crumb()];
   await p.goBack(); await p.waitForTimeout(400);
