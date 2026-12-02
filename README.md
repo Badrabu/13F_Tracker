@@ -256,6 +256,6 @@ A skipped pair (Pershing Square Q2 vs Q1) keeps the reason and does not invent t
 
 ### Remaining gaps
 
-- **Sector coverage on the starter set is still low.** With the SIC cache empty (the local `npm run sectors:lookup` run was still requesting SEC submissions and had not written `data/sector-cache.json`), The Floor shows about **4.0%** of share-book value classified for Q3 2026 vs Q2 2026 and **3.4%** for Q2 vs Q1. Almost all flow lands in Unclassified or Funds & ETPs (fund-vehicle tokens). The Sector map correctly shows the low-coverage state below 60%. Commit the cache on the T2 branch once the lookup finishes, then remeasure.
+- **Sector coverage on the starter set is high.** `data/sector-cache.json` ships with the T2 branch (6663 CUSIPs checked via SEC FTD → company_tickers → submissions; 4879 with an SIC). On The Floor, classified share-book value is about **99%** for Q3 2026, **98.6%** for Q2, and **98.3%** for Q1 (Funds & ETPs count as classified; Unclassified is ~1–2%). Rerun `npm run sectors:lookup` locally when starter filings add new CUSIPs.
 - **No ticker map ships.** OpenFIGI was not used. Name Check and every other page stay CUSIP-only; there is no ticker badge and no `#/tickers/:ticker` alias.
 - **`npm run verify:cloud` needs Supabase credentials** in this environment to hydrate Congress / commentary. The chart and sector work does not change that. `npm run check`, `npm run build`, and `npm run verify` pass offline.
