@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "title": "Filing Watch sectors (SIC-derived)",
+  "note": "Sectors are SIC-derived from SEC filer metadata, not GICS. Each bucket is defined only by the SIC codes and ranges below. When several entries match a code, the narrowest range wins (an explicit code is width 0). A code that matches nothing is Unclassified.",
+  "source": "SEC Standard Industrial Classification codes as listed by the SEC Division of Corporation Finance: https://www.sec.gov/search-filings/standard-industrial-classification-sic-code-list",
+  "fundVehicle": {
+    "note": "A 13F row is a fund or exchange-traded product when its class or issuer name contains one of these whole tokens. The trust's or adviser's own SIC is never used for these rows.",
+    "classTokens": ["ETF", "ETN", "ETP"],
+    "nameTokens": ["ETF", "ETN", "ETP", "ISHARES", "SPDR", "PROSHARES", "DIREXION", "VANECK", "INVESCO QQQ", "WISDOMTREE", "GLOBAL X", "KRANESHARES", "GRANITESHARES", "ROUNDHILL", "DEFIANCE", "TRADR", "GRAYSCALE", "SELECT SECTOR"]
+  },
+  "adrCatchAll": "8880",
+  "sectors": [
+    { "id": "funds", "name": "Funds & ETPs", "codes": ["6221", "6722", "6726"], "ranges": [] },
+    { "id": "energy", "name": "Energy", "codes": [], "ranges": [["1200", "1399"], ["2900", "2999"], ["4610", "4619"]] },
+    { "id": "materials", "name": "Materials", "codes": [], "ranges": [["1000", "1099"], ["1400", "1499"], ["2400", "2499"], ["2600", "2699"], ["2800", "2899"], ["3000", "3099"], ["3200", "3399"]] },
+    { "id": "industrials", "name": "Industrials", "codes": [], "ranges": [["1500", "1799"], ["3400", "3599"], ["3700", "3799"], ["3800", "3899"], ["4000", "4799"], ["5000", "5199"], ["7300", "7399"], ["8100", "8999"]] },
+    { "id": "consumer-goods", "name": "Consumer goods", "codes": ["3711", "3751", "3651"], "ranges": [["0100", "0999"], ["2000", "2399"], ["2500", "2599"], ["3100", "3199"], ["3630", "3639"], ["3900", "3999"]] },
+    { "id": "consumer-services", "name": "Retail & consumer services", "codes": [], "ranges": [["5200", "5999"], ["7000", "7299"], ["7500", "7599"], ["7900", "7999"], ["8200", "8299"]] },
+    { "id": "health", "name": "Health care", "codes": ["8731"], "ranges": [["2830", "2836"], ["3840", "3851"], ["8000", "8099"]] },
+    { "id": "technology", "name": "Technology", "codes": [], "ranges": [["3570", "3579"], ["3600", "3699"], ["3820", "3829"], ["7370", "7379"]] },
+    { "id": "communications", "name": "Media & communications", "codes": [], "ranges": [["2700", "2799"], ["4800", "4899"], ["7800", "7899"]] },
+    { "id": "utilities", "name": "Utilities", "codes": [], "ranges": [["4900", "4999"]] },
+    { "id": "financials", "name": "Financials", "codes": [], "ranges": [["6000", "6499"], ["6700", "6799"]] },
+    { "id": "real-estate", "name": "Real estate", "codes": ["6798"], "ranges": [["6500", "6599"]] },
+    { "id": "unclassified", "name": "Unclassified", "codes": [], "ranges": [] }
+  ]
+}

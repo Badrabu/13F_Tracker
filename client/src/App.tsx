@@ -10,6 +10,7 @@ import { parseRoute, routeHash, QUARTER_VIEWS, SCOPE_VIEWS, PAGE_SLUGS, type Sco
 import { FollowButton, EmptyDesk, FollowListTools, FindFiler } from "./components/Follow";
 import { APP_TAGLINE, viewLabel, CONGRESS_NAME, CONGRESS_SUBTITLE, SNAPSHOT_LINE, LAG_LINE, FOOTER_LINE, awaitingLabel, moveTag } from "@shared/labels";
 import { FLOW_RULE } from "@shared/delta";
+import { SECTOR_SOURCE_LINE } from "@shared/sectors";
 import { followStatus, followCik, followId, floorInvestors, isBuiltin, type FollowResult } from "@shared/follows";
 
 const badQuarterNote = (q: string) => `"${q}" isn't a quarter like 2026-Q2, so the latest comparison is shown.`;
@@ -1652,6 +1653,21 @@ function Dashboard() {
                   <div>
                     <h3>Estimated trading flow</h3>
                     <p data-testid="fine-print-flow">{FLOW_RULE}</p>
+                  </div>
+                  <div>
+                    <h3>Sectors and coverage</h3>
+                    <p data-testid="fine-print-sectors">
+                      {SECTOR_SOURCE_LINE} Each Filing Watch sector is a documented
+                      range of SEC Standard Industrial Classification codes. An
+                      issuer's SIC comes from its SEC submissions record, reached
+                      through the SEC fails-to-deliver CUSIP list and SEC company
+                      tickers. Funds and exchange-traded products are grouped as
+                      Funds &amp; ETPs. ADRs with only the depositary SIC, and anything
+                      with no SEC record, are Unclassified. Sector views show
+                      the share of share-book value that is classified, with
+                      Unclassified counted in the total. No ticker is shown,
+                      because tickers aren't in 13F filings.
+                    </p>
                   </div>
                   <div>
                     <h3>A deliberately limited denominator</h3>

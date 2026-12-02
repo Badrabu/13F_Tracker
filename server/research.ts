@@ -50,7 +50,7 @@ type LoadOpts={period?:string;active?:string[];custom?:{id:string;cik:string}[]}
 export function loadSets(visitor?:string,dataDir="data",opts:LoadOpts={}){
  const directory=path.resolve(dataDir);
  const extra:Coverage[]=[],importErrors=new Map<string,string>();
- const sets=fs.readdirSync(directory).filter(n=>n.endsWith(".json")&&n!=="filing-index.json").map(n=>JSON.parse(fs.readFileSync(path.join(directory,n),"utf8")) as FilingSet);
+ const sets=fs.readdirSync(directory).filter(n=>n.endsWith(".json")&&n!=="filing-index.json"&&!n.startsWith("sector-")).map(n=>JSON.parse(fs.readFileSync(path.join(directory,n),"utf8")) as FilingSet);
  if(visitor){
   const custom=path.join(scopePath(visitor),"filings");
   if(opts.custom){

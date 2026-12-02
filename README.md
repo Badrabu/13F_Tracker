@@ -201,3 +201,16 @@ The follow model, names, Hot Tape, Dossier, Name Check and phone tabs are unchan
 Flow is not price movement and not a trade record; the reported value change includes price movement. Option rows stay out of the share book. Values use the same dollar scaling as The Moves, so pre-2023 thousands are converted. Review reasons (possible split, possible identifier change) are copied from The Moves rule, with no corporate-action adjustment. A pair The Moves refuses (Pershing Square Q2 vs Q1) is stored as skipped with no rows.
 
 `server/delta.ts` keeps one delta file per filer, never per viewer: `data/deltas/<id>.json` for the starter funds (gitignored, rebuilt from `data/<id>.json`) and `runtime/shared/deltas/cik-<cik>.json` for custom filers. Each file has a fingerprint of the filings it came from. An import or amendment rebuilds it, a stale fingerprint is rebuilt on read, and the cold sweep deletes it along with the filings. No SEC or OpenFIGI requests. `script/verify-delta.ts` is part of `npm run verify`.
+
+## v1.18 — SIC-derived sectors
+
+Sectors are SIC-derived from SEC filer metadata, not GICS. `data/sector-taxonomy.json` defines each Filing Watch sector only by SEC Standard Industrial Classification codes and ranges; when several match, the narrowest range wins. Rules for one 13F share row, in order:
+
+1. **Funds & ETPs** when the 13F class or issuer name has a fund token from the taxonomy (ETF, ETN, ETP, iShares, SPDR and other listed sponsors). The trust's or adviser's own SIC is never used.
+2. **Override** from `data/sector-overrides.json`. Each needs an SEC source note. Empty for now.
+3. **Issuer SIC** from `data/sector-cache.json` (starter funds) or `runtime/shared/sector-cache.json` (custom filers), per CUSIP and then per CUSIP-6 issuer. SIC 8880 (ADR catch-all) is Unclassified ("ADR, no business SIC").
+4. Anything else is **Unclassified**. Nothing is guessed from the issuer name.
+
+The SIC lookup uses SEC data only. The CUSIP is found in the SEC fails-to-deliver files to get a symbol. The symbol leads to a CIK in SEC `company_tickers.json`, and the CIK leads to `sic` in `data.sec.gov/submissions`. The path is rejected when the SEC company title doesn't match the CUSIP's issuer. The symbol is only a bridge and is never stored or shown. OpenFIGI is not used, so no ticker strings are cached. Lookups run with the EDGAR User-Agent and the global 600ms pacing. For the starter funds that's `npm run sectors:lookup`, a one-off local run. For custom filers it runs in the background after an import, on by default in production; `FILING_WATCH_SECTOR_LOOKUP=1` or `0` overrides that. Page requests and CI never look anything up. `script/verify-sectors.ts` uses fixtures only.
+
+`sectorCoverage` reports classified share-book value over total share-book value, with Unclassified in the total. Sector views show that percentage and switch to a low-coverage state below 60%.
