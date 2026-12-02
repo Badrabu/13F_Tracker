@@ -109,6 +109,7 @@ async function importFromEdgar(investor:Investor,visitor:string,cik:string,isSta
  if(previous&&changed)writeJson(path.join(runtime,"filing-backups",`${isStandard?investor.id:"cik-"+cik}-${Date.now()}.json`),previous);
  if(isStandard){await persistSource("public","filing:"+investor.id,set);writeJson(standard,set);}
  else await writeShared(cik,set);
+ if(changed||!previous){const {writeDeltaFor}=await import("./delta");writeDeltaFor(set);}
  return {status:changed?"Updated" as const:"Unchanged" as const,message:`${submissions.name}: ${imported.length} complete documents; latest period ${periods[0]}. Options retained as context.`};
 }
 function isoDate(date:string){const [m,d,y]=date.split("/");return `${y.length===2?"20"+y:y}-${m.padStart(2,"0")}-${d.padStart(2,"0")}`;}

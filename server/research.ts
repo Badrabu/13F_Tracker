@@ -111,6 +111,27 @@ export function prepareBooks(sets:FilingSet[]){
  });
 }
 export type Prepared=ReturnType<typeof prepareBooks>[number];
+export type Book=NonNullable<Prepared["books"]>[number];
+/** Flags a share change that may be a split or an identifier change rather than a trade. Shared by The Moves and the holdings delta. */
+export function reviewReasonsFor(cusip:string,current:Book,previous:Book):string[]{
+ const now=current.holdings.get(cusip),before=previous.holdings.get(cusip);
+ const n=now?.shares||0,p=before?.shares||0;
+ const reasons:string[]=[];
+ if(n===p)return reasons;
+ if(n&&p&&now&&before&&now.value&&before.value){
+   const ratio=n/p,priceRatio=(now.value/n)/(before.value/p);
+   const factors=[2,3,4,5,6,7,8,10,15,20,0.5,1/3,0.25,0.2,0.1];
+   if(factors.some(f=>Math.abs(ratio/f-1)<.015)&&Math.abs(ratio*priceRatio-1)<.2)reasons.push("Possible split or corporate action: near-integer share ratio with roughly unchanged reported value. Not independently verified.");
+ }
+ if(!n||!p){
+   const otherBook=!n?current:previous;
+   if(otherBook.names.has(normalizedSecurity((now||before)!)))reasons.push("Possible identifier change: matching issuer/class appears under another CUSIP. Review before treating as a trade.");
+ }
+ return reasons;
+}
+/** The Moves refuses this pair: Pershing Square's Q1 reporting scope differs from later quarters. */
+export const skippedPair=(id:string,previousPeriod:string)=>id==="ackman"&&previousPeriod.endsWith("-03-31")
+ ?"Q1 reporting scope differs from later quarters, so a Q2 vs Q1 comparison would be misleading. No comparison generated for this period.":undefined;
 /** Comparison periods: the newer quarter of each adjacent pair still on disk. Same rule for every view. */
 export function selectPeriod(prepared:Prepared[],requested?:string,active?:string[]){
  const comparable=(x:Prepared)=>x.periods?x.periods.slice(0,-1):[];
@@ -140,8 +161,9 @@ export function loadResearch(visitor?:string,dataDir="data",opts:LoadOpts={}):Re
      continue;
    }
    const current=books[idx],previous=books[idx+1],older=books[idx+2];
-   if(s.id==="ackman"&&previous.period.endsWith("-03-31")){
-     coverage.push({investorId:s.id,status:"Source only",comparedThrough:periods[0],latestPeriod:periods[0],reason:"Q1 reporting scope differs from later quarters, so a Q2 vs Q1 comparison would be misleading. No comparison generated for this period.",filings:sourceRows});
+   const skip=skippedPair(s.id,previous.period);
+   if(skip){
+     coverage.push({investorId:s.id,status:"Source only",comparedThrough:periods[0],latestPeriod:periods[0],reason:skip,filings:sourceRows});
      continue;
    }
    coverage.push({
@@ -164,16 +186,7 @@ export function loadResearch(visitor?:string,dataDir="data",opts:LoadOpts={}):Re
        else if((n-p)*(p-o)<0&&p>0&&o>0)pattern="Direction reversal";
      }
      const security=now||before!;
-     const reviewReasons:string[]=[];
-     if(n&&p&&now&&before&&now.value&&before.value){
-       const ratio=n/p,priceRatio=(now.value/n)/(before.value/p);
-       const factors=[2,3,4,5,6,7,8,10,15,20,0.5,1/3,0.25,0.2,0.1];
-       if(factors.some(f=>Math.abs(ratio/f-1)<.015)&&Math.abs(ratio*priceRatio-1)<.2)reviewReasons.push("Possible split or corporate action: near-integer share ratio with roughly unchanged reported value. Not independently verified.");
-     }
-     if(!n||!p){
-       const otherBook=!n?current:previous;
-       if(otherBook.names.has(normalizedSecurity(security)))reviewReasons.push("Possible identifier change: matching issuer/class appears under another CUSIP. Review before treating as a trade.");
-     }
+     const reviewReasons=reviewReasonsFor(cusip,current,previous);
      if(reviewReasons.length)pattern=null;
      const sameOptions=current.optionTypes.get(cusip);
      const optionContext=!current.optionsChecked?"Option rows not yet checked; refresh this source.":sameOptions?.size?`Current filing also reports ${[...sameOptions].join(" and ")} option rows for this CUSIP. A share exit is not an all-exposure exit.`:"No put/call rows for this CUSIP in the current filing. Other exposure may still exist.";

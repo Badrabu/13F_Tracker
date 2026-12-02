@@ -186,3 +186,18 @@ The follow model, names, Hot Tape, Dossier, Name Check and phone tabs are unchan
 - **Filing chip.** The top bar says `As of {quarter end}`. It adds `Filed {date}` when every compared filing for that quarter shares one date, and `Latest filing {date}` when the dates differ.
 - **Congress Disclosures** is in the desktop sidebar, the same feed as More → Congress Disclosures on a phone. The name stays Congress Disclosures.
 - Filled buttons on the dark desk use near-black text on the bright accent so the label still clears 4.5:1. `script/verify-contrast.ts` checks both themes.
+
+## v1.18 — Holdings delta and estimated trading flow
+
+`shared/delta.ts` compares two quarter-end share books CUSIP by CUSIP. For each security it records shares, reported value and implied 13F price (value ÷ shares) before and after, the reported value change, a kind (New position, Full exit, Addition, Reduction, Unchanged) and an **estimated trading flow**:
+
+| Kind | Flow |
+| --- | --- |
+| New position | + value this quarter |
+| Full exit | − value last quarter |
+| Continuing position | (shares now − shares before) × (value now ÷ shares now) |
+| Unchanged share count | 0, even if the reported value moved |
+
+Flow is not price movement and not a trade record; the reported value change includes price movement. Option rows stay out of the share book. Values use the same dollar scaling as The Moves, so pre-2023 thousands are converted. Review reasons (possible split, possible identifier change) are copied from The Moves rule, with no corporate-action adjustment. A pair The Moves refuses (Pershing Square Q2 vs Q1) is stored as skipped with no rows.
+
+`server/delta.ts` keeps one delta file per filer, never per viewer: `data/deltas/<id>.json` for the starter funds (gitignored, rebuilt from `data/<id>.json`) and `runtime/shared/deltas/cik-<cik>.json` for custom filers. Each file has a fingerprint of the filings it came from. An import or amendment rebuilds it, a stale fingerprint is rebuilt on read, and the cold sweep deletes it along with the filings. No SEC or OpenFIGI requests. `script/verify-delta.ts` is part of `npm run verify`.

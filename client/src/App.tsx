@@ -9,6 +9,7 @@ import { queryClient, apiRequest } from "./lib/queryClient";
 import { parseRoute, routeHash, QUARTER_VIEWS, SCOPE_VIEWS, PAGE_SLUGS, type Scope } from "./lib/routes";
 import { FollowButton, EmptyDesk, FollowListTools, FindFiler } from "./components/Follow";
 import { APP_TAGLINE, viewLabel, CONGRESS_NAME, CONGRESS_SUBTITLE, SNAPSHOT_LINE, LAG_LINE, FOOTER_LINE, awaitingLabel, moveTag } from "@shared/labels";
+import { FLOW_RULE } from "@shared/delta";
 import { followStatus, followCik, followId, floorInvestors, isBuiltin, type FollowResult } from "@shared/follows";
 
 const badQuarterNote = (q: string) => `"${q}" isn't a quarter like 2026-Q2, so the latest comparison is shown.`;
@@ -1649,12 +1650,15 @@ function Dashboard() {
                     </p>
                   </div>
                   <div>
+                    <h3>Estimated trading flow</h3>
+                    <p data-testid="fine-print-flow">{FLOW_RULE}</p>
+                  </div>
+                  <div>
                     <h3>A deliberately limited denominator</h3>
                     <p>
                       Share-book weight is a position’s reported value divided
                       by all imported non-option SH holdings in that filing. It
-                      is not total AUM, net exposure or cash allocation. Dollar
-                      trade sizes are not inferred. Values are whole dollars for
+                      is not total AUM, net exposure or cash allocation. Values are whole dollars for
                       reports filed on or after January 3, 2023; earlier reports
                       used thousands and are converted. Principal-amount rows
                       (bonds, notes) are counted on each filing but excluded.
