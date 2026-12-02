@@ -4,11 +4,7 @@ import { Moon, Sun } from "lucide-react";
 const KEY = "filing-watch-theme";
 export type DeskTheme = "dark" | "light";
 
-/** Dark unless the machine asks for light. A saved choice wins over the machine. */
-export function systemTheme(): DeskTheme {
-  return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-}
-
+/** Dark on every device until the reader picks Light with the toggle. */
 export function readTheme(): DeskTheme {
   try {
     const saved = localStorage.getItem(KEY);
@@ -16,7 +12,7 @@ export function readTheme(): DeskTheme {
   } catch {
     /* storage unavailable */
   }
-  return systemTheme();
+  return "dark";
 }
 
 export function applyTheme(theme: DeskTheme) {
@@ -29,20 +25,6 @@ export function ThemeToggle() {
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: light)");
-    const onChange = () => {
-      let saved: string | null = null;
-      try {
-        saved = localStorage.getItem(KEY);
-      } catch {
-        /* ignore */
-      }
-      if (saved !== "dark" && saved !== "light") setTheme(systemTheme());
-    };
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
   const dark = theme === "dark";
   return (
     <button

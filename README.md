@@ -180,7 +180,7 @@ The selected quarter carries into the Dossier. Returning with Back restores the 
 The follow model, names, Hot Tape, Dossier, Name Check and phone tabs are unchanged. This adds the desk appearance that was still open.
 
 - **Dark by default.** Near-black `#0B0E11`, panels `#12171C`, hairlines `#1F2933`. Money green `#18C37E`, signal red `#FF4D5E`, gold `#E5B84B`, steel blue `#5B8DEF`. Ledger Light stays the light theme, with the same token names.
-- **Toggle.** Light / Dark in the top bar. The choice is saved on this browser. With no saved choice, a machine set to light opens Ledger Light, and anything else opens the dark desk. `prefers-reduced-motion` is unchanged.
+- **Toggle.** Light / Dark in the top bar. The choice is saved on this browser. With no saved choice, every device opens the dark desk, even one set to light mode. `prefers-reduced-motion` is unchanged.
 - **Type.** Inter for the interface. JetBrains Mono for figures, CUSIPs and the filing chip. Both are bundled; the page no longer loads a font from another site.
 - **Focus.** Keyboard focus rings use gold.
 - **Filing chip.** The top bar says `As of {quarter end}`. It adds `Filed {date}` when every compared filing for that quarter shares one date, and `Latest filing {date}` when the dates differ.

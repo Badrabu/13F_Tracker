@@ -59,7 +59,7 @@ await lightOs.p.goto("http://127.0.0.1:5000/#/changes");
 await lightOs.p.evaluate(() => localStorage.removeItem("filing-watch-theme"));
 await lightOs.p.reload();
 await lightOs.p.getByTestId("hot-tape").waitFor();
-assert.equal(await lightOs.p.evaluate(() => document.documentElement.dataset.theme), "light", "light OS preference");
+assert.equal(await lightOs.p.evaluate(() => document.documentElement.dataset.theme), "dark", "dark by default even on a light OS");
 await lightOs.ctx.close();
 
 const darkOs = await open(375, "dark");
