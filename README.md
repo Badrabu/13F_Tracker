@@ -28,7 +28,7 @@ Deploy `dist/public` while the backend listens on port 5000. The preview host re
 
 ## Cloudflare
 
-`wrangler.jsonc` deploys `worker/index.ts`, not the Express server. Express and SQLite do not start inside a Worker. Build with `npm run build`, then deploy with `npx wrangler deploy`. Wrangler first runs `script/build-cloudflare.ts`, which precomputes the starter 13F filings into `dist/public/cf`. Each browser's watchlist, thresholds, bookmarks and mutes are stored in a Durable Object. Supabase is not used. A filer outside the starter set is not imported from EDGAR on this host, and Congress disclosures and commentary are not included. `npm run dev:cf` serves the same Worker locally.
+`wrangler.jsonc` deploys `worker/index.ts`, not the Express server. Express and SQLite do not start inside a Worker. Build with `npm run build`, then deploy with `npx wrangler deploy`. Wrangler first runs `script/build-cloudflare.ts`, which precomputes the starter 13F filings into `dist/public/cf`. Each browser's watchlist, thresholds, bookmarks and mutes are stored in a Durable Object. Supabase is not used. A filer outside the starter set is not imported from EDGAR on this host, and Congress disclosures and commentary are not included. `npm run dev:cf` serves the same Worker locally. Put Cloudflare Access in front if the watchlist should not be on the open internet; the filing figures themselves are public SEC data.
 
 ## Workspace identity (X-Visitor-Id)
 
@@ -39,6 +39,7 @@ Filing Watch has no accounts. Each workspace (watchlist, thresholds, bookmarks, 
 - **Direct mode.** If this Express server is ever reachable without the gate (own VPS, open port, tunnel), start it with `FILING_WATCH_IDENTITY=direct`. Every request carrying a visitor header gets a 401, and so does any remote request; only loopback requests from the same machine are served. Real multi-user hosting would need proper authentication first.
 - **Secrets stay server-only.** `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `FILING_WATCH_DB_TOKEN` are read from the environment at runtime by `server/durable.ts`. `script/verify-durable.ts` fails if `dist/public` contains those names, the Supabase host/project ref or any secret value, or if a value is inlined into `dist/index.cjs`. Unexpected server errors return a generic "Internal Server Error" and never upstream text.
 - Tests: `npx tsx script/verify-auth.ts`.
+- **Cursor private or team hosting.** A signed Cursor viewer (verified, and not the simulated local viewer) keys their workspace as `cursor:` plus their id. The id is hashed before it is stored, the same way as `X-Visitor-Id`. A public Cursor copy has no signed-in viewer, so remote API calls still need the Perplexity header and are refused without it. Choose **Private** when confirming a Cursor publish, or team if that choice is offered. Built-in filings in `data/` load when Supabase is unset.
 
 ## Storage and recovery
 
@@ -173,3 +174,15 @@ The two layouts use the same share counts, labels, option context, sources and a
 Open **Dossiers** in the sidebar or **More → Dossiers** on phones. `#/dossiers` lists followed 13F filers; `#/dossiers?scope=floor` lists starter 13F filers. Search within the list by fund/manager name, firm or CIK. Private custom filers are not included on The Floor. Open an available filing history without following the filer; a separate Follow control uses the existing confirmation and import paths. Filers without stored filings have an explicit availability message rather than a broken link.
 
 The selected quarter carries into the Dossier. Returning with Back restores the list entry's scope, query, focus and scroll position. Listing and searching use data already loaded for the current visitor, not a Dossier request per fund. No new service, storage or migration.
+
+## v1.17 — Dark desk
+
+The follow model, names, Hot Tape, Dossier, Name Check and phone tabs are unchanged. This adds the desk appearance that was still open.
+
+- **Dark by default.** Near-black `#0B0E11`, panels `#12171C`, hairlines `#1F2933`. Money green `#18C37E`, signal red `#FF4D5E`, gold `#E5B84B`, steel blue `#5B8DEF`. Ledger Light stays the light theme, with the same token names.
+- **Toggle.** Light / Dark in the top bar. The choice is saved on this browser. With no saved choice, a machine set to light opens Ledger Light, and anything else opens the dark desk. `prefers-reduced-motion` is unchanged.
+- **Type.** Inter for the interface. JetBrains Mono for figures, CUSIPs and the filing chip. Both are bundled; the page no longer loads a font from another site.
+- **Focus.** Keyboard focus rings use gold.
+- **Filing chip.** The top bar says `As of {quarter end}`. It adds `Filed {date}` when every compared filing for that quarter shares one date, and `Latest filing {date}` when the dates differ.
+- **Congress Disclosures** is in the desktop sidebar, the same feed as More → Congress Disclosures on a phone. The name stays Congress Disclosures.
+- Filled buttons on the dark desk use near-black text on the bright accent so the label still clears 4.5:1. `script/verify-contrast.ts` checks both themes.

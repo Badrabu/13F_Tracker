@@ -43,6 +43,7 @@ import {
   Info,
   Loader2,
   Layers,
+  Landmark,
 } from "lucide-react";
 import {
   Dialog,
@@ -76,9 +77,18 @@ import { HotTape } from "./components/HotTape";
 import { DossiersIndex } from "./components/DossiersIndex";
 import { EvidenceSurface, useDesktopEvidence } from "./components/EvidenceSurface";
 import { MobileNav, useMobileNavigation } from "./components/MobileNav";
+import { ThemeToggle } from "./components/ThemeToggle";
 import { hotTape } from "@shared/tape";
 
 const num = (n: number) => n.toLocaleString("en-US");
+/** Quarter-end date for the comparison, plus the filed date when every filing for that quarter shares one. */
+function asOfChip(data: ResearchData): string {
+  const dates = [...new Set(data.coverage.flatMap((c) => c.filings.filter((f) => f.period === data.period).map((f) => f.filed)))].filter(Boolean).sort();
+  const asOf = `As of ${data.period}`;
+  if (dates.length === 1) return `${asOf} · Filed ${dates[0]}`;
+  if (dates.length > 1) return `${asOf} · Latest filing ${dates[dates.length - 1]}`;
+  return asOf;
+}
 const pct = (n: number) => `${n.toFixed(2)}%`;
 const quarter = (s: string) =>
   `Q${Math.ceil(Number(s.slice(5, 7)) / 3)} ${s.slice(0, 4)}`;
@@ -565,6 +575,7 @@ function Dashboard() {
     ["Changes", Activity],
     ["Cross-investor", GitCompareArrows],
     ["Options", Layers],
+    ["Congress", Landmark],
     ["Watchlist", Users],
     ["Dossiers", FolderOpen],
     ["Sources", FileText],
@@ -589,21 +600,37 @@ function Dashboard() {
         </div>
         <div className="nav-label">DISCOVER</div>
         {!mobileNav && <nav aria-label="Primary">
-          {tabs.map(([label, Icon]) => (
+          {tabs.map(([label, Icon]) => {
+            const congressDesk = view === "Changes" && category === "Congress" && investorFilter === "all";
+            const selected = label === "Congress" ? congressDesk : view === label && !(label === "Changes" && congressDesk);
+            return (
             <button
               data-testid={`nav-${label}`}
               key={label}
-              aria-current={view === label ? "page" : undefined}
-              className={`nav-item ${view === label ? "selected" : ""}`}
-              onClick={() => { if(label==="Dossiers") {setScope("desk"); window.scrollTo(0,0);} navigate(label); }}
+              aria-current={selected ? "page" : undefined}
+              className={`nav-item ${selected ? "selected" : ""}`}
+              onClick={() => {
+                if (label === "Dossiers") { setScope("desk"); window.scrollTo(0, 0); }
+                if (label === "Changes") setCategory("All sources");
+                if (label === "Congress") {
+                  setPendingFiler(undefined);
+                  setInvestorFilter("all");
+                  setCategory("Congress");
+                  navigate("Changes");
+                  window.scrollTo(0, 0);
+                  return;
+                }
+                navigate(label);
+              }}
             >
               <Icon size={18} />
-              {viewLabel(label)}
+              {label === "Congress" ? CONGRESS_NAME : viewLabel(label)}
               {label === "Watchlist" && (
                 <span className="nav-count">{investors.length}</span>
               )}
             </button>
-          ))}
+            );
+          })}
         </nav>}
         <div className="priority-nav">
           <div className="nav-label">PRIORITY NAMES</div>
@@ -671,7 +698,9 @@ function Dashboard() {
             onOpen={openFiler}
           />
           <div className="top-meta">
-            <span>{quarter(data.period)} filing comparisons</span>
+            <span className="as-of-chip" data-testid="as-of-chip">{asOfChip(data)}</span>
+            <span className="tiny-divider" />
+            <ThemeToggle />
             <span className="tiny-divider" />
             <span className="private-label">
               <ShieldCheck size={15} />
