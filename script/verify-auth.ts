@@ -1,6 +1,7 @@
 // Workspace identity rules (server/identity.ts) and error-message hygiene. Usage: npx tsx script/verify-auth.ts
 import assert from "node:assert/strict";
 import { resolveVisitor, LOCAL_VISITOR } from "../server/identity";
+import { cursorVisitorKey } from "../server/cursorVisitor";
 
 const status = (fn: () => unknown) => { try { fn(); } catch (e: any) { return e.status; } return 0; };
 const remote = { remoteAddress: "203.0.113.9", hostname: "f13watch.pplx.app" };
@@ -32,4 +33,11 @@ assert.equal(status(() => resolveVisitor({ ...remote, header: "v" })), 401);
 delete process.env.FILING_WATCH_IDENTITY;
 assert.equal(resolveVisitor({ ...remote, header: "v" }), "v");
 
-console.log("verify-auth: PASS (gate header, validation, spoofed Host, loopback QA, direct mode refuses headers, env switch)");
+// Cursor hosting: only a verified, non-simulated viewer becomes a workspace key.
+assert.equal(cursorVisitorKey({ verified: false }), undefined, "unsigned request keeps the existing visitor rules");
+assert.equal(cursorVisitorKey({ verified: true, simulated: true, sub: "user:dev" }), undefined, "simulated local viewer is not a workspace key");
+assert.equal(cursorVisitorKey({ verified: true, simulated: false, sub: "user:42" }), "cursor:user:42");
+assert.equal(status(() => cursorVisitorKey({ verified: true, simulated: false, sub: "a\nb" })), 400, "control characters in a signed id are refused");
+assert.equal(status(() => cursorVisitorKey({ verified: true, simulated: false, sub: "" })), 400, "empty signed id is refused");
+
+console.log("verify-auth: PASS (gate header, validation, spoofed Host, loopback QA, direct mode refuses headers, env switch, cursor viewer key)");

@@ -2,8 +2,8 @@ import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
 const rawApiBase=(window as Window & {__API_BASE__?:string}).__API_BASE__ || "";
 const unresolved=rawApiBase.startsWith("__PORT_");
-const isLocal=["localhost","127.0.0.1","[::1]"].includes(window.location.hostname);
-const API_BASE=unresolved&&isLocal?"":rawApiBase;
+// Perplexity replaces __PORT_5000__ with the preview backend. Left unresolved, the page calls this same origin (local dev and Cursor hosting).
+const API_BASE=unresolved?"":rawApiBase;
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
@@ -17,7 +17,6 @@ export async function apiRequest(
   url: string,
   data?: unknown | undefined,
 ): Promise<Response> {
-  if(unresolved&&!isLocal)throw new Error("The preview backend route is not configured.");
   const res = await fetch(`${API_BASE}${url}`, {
     method,
     headers: data ? { "Content-Type": "application/json" } : {},
@@ -34,7 +33,6 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
-    if(unresolved&&!isLocal)throw new Error("The preview backend route is not configured.");
     const res = await fetch(`${API_BASE}${queryKey.join("/")}`);
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {

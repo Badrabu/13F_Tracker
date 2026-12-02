@@ -8,10 +8,10 @@ import { refreshState,runRefresh,cikFromUrl,writeJson,stateFile,recoverInterrupt
 import {managedStorage,durableGet,hydrateSources,hydratePublic} from "./durable";
 import {followedCustom,syncFollows,sweepCold,followCapError,isBuiltinId} from "./follows";
 import {searchSec} from "./secSearch";
-import {resolveVisitor} from "./identity";
+import {requestVisitor} from "./cursorVisitor";
 import {dossier,nameCheck,clearPageCache,CUSIP_RE} from "./pages";
-const visitor=(req:Request):string=>resolveVisitor({header:req.get("X-Visitor-Id"),remoteAddress:req.socket.remoteAddress,hostname:req.hostname});
 export async function registerRoutes(httpServer:Server,app:Express):Promise<Server>{
+ app.use("/api",(_req,res,next)=>{res.setHeader("Cache-Control","private, no-store");next();});
  recoverInterruptedRefreshes();
  // Cold sweep: clears shared filings nobody has followed for COLD_AFTER_DAYS. Runs at start, daily and after
  // follow changes. It never contacts SEC; re-following a cold filer re-imports it.
@@ -19,7 +19,7 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
  void sweep();setInterval(sweep,864e5).unref();
  const cache=new Map<string,{at:number;json:string;gzip:Buffer}>();
  app.get("/api/research",async(req,res)=>{
-   const id=visitor(req);
+   const id=await requestVisitor(req);
    const period=typeof req.query.period==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(req.query.period)?req.query.period:undefined;
    await hydrateSources(id);
    const key=`${id}|${period||"default"}`;
@@ -40,7 +40,7 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
  });
  // v1.12 Dossier and Name Check: same visitor rules and filer set as /api/research.
  const pageOpts=async(req:Request)=>{
-   const id=visitor(req);
+   const id=await requestVisitor(req);
    await hydrateSources(id);
    const ws=await storage.getWorkspace(id);
    const period=typeof req.query.period==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(req.query.period)?req.query.period:undefined;
@@ -61,9 +61,9 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
    const {id,opts}=await pageOpts(req);
    res.json(nameCheck(id,cusip,"data",opts));
  });
- app.get("/api/refresh",(req,res)=>res.json(refreshState(visitor(req))));
+ app.get("/api/refresh",async(req,res)=>res.json(refreshState(await requestVisitor(req))));
  app.post("/api/refresh",async(req,res)=>{
-   const id=visitor(req),state=await storage.getWorkspace(id);
+   const id=await requestVisitor(req),state=await storage.getWorkspace(id);
    const only=req.body?.investorId;
    if(only&&typeof only!=="string")return res.status(400).json({message:"Invalid investor"});
    if(only&&!state.investors.some(i=>i.id===only&&!i.removed))return res.status(404).json({message:"Investor is not on your watchlist"});
@@ -73,22 +73,22 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
  });
  const searchGate=new Map<string,number>();
  app.get("/api/sec-search",async(req,res)=>{
-   const id=visitor(req),q=String(req.query.q||"");
+   const id=await requestVisitor(req),q=String(req.query.q||"");
    if(q.length>120)return res.status(400).json({message:"Search is too long."});
    const now=Date.now();if(now-(searchGate.get(id)||0)<500)return res.status(429).json({message:"Searching too quickly. Pause a moment and try again."});
    searchGate.set(id,now);if(searchGate.size>500)searchGate.clear();
    try{res.json({results:await searchSec(q)});}catch(e:any){res.status(e.status||502).json({message:e.message||"SEC search failed."});}
  });
  app.get("/api/storage",async(_req,res)=>{if(managedStorage)await durableGet("system","health");res.json({mode:managedStorage?"managed":"local"});});
- app.get("/api/workspace",async(req,res)=>res.json(await storage.getWorkspace(visitor(req))));
+ app.get("/api/workspace",async(req,res)=>res.json(await storage.getWorkspace(await requestVisitor(req))));
  app.get("/api/backup",async(req,res)=>{
-   res.attachment("filing-watch-workspace.json").json({format:"filing-watch-workspace-v1",exportedAt:new Date().toISOString(),workspace:await storage.getWorkspace(visitor(req))});
+   res.attachment("filing-watch-workspace.json").json({format:"filing-watch-workspace-v1",exportedAt:new Date().toISOString(),workspace:await storage.getWorkspace(await requestVisitor(req))});
  });
  app.put("/api/workspace",async(req,res)=>{
    const parsed=workspaceStateSchema.safeParse(req.body);
    if(!parsed.success)return res.status(400).json({message:"Invalid workspace settings. Check names, HTTPS source links and numeric thresholds."});
    if(new Set(parsed.data.investors.map(i=>i.id)).size!==parsed.data.investors.length)return res.status(400).json({message:"Duplicate investor IDs are not allowed."});
-   const id=visitor(req),old=await storage.getWorkspace(id);
+   const id=await requestVisitor(req),old=await storage.getWorkspace(id);
    const added=parsed.data.investors.filter(i=>!old.investors.some(o=>o.id===i.id)&&i.category==="13F");
    if(added.some(i=>!cikFromUrl(i.url)))return res.status(400).json({message:"New institutional investors require an official SEC URL containing their CIK."});
    const capError=followCapError(old,parsed.data);

@@ -35,6 +35,7 @@ Filing Watch has no accounts. Each workspace (watchlist, thresholds, bookmarks, 
 - **Direct mode.** If this Express server is ever reachable without the gate (own VPS, open port, tunnel), start it with `FILING_WATCH_IDENTITY=direct`. Every request carrying a visitor header gets a 401, and so does any remote request; only loopback requests from the same machine are served. Real multi-user hosting would need proper authentication first.
 - **Secrets stay server-only.** `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `FILING_WATCH_DB_TOKEN` are read from the environment at runtime by `server/durable.ts`. `script/verify-durable.ts` fails if `dist/public` contains those names, the Supabase host/project ref or any secret value, or if a value is inlined into `dist/index.cjs`. Unexpected server errors return a generic "Internal Server Error" and never upstream text.
 - Tests: `npx tsx script/verify-auth.ts`.
+- **Cursor private or team hosting.** A signed Cursor viewer (verified, and not the simulated local viewer) keys their workspace as `cursor:` plus their id. The id is hashed before it is stored, the same way as `X-Visitor-Id`. A public Cursor copy has no signed-in viewer, so remote API calls still need the Perplexity header and are refused without it. Choose **Private** when confirming a Cursor publish, or team if that choice is offered. Built-in filings in `data/` load when Supabase is unset.
 
 ## Storage and recovery
 
