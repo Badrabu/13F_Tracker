@@ -149,7 +149,9 @@ export default {
         const scope = url.searchParams.get("scope") === "floor" ? "floor" : "desk";
         const sectorParam = url.searchParams.get("sector") || "";
         const sector = /^[a-z-]{1,40}$/.test(sectorParam) && built.sectorNames[sectorParam] ? sectorParam : undefined;
-        const ids = rotationIds(scope, (await store.getWorkspace()).investors);
+        const fundParam = url.searchParams.get("fund") || "";
+        const fund = /^[a-zA-Z0-9_-]{1,80}$/.test(fundParam) ? fundParam : undefined;
+        const ids = rotationIds(scope, (await store.getWorkspace()).investors, fund);
         const builtIds = ids.filter((i) => built.filers.includes(i));
         const outside: FilerInput[] = ids.filter((i) => !built.filers.includes(i)).map((investorId) => ({ investorId, reason: "This Cloudflare copy serves the built-in filings only. Imported filers stay on the Node server." }));
         const load = async (p: string) => Promise.all(builtIds.map(async (fid) => {

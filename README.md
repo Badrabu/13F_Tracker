@@ -1,6 +1,6 @@
 # Filing Watch
 
-A research dashboard with the original React/Express layout preserved. Visitor workspaces and imported sources now persist in the user's Supabase project, **13F dashboard**; the app is published at https://f13watch.pplx.app. Keep it **Private** in the Publish settings, and re-check after every republish: republishing has reset it to Public.
+A research dashboard with the original React/Express layout preserved. Visitor workspaces and imported sources now persist in the user's Supabase project, **13F dashboard**. The private site is https://13f-tracker.badrdeen-mail.workers.dev/. Keep it **Private**. Assumptions and gaps are in [docs/DATA-NOTES.md](docs/DATA-NOTES.md).
 
 ## Run and verify
 
@@ -120,11 +120,15 @@ The [Michael Burry public feed](https://michaeljburry.substack.com/feed) provide
 - Preview backend uptime is not permanent hosting; cloud data persistence does not change that.
 - An outer Perplexity authentication/human-check page is separate from the app and cannot be fixed by changing its UI.
 
+## v1.19 — Names, totals, and the Moves table
+
+Issuer display names, sector-map totals, the Most moved strip, and the desktop Moves table. The strip wraps in two columns on a phone. Dossier and Name Check keep the scope you were in. Compare is `#/compare?a=&b=`. Details, tests, and what was left out are in [docs/UPGRADE-REPORT.md](docs/UPGRADE-REPORT.md). Data assumptions are in [docs/DATA-NOTES.md](docs/DATA-NOTES.md).
+
 ## v1.10 — Names and labels
 
 Wording and display only. The calculations, view keys, URLs and test IDs are unchanged.
 
-- Views: Changes → **The Moves**, Cross-investor → **Crowd Check** ("Who else moved this name"), Options → **The Options Book**, Sources → **The Fine Print**. Watchlist and Preferences keep their names.
+- Views: Changes → **The Moves**, Cross-investor → **Crowd Check**, Options → **The Options Book** (nav label **Options Book**), Sources → **The Fine Print**. Watchlist and Preferences keep their names. The strip on The Moves is **Most moved**, not a separate page.
 - Tagline: "Follow the money. Read the filings." Congressional filings are shown as **Congress Disclosures** (Periodic Transaction Reports, filed by members).
 - Short move tags (`shared/labels.ts`): NEW POSITION, ADDED +X%, TRIMMED −X% (cut under 30%), CUT −X%, EXITED, SHARES OUT / CALLS STILL ON, SHARES OUT / CALLS UP. Option tags: CALLS ADDED / UP / REDUCED / CLOSED (with SHARES OUT or SHARES KEPT where applicable), PUTS ADDED / UP / REDUCED / CLOSED. The full computed label stays as the hover title, and its detail (for example "still 2.1% / #5") appears on the card.
 - Move cards show shares prior → current, share-book weight prior → current, and a direct SEC filing link.
@@ -156,10 +160,10 @@ Two read-only pages built from the 13F holdings already stored. No new SEC reque
 
 A strip at the top of The Moves listing the 8 securities moved by the most funds this quarter. Built from the moves already shown, so there are no new SEC requests, no new storage and no Supabase changes.
 
-- Where it shows: The Moves with All investors selected, on My Desk ("Most moved on your desk") or The Floor ("Most moved on The Floor"). It is hidden on filer pages, the Congress source and other views.
+- Where it shows: The Moves with All investors selected, on My Desk ("Most moved on My Desk") or The Floor ("Most moved on The Floor"). It is hidden on filer pages, the Congress source and other views. The strip is called Most moved. There is no separate page.
 - What counts: 13F share moves only (options and Congress trades are excluded) that meet your thresholds, from funds that are not paused, removed or muted, on CUSIPs that are not muted. Each fund counts once per CUSIP, and a security needs at least 2 funds.
 - Order: number of funds, then number adding or opening, then company name A–Z. Each chip shows the fund count, the number added or new (↑, green) and the number cut or exited (↓, red), and opens that name's Name Check.
-- It follows the quarter picker (`?q=2026-Q2`) and the title names both quarters. Chips are at least 44px tall. They sit in 4 columns on desktop and 2 on tablet, and scroll sideways on mobile.
+- It follows the quarter picker (`?q=2026-Q2`) and the title names both quarters. Chips are at least 44px tall. They sit in 4 columns on desktop and wrap to 2 columns on a phone, with no sideways scroll.
 - Code: rules in `shared/tape.ts`, the component in `client/src/components/HotTape.tsx`. Tests: `script/verify-tape.ts` (part of `npm run verify`) and `script/qa-item13.mjs` (part of `npm run qa:pages`).
 ## v1.14: Phone navigation
 

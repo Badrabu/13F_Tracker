@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { loadResearch, loadSets, prepareBooks, selectPeriod, cleanName, type Prepared } from "../server/research";
+import { loadResearch, loadSets, prepareBooks, selectPeriod, type Prepared } from "../server/research";
+import { labelIssuer } from "../server/issuers";
 import { dossier, nameCheck, nameHistory, namePair, nameSector } from "../server/pages";
 import type { NameCheckData, NameCheckRow } from "../shared/schema";
 import { filerInput, rotation, sectorNames } from "../server/rotation";
@@ -40,7 +41,7 @@ function nameIndex(prepared: Prepared[], period: string): Map<string, NameCheckD
   for (const x of prepared) {
     const b = pick(x, selected);
     if (!b) continue;
-    for (const q of [b.current, b.previous]) for (const h of q?.holdings.values() || []) addIssuer(h.cusip, cleanName(h.name), h.class, x.s.id);
+    for (const q of [b.current, b.previous]) for (const h of q?.holdings.values() || []) addIssuer(h.cusip, labelIssuer(h.name, h.cusip, h.class), h.class, x.s.id);
   }
   const rows = new Map<string, NameCheckRow[]>();
   const meta = new Map<string, { company: string; securityClass: string }>();
@@ -59,8 +60,8 @@ function nameIndex(prepared: Prepared[], period: string): Map<string, NameCheckD
       if (!now && !before && !oc && !op && !pc && !pp && !historyHas) return;
       const src = now || before || x.books!.map((q) => q.holdings.get(cusip)).find(Boolean);
       let company = "", securityClass = "";
-      if (src) { company = cleanName(src.name); securityClass = src.class; }
-      else { const o = oc || op || pc || pp; if (o) company = cleanName(o.name); }
+      if (src) { company = labelIssuer(src.name, cusip, src.class); securityClass = src.class; }
+      else { const o = oc || op || pc || pp; if (o) company = labelIssuer(o.name, cusip, ""); }
       if (company && !meta.has(cusip)) meta.set(cusip, { company, securityClass });
       const list = rows.get(cusip) || [];
       list.push({

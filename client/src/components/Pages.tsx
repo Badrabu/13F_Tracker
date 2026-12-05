@@ -4,6 +4,9 @@ import { ArrowRight, ExternalLink, Info } from "lucide-react";
 import type { Coverage, DossierChange, DossierData, Investor, Move, NameCheckData, OptionBook, ResearchData, WorkspaceState } from "@shared/schema";
 import { moveTag } from "@shared/labels";
 import { FLOW_RULE, deltaKind, tradingFlow } from "@shared/delta";
+import { axisUsd, buysSellsSeries } from "@shared/charts";
+import { dossierSummary } from "@shared/dossierSummary";
+import { nameKpis, type NameHolderSeries } from "@shared/nameHistory";
 import { LARGE_BOOK } from "@shared/dossier-metrics";
 import { SECTOR_SOURCE_LINE } from "@shared/sectors";
 import { pairLabel, pct1, quarterLabel, seriesTable, signedUsd, usd as chartUsd, type SeriesRow } from "@shared/charts";
@@ -88,6 +91,7 @@ export function DossierView({ d, loading, failed, data, state, investor, coverag
             <Out url={edgar(d.cik)} testId="dossier-edgar">EDGAR filings</Out>
             {d.url && <Out url={d.url} testId="dossier-filing">{d.shownPeriod ? `${quarter(d.shownPeriod)} 13F filing` : "13F filing"}</Out>}
           </div>
+          <DossierSummary d={d} />
           {statusNote && <p className="page-note" data-testid="dossier-status"><Info size={14} aria-hidden="true" /> {statusNote}</p>}
           {!d.compared && !statusNote && d.shownPeriod && (
             <p className="page-note" data-testid="dossier-status"><Info size={14} aria-hidden="true" /> {`Awaiting ${quarter(data.period)} filing. Showing the latest quarter on file.`}</p>
@@ -144,6 +148,7 @@ export function DossierView({ d, loading, failed, data, state, investor, coverag
             <h2 id="dmoves-h">This quarter's changes</h2>
             <span>{d.changes ? `${listed.length} of ${d.changes.length} share-book changes` : `${moves.length} meet your rules`}</span>
           </div>
+          <p className="page-fine">Changes include positions that were sold out, so they can exceed the current position count.</p>
           {d.pair?.skipped ? (
             <p className="page-empty" data-testid="dossier-changes-skipped">This quarter isn't compared for this filer, so there is no changes table or turnover. {d.pair.skipped}</p>
           ) : d.changes ? (
@@ -261,6 +266,34 @@ function ChangeRow({ c, move, onOpenName, onOpenMove, filing, held }: {
   );
 }
 
+function DossierSummary({ d }: { d: DossierData }) {
+  const changes = d.changes;
+  const buy = changes?.filter((c) => c.flow > 0).sort((a, b) => b.flow - a.flow)[0];
+  const sale = changes?.filter((c) => c.flow < 0).sort((a, b) => a.flow - b.flow)[0];
+  const shift = [...(d.sectors || [])].sort((a, b) => Math.abs(b.flow) - Math.abs(a.flow))[0];
+  const big = d.top.find((t) => t.weight >= 25);
+  const sentences = dossierSummary({
+    fund: d.name,
+    quarter: d.shownPeriod ? quarter(d.shownPeriod) : "",
+    positions: d.positions,
+    value: d.totalValue,
+    positionsBefore: d.positionsBefore,
+    valueBefore: d.valueBefore,
+    opened: changes ? changes.filter((c) => c.kind === "New position").length : undefined,
+    exited: changes ? changes.filter((c) => c.kind === "Full exit").length : undefined,
+    largestBuy: buy ? { name: buy.company, flow: buy.flow } : undefined,
+    largestSale: sale ? { name: sale.company, flow: sale.flow } : undefined,
+    top10: d.concentration?.top10,
+    largestPosition: d.top[0] ? { name: d.top[0].company, weight: d.top[0].weight } : undefined,
+    turnoverPct: d.turnover ? d.turnover.oneWay * 100 : undefined,
+    sectorShift: shift ? { sector: shift.name, flow: shift.flow } : undefined,
+    sectorCoverage: d.sectorCoverage?.percent,
+    outlier: big ? { name: big.company, weight: big.weight } : undefined,
+  });
+  if (!sentences.length) return null;
+  return <section className="page-card" data-testid="dossier-summary" aria-label="What changed">{sentences.map((s) => <p key={s.text}>{s.text}</p>)}</section>;
+}
+
 function DossierFlow({ d }: { d: DossierData }) {
   const pair = d.pair;
   const history = (d.history || []).filter((h) => !h.skipped);
@@ -276,23 +309,29 @@ function DossierFlow({ d }: { d: DossierData }) {
         stateText="This quarter isn't compared for this filer, so there is no buys-vs-sells chart." testId="dossier-flow-chart" />
     );
   }
-  const rows: SeriesRow[] = history.map((h) => ({
-    label: pairLabel(h.period, h.previousPeriod),
-    buys: h.buys, sells: h.sells, flow: h.flow, valueChange: h.valueChange,
-    context: `Filed ${h.filed} · SEC 13F · reported value change ${signedUsd(h.valueChange)}, includes price movement`,
-  }));
+  const ordered = buysSellsSeries(history.map((h) => ({ period: h.period, previousPeriod: h.previousPeriod, buys: h.buys, sells: h.sells, flow: h.flow })));
+  const byPeriod = new Map(history.map((h) => [h.period, h]));
+  const rows: SeriesRow[] = ordered.map((h) => {
+    const src = byPeriod.get(h.period);
+    return {
+      label: h.label,
+      buys: h.buys, sells: h.sells, flow: h.net, valueChange: src?.valueChange ?? 0,
+      context: `${h.context} · reported value change ${signedUsd(src?.valueChange ?? 0)}, includes price movement`,
+    };
+  });
   const series = [
-    { key: "buys", name: "Gross buys", tone: "pos" as const },
-    { key: "sells", name: "Gross sells", tone: "neg" as const },
+    { key: "buys", name: "Estimated buys", tone: "pos" as const },
+    { key: "sells", name: "Estimated sells", tone: "neg" as const },
   ];
   return (
     <>
       <ChartFrame title="Buys vs sells" headingLevel={2}
-        unit={`USD, implied 13F prices${d.shownPeriod && d.previousPeriod ? ` · ${pairLabel(d.shownPeriod, d.previousPeriod)}` : ""}`}
-        table={seriesTable("Gross buys and sells by quarter", "Quarter", series, rows, chartUsd)}
-        note={<>Primary metric is estimated trading flow (gross buys and gross sells). Reported value change for this pair is {signedUsd(pair.valueChange)}, includes price movement. {FLOW_RULE}</>}
+        unit="USD, estimated trading flow at implied 13F prices. Each pair compares a quarter with the one before it."
+        legend={<ul className="chart-legend" aria-label="Legend"><li><span className="swatch pos" aria-hidden="true" />▲ Estimated buys</li><li><span className="swatch neg hatch" aria-hidden="true" />▼ Estimated sells</li></ul>}
+        table={seriesTable("Estimated buys and sells by quarter, oldest first", "Quarter", series, rows, chartUsd)}
+        note={<>Oldest quarter is on the left. Reported value change for this pair is {signedUsd(pair.valueChange)}, includes price movement. {FLOW_RULE}</>}
         testId="dossier-flow-chart">
-        <ColumnSeries rows={rows} series={series} format={chartUsd} testId="dossier-buys-sells" />
+        <ColumnSeries rows={rows} series={series} format={chartUsd} axisFormat={axisUsd} testId="dossier-buys-sells" />
       </ChartFrame>
       <section className="page-card" aria-labelledby="turn-h" data-testid="dossier-turnover">
         <div className="page-card-head"><h2 id="turn-h">Share-book turnover</h2><span>Implied 13F prices · not official AUM turnover</span></div>
@@ -381,6 +420,25 @@ function NameCharts({ rows }: { rows: { r: NameCheckData["rows"][number]; who?: 
   );
 }
 
+function NameKpis({ rows, period, holdersNow }: { rows: NameCheckData["rows"]; period: string; holdersNow: number }) {
+  const series: NameHolderSeries[] = rows.map((r) => ({
+    investorId: r.investorId, compared: r.compared, shares: r.shares, previousShares: r.previousShares,
+    value: r.value, previousValue: r.previousValue, flow: r.flow, history: r.history,
+  }));
+  const k = nameKpis(series);
+  const earlier = rows.filter((r) => r.history.some((h) => h.period !== period && h.shares > 0)).length;
+  return (
+    <div data-testid="name-kpis">
+      <dl className="dossier-metrics">
+        <div><dt>Holders</dt><dd>{k.holders}</dd></div>
+        <div><dt>Net estimated flow</dt><dd>{k.netFlow == null ? "Not available" : signedUsd(k.netFlow)}</dd></div>
+        <div><dt>Reported value</dt><dd>{usd(k.totalValue)}</dd></div>
+      </dl>
+      {holdersNow === 0 && <p className="page-fine">No fund in view holds this security in {quarter(period)}. {earlier} funds held it earlier.</p>}
+    </div>
+  );
+}
+
 export function NameCheckView({ n, loading, failed, data, state, scopedMap, investorMap, onOpenDossier, onOpenName, onOpenMove }: {
   n?: NameCheckData; loading: boolean; failed?: string; data: ResearchData; state?: WorkspaceState;
   scopedMap: Record<string, Investor>; investorMap: Record<string, Investor>;
@@ -415,6 +473,7 @@ export function NameCheckView({ n, loading, failed, data, state, scopedMap, inve
         </dl>
         <p className="page-fine" data-testid="name-sector-source">{SECTOR_SOURCE_LINE} {n.sector.sic ? `SIC ${n.sector.sic}${n.sector.sicDescription ? `, ${n.sector.sicDescription}` : ""}, source ${n.sector.source}.` : (n.sector.note || "No SEC SIC found for this CUSIP.")}</p>
         <p className="page-fine">Matched by exact CUSIP, so other share classes are listed separately. No ticker is shown, because tickers aren't in 13F filings.</p>
+        <NameKpis rows={rows.map(({ r }) => r)} period={n.period} holdersNow={holders} />
       </section>
 
       <NameCharts rows={rows} />

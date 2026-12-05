@@ -4,13 +4,18 @@ import { Moon, Sun } from "lucide-react";
 const KEY = "filing-watch-theme";
 export type DeskTheme = "dark" | "light";
 
-/** Dark on every device until the reader picks Light with the toggle. */
+/** Saved choice wins. The first visit follows the device, then the toggle is remembered. */
 export function readTheme(): DeskTheme {
   try {
     const saved = localStorage.getItem(KEY);
     if (saved === "dark" || saved === "light") return saved;
   } catch {
     /* storage unavailable */
+  }
+  try {
+    if (window.matchMedia("(prefers-color-scheme: light)").matches) return "light";
+  } catch {
+    /* matchMedia unavailable */
   }
   return "dark";
 }

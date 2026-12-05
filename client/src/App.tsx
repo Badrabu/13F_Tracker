@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   QueryClientProvider,
   useMutation,
@@ -8,12 +8,35 @@ import {
 import { queryClient, apiRequest } from "./lib/queryClient";
 import { parseRoute, routeHash, QUARTER_VIEWS, SCOPE_VIEWS, PAGE_SLUGS, type Scope } from "./lib/routes";
 import { FollowButton, EmptyDesk, FollowListTools, FindFiler } from "./components/Follow";
-import { APP_TAGLINE, viewLabel, CONGRESS_NAME, CONGRESS_SUBTITLE, SNAPSHOT_LINE, LAG_LINE, FOOTER_LINE, awaitingLabel, moveTag } from "@shared/labels";
+import { APP_TAGLINE, viewLabel, navLabel, CONGRESS_NAME, SNAPSHOT_LINE, PHONE_CAVEAT, FOOTER_LINE, awaitingLabel, moveTag, outlierChips } from "@shared/labels";
+import { versionLabel } from "@shared/version";
+import { APP_SHA } from "./lib/build";
 import { FLOW_RULE } from "@shared/delta";
 import { SECTOR_SOURCE_LINE } from "@shared/sectors";
 import { followStatus, followCik, followId, floorInvestors, isBuiltin, type FollowResult } from "@shared/follows";
 
 const badQuarterNote = (q: string) => `"${q}" isn't a quarter like 2026-Q2, so the latest comparison is shown.`;
+const SCOPE_KEY = "filing-watch-scope";
+function readSavedScope(): Scope | undefined {
+  try {
+    const saved = localStorage.getItem(SCOPE_KEY);
+    return saved === "desk" || saved === "floor" ? saved : undefined;
+  } catch {
+    return undefined;
+  }
+}
+function useMinWidth(px: number) {
+  const query = `(min-width: ${px}px)`;
+  return useSyncExternalStore(
+    (fn) => {
+      const mq = window.matchMedia(query);
+      mq.addEventListener("change", fn);
+      return () => mq.removeEventListener("change", fn);
+    },
+    () => window.matchMedia(query).matches,
+    () => true,
+  );
+}
 import {
   Activity,
   FolderOpen,
@@ -78,6 +101,10 @@ import { OptionsView, ExposureLine } from "./components/OptionsView";
 import { DossierView, NameCheckView } from "./components/Pages";
 import { RotationView, ROTATION_SUBTITLE } from "./components/RotationView";
 import { HotTape } from "./components/HotTape";
+import { MovesTable, movesCsv } from "./components/MovesTable";
+import { CompareView } from "./components/CompareView";
+import { DataHealth } from "./components/DataHealth";
+import { Term } from "./components/Term";
 import { DossiersIndex } from "./components/DossiersIndex";
 import { EvidenceSurface, useDesktopEvidence } from "./components/EvidenceSurface";
 import { MobileNav, useMobileNavigation } from "./components/MobileNav";
@@ -197,8 +224,13 @@ function Dashboard() {
   const [investorFilter, setInvestorFilter] = useState(initialRoute.filer || "all");
   const [category, setCategory] = useState(initialRoute.congress ? "Congress" : "All sources");
   const [savedOnly, setSavedOnly] = useState(false);
-  const [sort, setSort] = useState("relevance");
+  const [sort, setSort] = useState("flow");
+  const [pageSize, setPageSize] = useState(25);
+  const [crowdOnly, setCrowdOnly] = useState(false);
+  const [compareA, setCompareA] = useState(initialRoute.compareA || "");
+  const [compareB, setCompareB] = useState(initialRoute.compareB || "");
   const [limit, setLimit] = useState(25);
+  const wideMoves = useMinWidth(1024);
   const [selected, setSelected] = useState<Move | null>(null);
   const desktopEvidence = useDesktopEvidence();
   const origin = useRef<HTMLElement | null>(null);
@@ -238,7 +270,7 @@ function Dashboard() {
   const [notice, setNotice] = useState("");
   const [overlapMode, setOverlapMode] = useState("All patterns");
   // My Desk (default): only names this viewer follows. The Floor: the shared starter set, as everyone sees it.
-  const [scope, setScope] = useState<Scope>(initialRoute.scope || "desk");
+  const [scope, setScope] = useState<Scope>(initialRoute.scope || readSavedScope() || "desk");
   const [followPending, setFollowPending] = useState<string | null>(null);
   useEffect(()=>{
     const reveal=()=>{if(window.innerWidth<=700)document.querySelector(".nav-item.selected")?.scrollIntoView({block:"nearest",inline:"nearest"});};
@@ -287,7 +319,9 @@ function Dashboard() {
       navigate(r.view);
       setTarget(r.target || "");
       if (QUARTER_VIEWS.includes(r.view)) setPeriod(r.period || "");
-      if (SCOPE_VIEWS.includes(r.view)) setScope(r.scope || "desk");
+      if (SCOPE_VIEWS.includes(r.view)) setScope(r.scope || readSavedScope() || "desk");
+      setCompareA(r.compareA || "");
+      setCompareB(r.compareB || "");
       if (r.badQuarter) addNotice(badQuarterNote(r.badQuarter));
       if (r.filer) setPendingFiler(r.filer);
       else if (r.view === "Changes") {
@@ -327,12 +361,28 @@ function Dashboard() {
   useEffect(() => {
     if (initialRoute.badQuarter) addNotice(badQuarterNote(initialRoute.badQuarter));
   }, []);
+  useEffect(() => {
+    const name = view === "Changes" && category === "Congress" ? CONGRESS_NAME : view === "Name Check" ? "Name Check" : view === "Dossier" ? "Dossier" : view === "Compare" ? "Compare" : viewLabel(view);
+    document.title = `${name} · Filing Watch`;
+  }, [view, category]);
+  const scopeBoot = useRef(!initialRoute.scope && !readSavedScope());
+  useEffect(() => {
+    if (!scopeBoot.current || !state) return;
+    scopeBoot.current = false;
+    if (!state.investors.some((i) => i.category === "13F" && !i.removed)) setScope("floor");
+  }, [state]);
   // State -> hash. View changes add a history entry; filter and quarter changes replace the current one.
   const lastView = useRef(PAGE_SLUGS[view] ? `${view}|${target}` : view);
   useEffect(() => {
     if (pendingFiler) return;
     const congressPage = view === "Changes" && investorFilter === "all" && category === "Congress";
-    const hash = routeHash(view, investorFilter, period, scope, target, congressPage);
+    const current = parseRoute(window.location.hash);
+    const extra = view === "Rotation"
+      ? { rotationView: current.rotationView, metric: current.metric, sector: current.sector, fund: current.fund }
+      : view === "Compare"
+        ? { compareA: compareA || current.compareA, compareB: compareB || current.compareB }
+        : undefined;
+    const hash = routeHash(view, investorFilter, period, scope, target, congressPage, extra);
     // Opening another Dossier or Name Check is a new page too, so it gets its own history entry.
     const page = congressPage ? "Congress" : PAGE_SLUGS[view] ? `${view}|${target}` : view;
     if (window.location.hash !== hash) {
@@ -341,7 +391,10 @@ function Dashboard() {
       else window.history.replaceState(null, "", url);
     }
     lastView.current = page;
-  }, [view, investorFilter, period, pendingFiler, scope, target, category]);
+  }, [view, investorFilter, period, pendingFiler, scope, target, category, compareA, compareB]);
+  useEffect(() => {
+    try { localStorage.setItem(SCOPE_KEY, scope); } catch { /* storage unavailable */ }
+  }, [scope]);
   function save(s: WorkspaceState) {
     setNotice("");
     mutation.mutate(s);
@@ -395,6 +448,11 @@ function Dashboard() {
     [data, state, scope, onFloor],
   );
   const showTape = view === "Changes" && investorFilter === "all" && category !== "Congress";
+  const fundCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const m of eligible) counts.set(m.cusip, (counts.get(m.cusip) || 0) + 1);
+    return counts;
+  }, [eligible]);
   const filtered = useMemo(
     () =>
       eligible
@@ -407,6 +465,7 @@ function Dashboard() {
               m.kind === kind ||
               (kind === "Patterns" && m.pattern)) &&
             (!savedOnly || state?.saved.includes(m.id)) &&
+            (!crowdOnly || (fundCounts.get(m.cusip) || 0) >= 2) &&
             `${m.company} ${m.cusip} ${i.name} ${i.firm}`
               .toLowerCase()
               .includes(search.toLowerCase())
@@ -417,9 +476,15 @@ function Dashboard() {
             ? Math.abs(b.change ?? 100) - Math.abs(a.change ?? 100)
             : sort === "recent"
               ? b.filed.localeCompare(a.filed) || b.relevance - a.relevance
-              : b.relevance - a.relevance,
+              : sort === "fund"
+                ? (investorMap[a.investorId]?.name || "").localeCompare(investorMap[b.investorId]?.name || "")
+                : sort === "funds"
+                  ? (fundCounts.get(b.cusip) || 0) - (fundCounts.get(a.cusip) || 0)
+                  : sort === "relevance"
+                    ? b.relevance - a.relevance
+                    : Math.abs(b.flow ?? 0) - Math.abs(a.flow ?? 0) || b.relevance - a.relevance,
         ),
-    [eligible, investorFilter, category, kind, savedOnly, search, sort, state],
+    [eligible, investorFilter, category, kind, savedOnly, search, sort, state, crowdOnly, fundCounts, investorMap],
   );
   const groups = useMemo(() => {
     const map = new Map<string, Move[]>();
@@ -449,8 +514,8 @@ function Dashboard() {
       .sort((a, b) => b.moves.length - a.moves.length);
   }, [eligible]);
   useEffect(() => {
-    setLimit(25);
-  }, [search, kind, category, investorFilter, savedOnly]);
+    setLimit(pageSize);
+  }, [search, kind, category, investorFilter, savedOnly, pageSize, crowdOnly]);
   function toggleSaved(m: Move) {
     if (state)
       save({
@@ -603,9 +668,17 @@ function Dashboard() {
         <div className="wordmark">
           Filing Watch<span className="tagline">{APP_TAGLINE}</span>
         </div>
-        <div className="nav-label">DISCOVER</div>
         {!mobileNav && <nav aria-label="Primary">
-          {tabs.map(([label, Icon]) => {
+          {([
+            ["Research", ["Changes", "Cross-investor", "Rotation", "Options", "Dossiers"]],
+            ["Disclosures", ["Congress"]],
+            ["Yours", ["Watchlist", "Preferences"]],
+            ["About", ["Sources"]],
+          ] as const).map(([group, keys]) => (
+          <div key={group}>
+          <div className="nav-label">{group}</div>
+          {keys.map((label) => {
+            const Icon = tabs.find((t) => t[0] === label)![1];
             const congressDesk = view === "Changes" && category === "Congress" && investorFilter === "all";
             const selected = label === "Congress" ? congressDesk : view === label && !(label === "Changes" && congressDesk);
             return (
@@ -615,7 +688,7 @@ function Dashboard() {
               aria-current={selected ? "page" : undefined}
               className={`nav-item ${selected ? "selected" : ""}`}
               onClick={() => {
-                if (label === "Dossiers") { setScope("desk"); window.scrollTo(0, 0); }
+                if (label === "Dossiers") window.scrollTo(0, 0);
                 if (label === "Changes") setCategory("All sources");
                 if (label === "Congress") {
                   setPendingFiler(undefined);
@@ -629,13 +702,15 @@ function Dashboard() {
               }}
             >
               <Icon size={18} />
-              {label === "Congress" ? CONGRESS_NAME : viewLabel(label)}
+              {navLabel(label)}
               {label === "Watchlist" && (
                 <span className="nav-count">{investors.length}</span>
               )}
             </button>
             );
           })}
+          </div>
+          ))}
         </nav>}
         <div className="priority-nav">
           <div className="nav-label">PRIORITY NAMES</div>
@@ -678,7 +753,7 @@ function Dashboard() {
       </aside>
       {mobileNav && <MobileNav current={view === "Changes" && category === "Congress" ? "Congress" : view}
         onGo={key => {
-          if (key === "Dossiers") setScope("desk");
+          if (key === "Dossiers") window.scrollTo(0, 0);
           if (key === "Congress" || key === "Changes") {
             setPendingFiler(undefined);
             setInvestorFilter("all");
@@ -691,7 +766,7 @@ function Dashboard() {
         <header className="topbar">
           <div className="breadcrumb">
             Research <ChevronRight size={14} />
-            <strong>{viewLabel(view)}</strong>
+            <strong>{view === "Changes" && category === "Congress" ? CONGRESS_NAME : view === "Compare" ? "Compare" : view === "Dossier" ? "Dossier" : view === "Name Check" ? "Name Check" : viewLabel(view)}</strong>
           </div>
           <FindFiler
             state={state}
@@ -715,7 +790,8 @@ function Dashboard() {
         </header>
         <p className="snapshot-banner" role="note" data-testid="snapshot-banner">
           <Info size={14} aria-hidden="true" />
-          <span>{SNAPSHOT_LINE} {LAG_LINE}</span>
+          <span className="snapshot-full">{SNAPSHOT_LINE}</span>
+          <span className="snapshot-phone">{PHONE_CAVEAT} <a href="#how-to">How to read this</a></span>
         </p>
         <main id="main" tabIndex={-1}>
           <div className="page-heading">
@@ -747,39 +823,41 @@ function Dashboard() {
                   : view === "Changes"
                   ? "The Moves"
                   : view === "Cross-investor"
-                    ? "Who else moved this name"
+                    ? "Crowd Check"
                     : view === "Rotation"
                     ? "Sector map"
                     : view === "Options"
                     ? "The Options Book"
                     : view === "Watchlist"
-                      ? "Your investor watchlist"
+                      ? "Watchlist"
                       : view === "Dossiers" ? "Dossiers"
+                      : view === "Compare" ? "Compare"
                       : view === "Sources"
                         ? "The Fine Print"
-                        : "Make the signal yours"}
+                        : "Preferences"}
               </h1>
               <p>
                 {view === "Dossier"
-                  ? "Top holdings, this quarter's moves and every retained filing for one 13F filer."
+                  ? "One fund's full 13F: what it holds, what changed and how concentrated it is."
                   : view === "Name Check"
-                  ? "Which funds added, cut, held or exited this security, from their 13F filings."
+                  ? "Who holds this stock, who bought and who sold."
                   : view === "Changes" && category === "Congress"
-                  ? `${CONGRESS_SUBTITLE}.`
+                  ? "Stock trades reported by members of Congress and their households."
                   : view === "Changes"
-                  ? "New positions. Full exits. Changes worth a closer look."
+                  ? "Which funds bought or sold which stocks last quarter, ranked by estimated dollars."
                   : view === "Cross-investor"
-                    ? "Compare disclosed share changes, not assumed intentions."
+                    ? "Stocks that several followed funds changed in the same quarter, and whether they moved the same way."
                     : view === "Rotation"
-                    ? (onFloor ? ROTATION_SUBTITLE.replace("among funds you follow", "among the starter funds on The Floor") : ROTATION_SUBTITLE)
+                    ? "Where the followed funds added money and where they took it out, by sector."
                     : view === "Options"
-                    ? "Calls and puts, kept apart from share moves, so a hedge or a switch into calls isn't mistaken for a sale."
+                    ? "Calls and puts the funds reported, kept apart from share moves so a hedge is not mistaken for a sale."
                     : view === "Watchlist"
-                      ? "Follow the names you care about. Change them anytime."
-                      : view === "Dossiers" ? "Find a 13F filer and open its filing history."
+                      ? "The investors you follow. Change the list any time."
+                      : view === "Dossiers" ? "One fund's full 13F: what it holds, what changed and how concentrated it is."
+                      : view === "Compare" ? "How much of two share books is the same names."
                       : view === "Sources"
-                        ? "Know what’s included, when it was filed, and what’s missing."
-                        : "Tune your feed without changing the underlying research."}
+                        ? "What data is included, when it was filed, and what is missing."
+                        : "Set how big a move must be before it shows up."}
               </p>
             </div>
             <div className="heading-actions">
@@ -828,13 +906,22 @@ function Dashboard() {
             ) : null}
             </div>
           </div>
+          <details id="how-to" className="how-to">
+            <summary>How to read this</summary>
+            <ul>
+              <li>A row is one reported change between two quarter-end filings.</li>
+              <li><Term id="estimated-flow">Estimated flow</Term> multiplies the share change by the implied 13F price.</li>
+              <li><Term id="13f">13F</Term> is not a trade feed: no shorts, no non-US holdings, and no trades inside the quarter.</li>
+              <li><Term id="weight">Weight</Term> is the position's share of that fund's share book.</li>
+            </ul>
+          </details>
           {onFloor && view!=="Dossiers" && view!=="Rotation" && (
             <p className="floor-note" data-testid="floor-note">
               <Info size={15} aria-hidden="true" />
               The Floor shows the {floor.length} starter names for everyone, whether or not you follow them. Your thresholds and muted securities still apply.
             </p>
           )}
-          {view !== "Dossiers" && <SourceRefresh />}
+          {view !== "Dossiers" && <SourceRefresh observedAt={data?.observedAt} />}
           {notice && (
             <div
               role="status"
@@ -856,7 +943,7 @@ function Dashboard() {
           )}
           {view === "Changes" && !deskEmpty && (
             <>
-              <div className="metrics-strip">
+              {category !== "Congress" && <div className="metrics-strip">
                 <div>
                   <span>Following</span>
                   <strong data-testid="metric-following">
@@ -879,13 +966,13 @@ function Dashboard() {
                   </strong>
                 </div>
                 <div>
-                  <span>Cross-investor signals</span>
+                  <span>Shared securities</span>
                   <strong>
                     {groups.length}
                     <small>shared securities</small>
                   </strong>
                 </div>
-              </div>
+              </div>}
               <div className="scope-line">
                 <ShieldCheck size={16} />
                 <span>
@@ -902,11 +989,22 @@ function Dashboard() {
                 </button>
               </div>
               <AwaitingNote data={data} investors={scoped} />
+              {category !== "Congress" && eligible.length > 0 && (
+                <p className="what-changed" data-testid="what-changed">
+                  {eligible.length} qualifying changes across {new Set(eligible.map((m) => m.investorId)).size} funds.
+                  {(() => {
+                    const added = [...eligible].filter((m) => (m.flow ?? 0) > 0).sort((a, b) => (b.flow ?? 0) - (a.flow ?? 0))[0];
+                    const sold = [...eligible].filter((m) => (m.flow ?? 0) < 0).sort((a, b) => (a.flow ?? 0) - (b.flow ?? 0))[0];
+                    return `${added ? ` Most added: ${added.company}.` : ""}${sold ? ` Most sold: ${sold.company}.` : ""}`;
+                  })()}
+                </p>
+              )}
               {showTape && (
                 <HotTape
                   items={tape}
-                  title={`Most moved ${onFloor ? "on The Floor" : "on your desk"} · ${quarter(data.period)} vs ${quarter(data.previousPeriod)}`}
+                  title={`Most moved on ${onFloor ? "The Floor" : "My Desk"} · ${quarter(data.period)} vs ${quarter(data.previousPeriod)}`}
                   onOpen={openName}
+                  onSeeAll={() => { setCrowdOnly(true); setSort("funds"); setCategory("All sources"); setKind("All moves"); setSavedOnly(false); }}
                 />
               )}
               <div className="feed-layout">
@@ -967,9 +1065,12 @@ function Dashboard() {
                       value={sort}
                       onChange={(e) => setSort(e.target.value)}
                     >
+                      <option value="flow">Estimated flow</option>
                       <option value="relevance">Position relevance</option>
                       <option value="change">Share change</option>
                       <option value="recent">Recently filed</option>
+                      <option value="fund">Fund name</option>
+                      <option value="funds">Fund count</option>
                     </select>
                   </div>
                   <div className="move-tabs" aria-label="Move types">
@@ -1002,6 +1103,25 @@ function Dashboard() {
                       {category==="Congress"?"Household transactions":category==="Commentary"?"Public commentary":`${filtered.length} qualifying changes`}
                     </span>
                     <span>Share count, not price movement</span>
+                    {category !== "Congress" && category !== "Commentary" && (
+                      <>
+                        <button type="button" className="button" data-testid="download-moves" onClick={() => {
+                          const names = Object.fromEntries(Object.entries(investorMap).map(([id, i]) => [id, i.name]));
+                          const blob = new Blob([movesCsv(filtered, names)], { type: "text/csv;charset=utf-8" });
+                          const a = document.createElement("a");
+                          a.href = URL.createObjectURL(blob);
+                          a.download = "filing-watch-moves.csv";
+                          a.click();
+                          setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+                        }}>Download CSV</button>
+                        <label>Rows
+                          <select aria-label="Rows per page" value={pageSize} onChange={(e) => { const n = Number(e.target.value); setPageSize(n); setLimit(n); }}>
+                            {[25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+                          </select>
+                        </label>
+                        {crowdOnly && <button type="button" className="button" onClick={() => setCrowdOnly(false)}>Clear 2+ funds</button>}
+                      </>
+                    )}
                   </div>
                   {category==="Congress"?<CongressFeed data={data.congress} readouts={data.readouts} investors={scoped} search={search} filter={investorFilter}/>:category==="Commentary"?<CommentaryFeed data={data.commentary} search={search} enabled={scoped.some(i=>i.id==="burry"&&!i.paused&&!i.muted)&&(investorFilter==="all"||investorFilter==="burry")}/>:filtered.length === 0 ? (
                     <div className="empty">
@@ -1030,6 +1150,16 @@ function Dashboard() {
                         Reset filters
                       </button>
                     </div>
+                  ) : wideMoves ? (
+                    <MovesTable
+                      rows={filtered.slice(0, limit)}
+                      investorMap={investorMap}
+                      saved={state.saved}
+                      onOpen={openEvidence}
+                      onToggleSaved={toggleSaved}
+                      shortName={shortName}
+                      initials={initials}
+                    />
                   ) : (
                     <div className="move-list">
                       {filtered.slice(0, limit).map((m) => (
@@ -1095,6 +1225,7 @@ function Dashboard() {
                                 <span className="tag neutral">{m.pattern}</span>
                               )}
                               {!!m.reviewReasons?.length&&<span className="tag neutral">Review required</span>}
+                              {outlierChips(m).map((chip) => <span key={chip} className="tag neutral">{chip}</span>)}
                             </div>
                             <span className="weight-label">
                               {pct(m.weightBefore)} → {pct(m.weightAfter)}
@@ -1131,9 +1262,9 @@ function Dashboard() {
                     <button
                       className="load-more"
                       data-testid="load-more"
-                      onClick={() => setLimit(limit + 25)}
+                      onClick={() => setLimit(limit + pageSize)}
                     >
-                      Show 25 more{" "}
+                      Show {pageSize} more{" "}
                       <span>({filtered.length - limit} remaining)</span>
                     </button>
                   )}
@@ -1341,6 +1472,7 @@ function Dashboard() {
                               ) : (
                                 <Pause size={16} />
                               )}
+                              <span className="btn-label">{i.paused ? "Resume" : "Pause"}</span>
                             </button>
                             <button
                               disabled={mutation.isPending}
@@ -1357,6 +1489,7 @@ function Dashboard() {
                               ) : (
                                 <VolumeX size={16} />
                               )}
+                              <span className="btn-label">{i.muted ? "Unmute" : "Mute"}</span>
                             </button>
                             <button
                               disabled={mutation.isPending}
@@ -1366,6 +1499,7 @@ function Dashboard() {
                               onClick={() => setRemoveId(i.id)}
                             >
                               <Trash2 size={16} />
+                              <span className="btn-label">Remove</span>
                             </button>
                           </div>
                         </div>
@@ -1528,6 +1662,9 @@ function Dashboard() {
                 deskKey={investors.filter((i) => i.category === "13F" && !i.paused && !i.muted).map((i) => i.id).join(",")} />
             </>
           )}
+          {view === "Compare" && (
+            <CompareView a={compareA} b={compareB} period={period} investors={scoped} onPick={(which, id) => (which === "a" ? setCompareA(id) : setCompareB(id))} />
+          )}
           {view === "Dossiers" && <>
             <div className="scope-line"><span>{onFloor ? "Starter 13F filers, including funds you do not follow." : "13F filers you follow, including paused and muted funds."}</span>
               <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData}/></div>
@@ -1614,7 +1751,7 @@ function Dashboard() {
                         <p>
                           {c?.reason ||
                             (i.category === "Congress"
-                              ? "Official PTR reports are indexed separately. Select ${CONGRESS_NAME} in The Moves source filter for parsed transactions and explicit review-needed reports. Scanned/ambiguous records are not promoted to verified trades."
+                              ? `Official PTR reports are indexed separately. Select ${CONGRESS_NAME} in The Moves source filter for parsed transactions and explicit review-needed reports. Scanned or ambiguous records are not promoted to verified trades.`
                               : i.category === "Commentary"
                                 ? "Commentary is not a verified holdings feed. No current Scion 13F comparison is implied."
                                 : "No filing comparison imported for this name.")}
@@ -1651,7 +1788,8 @@ function Dashboard() {
                   <div>
                     <h3>Quarter-end snapshots, filed later</h3>
                     <p data-testid="fine-print-snapshot">
-                      {SNAPSHOT_LINE} {LAG_LINE}{" "}
+                      {SNAPSHOT_LINE}{" "}
+                      The assumptions behind these figures are written up in the repository file docs/DATA-NOTES.md.
                       13F values are as of the last day of the quarter and are
                       often filed up to 45 days later, so they can be outdated
                       when they appear. A 13F reports long positions only.
@@ -1790,9 +1928,11 @@ function Dashboard() {
               </aside>
             </div>
           )}
+          <DataHealth data={data} />
           <footer className="footer">
             <span data-testid="footer-line">{FOOTER_LINE}</span>
-            <span>Data check: {data.observedAt.slice(0,10)}</span>
+            <span data-testid="app-version">{versionLabel(APP_SHA)}</span>
+            <span className="private-label footer-private"><ShieldCheck size={15} /> Private preview</span>
           </footer>
         </main>
       </div>

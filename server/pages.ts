@@ -4,7 +4,8 @@ import type { DossierData, NameCheckData, NameCheckRow, NameSector } from "@shar
 import { tradingFlow } from "@shared/delta";
 import { changeRows, concentration, sectorMix, turnover, type DossierPairSummary } from "@shared/dossier-metrics";
 import { classify, sectorName } from "@shared/sectors";
-import { loadSets, prepareBooks, selectPeriod, cleanName, type Prepared } from "./research";
+import { loadSets, prepareBooks, selectPeriod, type Prepared } from "./research";
+import { labelIssuer } from "./issuers";
 import { deltaFor } from "./delta";
 import { sectors } from "./sectors";
 
@@ -45,7 +46,7 @@ export function dossier(visitor: string | undefined, id: string, dataDir = "data
   const top = [...holdings].sort((a, z) => z.value - a.value).slice(0, 10).map((h) => {
     const before = previous?.holdings.get(h.cusip);
     return {
-      cusip: h.cusip, company: cleanName(h.name), securityClass: h.class, shares: h.shares, value: h.value,
+      cusip: h.cusip, company: labelIssuer(h.name, h.cusip, h.class, dataDir), securityClass: h.class, shares: h.shares, value: h.value,
       weight: weight(h.value, current.total), rank: current.rank.get(h.cusip) || 0,
       previousShares: before?.shares || 0, previousWeight: previous ? weight(before?.value || 0, previous.total) : 0,
       previousRank: previous?.rank.get(h.cusip),
@@ -64,6 +65,8 @@ export function dossier(visitor: string | undefined, id: string, dataDir = "data
     filed: current.base.filed, url: current.base.url, positions: current.holdings.size, totalValue: current.total, top,
     quarters: x.books!.map((q) => ({ period: q.period, filed: q.base.filed, url: q.base.url, positions: q.holdings.size, totalValue: q.total, optionLines: q.optionLines, amended: q.docs.length > 1 })),
     concentration: conc, history,
+    positionsBefore: previous?.holdings.size, valueBefore: previous?.total,
+    book: holdings.map((h) => ({ cusip: h.cusip, company: labelIssuer(h.name, h.cusip, h.class, dataDir), weight: weight(h.value, current.total) })),
   };
   // A skipped pair (Ackman Q2 vs Q1) keeps the reason and does not invent turnover or a buys/sells chart.
   if (pair?.skipped) {
@@ -122,7 +125,7 @@ export function nameCheck(visitor: string | undefined, cusipRaw: string, dataDir
     // Other issues of the same issuer (CUSIP's first six characters), so share classes stay visibly separate.
     for (const q of [current, previous]) for (const h of q?.holdings.values() || []) {
       if (h.cusip !== cusip && h.cusip.slice(0, 6) === issuer) {
-        const r = related.get(h.cusip) || { cusip: h.cusip, company: cleanName(h.name), securityClass: h.class, funds: new Set<string>() };
+        const r = related.get(h.cusip) || { cusip: h.cusip, company: labelIssuer(h.name, h.cusip, h.class, dataDir), securityClass: h.class, funds: new Set<string>() };
         r.funds.add(x.s.id); related.set(h.cusip, r);
       }
     }
@@ -132,8 +135,8 @@ export function nameCheck(visitor: string | undefined, cusipRaw: string, dataDir
     const historyHas = x.books!.some((q) => q.holdings.has(cusip));
     if (!now && !before && !oc && !op && !pc && !pp && !historyHas) continue;
     const src = now || before || x.books!.map((q) => q.holdings.get(cusip)).find(Boolean);
-    if (src && !company) { company = cleanName(src.name); securityClass = src.class; }
-    if (!src && !company) { const o = oc || op || pc || pp; if (o) company = cleanName(o.name); }
+    if (src && !company) { company = labelIssuer(src.name, cusip, src.class, dataDir); securityClass = src.class; }
+    if (!src && !company) { const o = oc || op || pc || pp; if (o) company = labelIssuer(o.name, cusip, "", dataDir); }
     rows.push({
       investorId: x.s.id, compared: b.compared, period: current.period, previousPeriod: previous?.period,
       shares: now?.shares || 0, previousShares: before?.shares || 0, value: now?.value || 0, previousValue: before?.value || 0,

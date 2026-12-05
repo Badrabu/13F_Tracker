@@ -9,7 +9,9 @@ import type { FilingDoc, FilingSet } from "@shared/schema";
 import { tradingFlow } from "@shared/delta";
 import { LOW_COVERAGE, UNCLASSIFIED } from "@shared/sectors";
 import { MOBILE_MORE, MOBILE_PRIMARY } from "../client/src/lib/nav";
-import { coverageLine, rotationIds } from "../shared/rotation";
+import { coverageLine, heatColumnsOldestFirst, quadrantPoints, rotationIds } from "../shared/rotation";
+import { formatMoneyTriplet } from "../shared/charts";
+import { FUNDS } from "../shared/sectors";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fw-rotation-"));
 process.env.FILING_WATCH_RUNTIME = path.join(tmp, "runtime");
@@ -198,4 +200,32 @@ const sector = (id: string) => both.sectors.find((s) => s.id === id)!;
   assert.equal(sectorNames(sectors(dir)).technology, "Technology");
 }
 
-console.log("verify-rotation: PASS (sector flows match the holdings delta, Unclassified included, desk isolation, Floor is the starter set, options excluded, low coverage and no compared quarter)");
+// 7. Integer-dollar identities, the flow split, and rounding that does not subtract.
+{
+  assert.equal(both.sectors.reduce((n, s) => n + s.flow, 0), both.totals.flow);
+  assert.equal(both.sectors.reduce((n, s) => n + s.buys, 0), both.totals.buys);
+  assert.equal(both.sectors.reduce((n, s) => n + s.sells, 0), both.totals.sells);
+  assert.equal(both.totals.buys - both.totals.sells, both.totals.flow);
+  for (const s of both.sectors) {
+    assert.equal(s.opened + s.added + s.exited + s.trimmed, s.flow, `${s.id} split sums to net`);
+    assert.equal(s.buys - s.sells, s.flow, `${s.id} buys - sells`);
+  }
+  const clean = formatMoneyTriplet(104.4e9, 111.6e9);
+  assert.equal(clean.footnote, false);
+  assert.equal(clean.buys, "$104.4B");
+  assert.equal(clean.sells, "$111.6B");
+  const messy = formatMoneyTriplet(1.96e9, 0.04e9);
+  assert.equal(messy.footnote, true, "one-decimal figures that do not subtract ask for the footnote");
+  const quad = quadrantPoints(both.sectors);
+  assert.ok(quad.aside.some((s) => s.id === UNCLASSIFIED));
+  assert.ok(quad.plotted.every((s) => s.id !== UNCLASSIFIED && s.id !== FUNDS));
+  const cols = heatColumnsOldestFirst([
+    { period: "2026-09-30" }, { period: "2024-12-31" }, { period: "2025-03-31" }, { period: "2025-06-30" },
+    { period: "2025-09-30" }, { period: "2025-12-31" }, { period: "2026-03-31" }, { period: "2026-06-30" },
+  ]);
+  assert.deepEqual(cols.map((c) => c.period), [...cols.map((c) => c.period)].sort());
+  assert.equal(cols.length, 8);
+  assert.equal(cols[0]!.period < cols[7]!.period, true);
+}
+
+console.log("verify-rotation: PASS (sector flows match the holdings delta, Unclassified included, desk isolation, Floor is the starter set, options excluded, low coverage and no compared quarter, split sums, triplet footnote, 8-column order)");

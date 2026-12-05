@@ -55,7 +55,7 @@ export function deltaKind(sharesBefore: number, sharesAfter: number): DeltaKind 
 /** Every share-book CUSIP in either quarter, including unchanged holdings (flow 0). */
 export function holdingsDelta(
   current: Map<string, DeltaHolding>, previous: Map<string, DeltaHolding>,
-  clean: (name: string) => string = (n) => n, review?: (cusip: string) => string[],
+  clean: (name: string, cusip?: string, securityClass?: string) => string = (n) => n, review?: (cusip: string) => string[],
 ): DeltaRow[] {
   const rows: DeltaRow[] = [];
   for (const cusip of new Set([...current.keys(), ...previous.keys()])) {
@@ -64,7 +64,7 @@ export function holdingsDelta(
     const valueBefore = before?.value || 0, valueAfter = now?.value || 0;
     const security = (now || before)!;
     const row: DeltaRow = {
-      cusip, company: clean(security.name), securityClass: security.class,
+      cusip, company: clean(security.name, cusip, security.class), securityClass: security.class,
       sharesBefore, sharesAfter, valueBefore, valueAfter,
       impliedPriceBefore: impliedPrice(valueBefore, sharesBefore), impliedPriceAfter: impliedPrice(valueAfter, sharesAfter),
       flow: tradingFlow(sharesBefore, sharesAfter, valueBefore, valueAfter),

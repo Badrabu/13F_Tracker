@@ -26,6 +26,7 @@ export function MobileNav({ current, onGo }: { current: string; onGo: (key: stri
         <Ellipsis aria-hidden="true" size={19}/><span>More</span>
       </button></Menu.Trigger>
       <Menu.Portal><Menu.Content className="mobile-more" side="top" align="end" sideOffset={8} collisionPadding={8}>
+        <Menu.Item disabled className="mobile-private">Private preview</Menu.Item>
         {MOBILE_MORE.map(key => <Menu.Item key={key} data-testid={`nav-${key}`}
           aria-current={current === key ? "page" : undefined} onSelect={() => onGo(key)}>
           {key === "Congress" ? CONGRESS_NAME : viewLabel(key)}

@@ -14,10 +14,14 @@ export const VIEW_LABELS: Record<string, string> = {
   Preferences: "Preferences",
 };
 export const viewLabel = (view: string) => VIEW_LABELS[view] || view;
+/** Sidebar labels. The Options page H1 stays "The Options Book". */
+export const NAV_LABELS: Record<string, string> = { ...VIEW_LABELS, Options: "Options Book" };
+export const navLabel = (view: string) => (view === "Congress" ? CONGRESS_NAME : NAV_LABELS[view] || viewLabel(view));
 export const CONGRESS_NAME = "Congress Disclosures";
 export const CONGRESS_SUBTITLE = "Periodic Transaction Reports, filed by members";
-export const SNAPSHOT_LINE = "13F is a quarter-end snapshot of long positions, not a trade feed.";
+export const SNAPSHOT_LINE = "13F is a quarter-end snapshot of long US equity positions. Funds file up to 45 days after the quarter ends. It is not a trade feed: it shows no shorts, no non-US holdings and no intra-quarter trades.";
 export const LAG_LINE = "Funds file up to 45 days after quarter end.";
+export const PHONE_CAVEAT = "Quarter-end snapshot of long US equity positions. Filed up to 45 days late. Not a trade feed.";
 export const FOOTER_LINE = "Public SEC and congressional disclosure data. Not investment advice. Not affiliated with the SEC.";
 
 const MINUS = "\u2212";
@@ -59,6 +63,14 @@ const OPTION_TAGS: [RegExp, string][] = [
   [/^Puts reduced/, "PUTS REDUCED"],
 ];
 /** Option-move tag, e.g. PUTS ADDED. The parenthetical (e.g. "shares or calls also reported") stays as detail. */
+/** Deterministic chips. No judgment words. */
+export function outlierChips(m: { weightBefore?: number; weightAfter?: number; change?: number | null }): string[] {
+  const chips: string[] = [];
+  if ((m.weightBefore ?? 0) < 0.5 && (m.change ?? 0) > 500) chips.push("From a small base");
+  if ((m.weightAfter ?? 0) >= 25) chips.push(`Concentrated: ${(m.weightAfter ?? 0).toFixed(1)}% of this fund's share book`);
+  return chips;
+}
+
 export function optionTag(label: string): Tag {
   const hit = OPTION_TAGS.find(([re]) => re.test(label));
   return { text: hit ? hit[1] : label.toUpperCase(), detail: label.match(/\(([^)]*)\)/)?.[1] };

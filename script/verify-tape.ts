@@ -22,14 +22,15 @@ const desk = map(initialState.investors.filter((i) => !i.removed));
 const t = hotTape(r.moves, desk, settings, []);
 assert.equal(r.period, "2026-09-30");
 assert.equal(t.length, TAPE_SIZE);
+// Company strings are the issuer normalizer's output (SEC registrant name when the filing truncated it).
 assert.deepEqual(t.map((x) => [x.company, x.funds, x.up, x.down]), [
   ["Microsoft Corp", 4, 3, 1],
   ["Nvidia Corporation", 3, 3, 0],
-  ["Space Exploration Techn Corp", 3, 3, 0],
+  ["Space Exploration Technologies Corp", 3, 3, 0],
   ["Amazon Com Inc", 3, 1, 2],
-  ["Asml Hldg Nv", 3, 1, 2],
+  ["ASML Holding NV", 3, 1, 2],
   ["Advanced Micro Devices Inc", 3, 0, 3],
-  ["Taiwan Semiconductor Manufac", 3, 0, 3],
+  ["Taiwan Semiconductor Manufacturing CO LTD", 3, 0, 3],
   ["Meta Platforms Inc", 2, 2, 0],
 ]);
 // Ranking rule holds for every neighbour pair; nobody under the minimum.

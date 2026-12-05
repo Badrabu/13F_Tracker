@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 const B = "http://127.0.0.1:5000";
-const expected = ["Microsoft Corp", "Nvidia Corporation", "Space Exploration Techn Corp", "Amazon Com Inc", "Asml Hldg Nv", "Advanced Micro Devices Inc", "Taiwan Semiconductor Manufac", "Meta Platforms Inc"];
+const expected = ["Microsoft Corp", "Nvidia Corporation", "Space Exploration Technologies Corp", "Amazon Com Inc", "ASML Holding NV", "Advanced Micro Devices Inc", "Taiwan Semiconductor Manufacturing CO LTD", "Meta Platforms Inc"];
 const b = await chromium.launch();
 for (const [name, vp] of [["desktop", { width: 1440, height: 1000 }], ["tablet", { width: 768, height: 1000 }], ["mobile", { width: 375, height: 812 }]]) {
   const ctx = await b.newContext({ viewport: vp, reducedMotion: "reduce" });
@@ -12,7 +12,7 @@ for (const [name, vp] of [["desktop", { width: 1440, height: 1000 }], ["tablet",
   p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => m.type() === "error" && errs.push(m.text()));
   const hash = () => p.url().split("#")[1];
   await p.goto(`${B}/#/changes`); await p.waitForSelector("[data-testid=hot-tape] .tape-chip", { timeout: 90000 });
-  assert.match(await p.locator("#tape-h").textContent(), /^Most moved on your desk · Q3 2026 vs Q2 2026$/);
+  assert.match(await p.locator("#tape-h").textContent(), /^Most moved on My Desk · Q3 2026 vs Q2 2026$/);
   assert.deepEqual(await p.locator(".tape-chip strong").allTextContents(), expected);
   assert.equal(await p.locator("[data-testid=tape-594918104]").getAttribute("aria-label"), "Microsoft Corp: 4 funds, 3 added or new, 1 cut or exited. Open Name Check.");
   assert.match(await p.locator("[data-testid=tape-594918104]").textContent(), /4 funds\s*3\s*1/);
@@ -22,7 +22,7 @@ for (const [name, vp] of [["desktop", { width: 1440, height: 1000 }], ["tablet",
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${name} page overflow`);
   const chip = await p.locator(".tape-chip").first().boundingBox();
   assert.ok(chip.height >= 44, "44px tap target");
-  if (name === "mobile") assert.ok(await p.locator("[data-testid=tape-row]").evaluate((e) => e.scrollWidth > e.clientWidth), "mobile row scrolls sideways");
+  if (name === "mobile") assert.ok(await p.locator("[data-testid=tape-row]").evaluate((e) => e.scrollWidth <= e.clientWidth + 1), "mobile tiles wrap instead of scrolling sideways");
   // Chip -> Name Check, back -> The Moves, forward -> Name Check
   await p.locator("[data-testid=tape-594918104]").click();
   await p.waitForSelector("[data-testid=name-check]", { timeout: 60000 });

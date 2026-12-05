@@ -5,9 +5,18 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
-  TONE_VAR, barShare, divergingOrder, heatLevel, signedUsd, toneOf, toneWord,
+  TONE_VAR, barShare, chartCsv, divergingOrder, heatLevel, signedUsd, toneOf, toneWord,
   type ChartTable, type DivergingDatum, type HeatCell, type Series, type SeriesRow,
 } from "@shared/charts";
+
+function downloadText(text: string, name: string) {
+  const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
 
 export function useReducedMotion(): boolean {
   const query = "(prefers-reduced-motion: reduce)";
@@ -63,6 +72,9 @@ export function ChartFrame({ title, unit, legend, note, table, state = "ready", 
           <summary>Show the numbers as a table</summary>
           <DataTable table={table} testId={testId ? `${testId}-table` : undefined} />
         </details>
+      )}
+      {state === "ready" && table && table.rows.length > 0 && (
+        <button type="button" className="link-button" onClick={() => downloadText(chartCsv(table), "filing-watch-chart.csv")}>Download CSV</button>
       )}
       {note && <figcaption className="chart-note">{note}</figcaption>}
     </figure>
@@ -131,17 +143,26 @@ const colorFor = (s: Series, i: number) => (s.tone ? TONE_VAR[s.tone] : SERIES_C
 const axis = { stroke: "var(--line)", tick: { fill: "var(--text-muted)", fontSize: 12 } };
 
 /** Grouped columns by category (for example, gross buys and gross sells per quarter). */
-export function ColumnSeries({ rows, series, format, height = 220, context, testId }: { rows: SeriesRow[]; series: Series[]; format: (n: number) => string; height?: number; context?: string; testId?: string }) {
+export function ColumnSeries({ rows, series, format, axisFormat, height = 220, context, testId }: {
+  rows: SeriesRow[]; series: Series[]; format: (n: number) => string; axisFormat?: (n: number) => string; height?: number; context?: string; testId?: string;
+}) {
   const reduced = useReducedMotion();
+  const pattern = `sell-hatch-${testId || "chart"}`;
   return (
-    <div className="chart-canvas" style={{ height }} data-testid={testId} aria-hidden="true">
+    <div className="chart-canvas" style={{ height }} data-testid={testId} role="img" aria-label={context || "Column chart. The table under the chart has the same numbers."}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <defs>
+            <pattern id={pattern} patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+              <rect width="6" height="6" fill="var(--flow-neg)" />
+              <line x1="0" y1="0" x2="0" y2="6" stroke="var(--surface)" strokeWidth="2" />
+            </pattern>
+          </defs>
           <CartesianGrid stroke="var(--line-soft)" vertical={false} />
           <XAxis dataKey="label" {...axis} />
-          <YAxis {...axis} width={64} tickFormatter={(v: number) => format(v)} />
+          <YAxis {...axis} width={64} tickFormatter={(v: number) => (axisFormat || format)(v)} />
           <Tooltip cursor={{ fill: "var(--surface-2)" }} content={<SeriesTooltip format={format} context={context} />} />
-          {series.map((s, i) => <Bar key={s.key} dataKey={s.key} name={s.name} fill={colorFor(s, i)} isAnimationActive={!reduced} radius={[3, 3, 0, 0]} />)}
+          {series.map((s, i) => <Bar key={s.key} dataKey={s.key} name={s.name} fill={s.tone === "neg" ? `url(#${pattern})` : colorFor(s, i)} isAnimationActive={!reduced} radius={[3, 3, 0, 0]} />)}
         </BarChart>
       </ResponsiveContainer>
     </div>

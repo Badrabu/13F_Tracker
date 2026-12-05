@@ -57,12 +57,24 @@ assert.deepEqual(parseRoute("#/names/02079k305"), { view: "Name Check", target: 
 assert.deepEqual(parseRoute("#/dossiers/"), { view: "Dossiers" }, "a directory link needs no id");
 assert.deepEqual(parseRoute(routeHash("Dossiers",undefined,"2026-06-30","floor")), {view:"Dossiers",scope:"floor",period:"2026-06-30"});
 assert.deepEqual(parseRoute("#/names/594918104?scope=floor&q=2026-Q2"), { view: "Name Check", target: "594918104", scope: "floor", period: "2026-06-30" });
-assert.deepEqual(parseRoute("#/dossiers/leopold?scope=floor"), { view: "Dossier", target: "leopold" }, "Dossier has no scope toggle");
+assert.deepEqual(parseRoute("#/dossiers/leopold?scope=floor"), { view: "Dossier", target: "leopold", scope: "floor" }, "Dossier keeps the referrer's scope");
 assert.equal(routeHash("Dossier", undefined, undefined, undefined, "leopold"), "#/dossiers/leopold");
-assert.equal(routeHash("Dossier", "all", "2026-06-30", "floor", "leopold"), "#/dossiers/leopold?q=2026-Q2");
+assert.equal(routeHash("Dossier", "all", "2026-06-30", "floor", "leopold"), "#/dossiers/leopold?scope=floor&q=2026-Q2");
 assert.equal(routeHash("Name Check", undefined, undefined, "floor", "594918104"), "#/names/594918104?scope=floor");
 assert.deepEqual(parseRoute("#/rotation?scope=floor&q=2026-Q2"), { view: "Rotation", scope: "floor", period: "2026-06-30" });
 assert.equal(routeHash("Rotation", undefined, "2026-06-30", "floor"), "#/rotation?scope=floor&q=2026-Q2");
 assert.equal(routeHash("Rotation"), "#/rotation");
 assert.deepEqual(parseRoute(routeHash("Dossier", undefined, undefined, undefined, odd)), { view: "Dossier", target: odd }, "page ids round-trip");
-console.log("verify-routes: PASS (every view slug, fallback, /filers/:id, encoding round-trip, quarter ?q= parse/format/round-trip, ?scope=floor, #/dossiers/:id, #/names/:cusip)");
+const rot = "#/rotation?scope=floor&q=2026-Q3&view=heat&metric=pct&sector=technology&fund=loeb";
+{
+  const r = parseRoute(rot);
+  assert.equal(routeHash(r.view, r.filer, r.period, r.scope, r.target, false, { rotationView: r.rotationView, metric: r.metric, sector: r.sector, fund: r.fund }), rot);
+}
+const cmp = "#/compare?scope=floor&q=2026-Q3&a=loeb&b=tepper";
+{
+  const r = parseRoute(cmp);
+  assert.equal(r.view, "Compare");
+  assert.equal(routeHash(r.view, r.filer, r.period, r.scope, r.target, false, { compareA: r.compareA, compareB: r.compareB }), cmp);
+  assert.deepEqual(r, { view: "Compare", scope: "floor", period: "2026-09-30", compareA: "loeb", compareB: "tepper" });
+}
+console.log("verify-routes: PASS (every view slug, fallback, /filers/:id, encoding round-trip, quarter ?q= parse/format/round-trip, ?scope=floor, #/dossiers/:id, #/names/:cusip, rotation view state, compare)");

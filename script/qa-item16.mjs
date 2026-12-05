@@ -10,7 +10,7 @@ try {
     p.on("pageerror",e=>errors.push(e.message));
     p.on("request",r=>requests.push([new URL(r.url()),r.method()]));
     await p.route(base+"/api/**",r=>r.continue({headers:{...r.request().headers(),"x-visitor-id":"qa-directory"}}));
-    await p.goto(base+"/#/watchlist"); await p.getByRole("heading",{name:"Your investor watchlist"}).waitFor();
+    await p.goto(base+"/#/watchlist"); await p.getByRole("heading",{name:"Watchlist",exact:true}).waitFor();
     if(width===375)await p.getByTestId("nav-more").click();
     await p.getByTestId("nav-Dossiers").click(); await p.getByRole("heading",{name:"Dossiers",exact:true}).waitFor();
     const dir=p.getByTestId("dossiers-index"), input=dir.getByRole("searchbox"), rows=dir.getByRole("listitem");
@@ -32,7 +32,7 @@ try {
     const y=await p.evaluate(()=>scrollY);
     assert.equal(requests.filter(([u,m])=>u.pathname.startsWith("/api/dossier/")||u.hostname.endsWith("sec.gov")||u.pathname.startsWith("/api/")&&m!=="GET").length,0);
     await p.keyboard.press("Enter"); await p.getByTestId("dossier").waitFor();
-    assert.equal(new URL(p.url()).hash,`#/dossiers/${id}?q=2026-Q2`);
+    assert.equal(new URL(p.url()).hash,`#/dossiers/${id}?scope=floor&q=2026-Q2`);
     await p.goBack(); await dir.waitFor(); assert.equal(await input.inputValue(),"a");
     assert.match(p.url(),/#\/dossiers\?scope=floor&q=2026-Q2$/);
     await p.waitForFunction(y=>Math.abs(scrollY-y)<5,y); assert.ok(await link.evaluate(el=>el===document.activeElement));

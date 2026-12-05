@@ -4,6 +4,8 @@ import type { FilingSet, Holding, ResearchData, Move, Coverage, CongressData, Co
 import { runtime, scopePath, readJson, valueScaleFor } from "./ingest";
 import { RETAINED_QUARTERS, COLD_AFTER_DAYS } from "./config";
 import { readRegistry, readShared } from "./follows";
+import { tradingFlow } from "@shared/delta";
+import { labelIssuer } from "./issuers";
 export { RETAINED_QUARTERS };
 import type { FilingDoc, RowCounts } from "@shared/schema";
 export const docScale=(d:FilingDoc)=>d.valueScale??valueScaleFor(d.filed);
@@ -50,7 +52,8 @@ type LoadOpts={period?:string;active?:string[];custom?:{id:string;cik:string}[]}
 export function loadSets(visitor?:string,dataDir="data",opts:LoadOpts={}){
  const directory=path.resolve(dataDir);
  const extra:Coverage[]=[],importErrors=new Map<string,string>();
- const sets=fs.readdirSync(directory).filter(n=>n.endsWith(".json")&&n!=="filing-index.json"&&!n.startsWith("sector-")).map(n=>JSON.parse(fs.readFileSync(path.join(directory,n),"utf8")) as FilingSet);
+ const skip=new Set(["filing-index.json","issuer-names.json","sec-tickers.json"]);
+ const sets=fs.readdirSync(directory).filter(n=>n.endsWith(".json")&&!skip.has(n)&&!n.startsWith("sector-")).map(n=>JSON.parse(fs.readFileSync(path.join(directory,n),"utf8")) as FilingSet);
  if(visitor){
   const custom=path.join(scopePath(visitor),"filings");
   if(opts.custom){
@@ -196,8 +199,9 @@ export function loadResearch(visitor?:string,dataDir="data",opts:LoadOpts={}):Re
      const label=shareLabel(kind,p,n,weightAfter,current.rank.get(cusip),expBefore.calls,expNow.calls,current.optionLines>500);
      const sources=books.slice(idx).flatMap(b=>b.docs).map(d=>({label:`${d.period} · ${d.amendmentType?"13F amendment":"13F filing"}`,url:d.url,rows:docRows(d),valueScale:docScale(d)}));
      moves.push({
-       id:`${s.id}-${cusip}-${current.period}`,investorId:s.id,company:cleanName(security.name),
+       id:`${s.id}-${cusip}-${current.period}`,investorId:s.id,company:labelIssuer(security.name, cusip, security.class),
        cusip,securityClass:security.class,kind,previous:p,current:n,change:p?(n-p)/p*100:null,
+       flow:tradingFlow(p,n,before?.value||0,now?.value||0),
        weightBefore,weightAfter,relevance:Math.max(weightBefore,weightAfter),pattern,
        reviewReasons,optionContext,label,exposure:hasOptions?{previous:expBefore,current:expNow}:undefined,
        period:current.period,previousPeriod:previous.period,filed:current.base.filed,
@@ -214,7 +218,7 @@ export function loadResearch(visitor?:string,dataDir="data",opts:LoadOpts={}):Re
      const sharesAfter=current.holdings.get(cusip)?.shares||0,sharesBefore=previous.holdings.get(cusip)?.shares||0;
      const otherNow=current.optionAgg.get(`${cusip}|${type==="Call"?"Put":"Call"}`)?.shares||0;
      const label=optionLabel(type,before,now,sharesBefore,sharesAfter,otherNow,highVolume);
-     om.push({id:`${s.id}-${key}-${current.period}`,investorId:s.id,company:cleanName((a||b)!.name),cusip,type,label,previous:before,current:now,valueBefore:b?.value||0,valueAfter:a?.value||0,sharesBefore,sharesAfter,period:current.period,previousPeriod:previous.period,filed:current.base.filed,url:current.base.url});
+     om.push({id:`${s.id}-${key}-${current.period}`,investorId:s.id,company:labelIssuer((a||b)!.name, cusip, ""),cusip,type,label,previous:before,current:now,valueBefore:b?.value||0,valueAfter:a?.value||0,sharesBefore,sharesAfter,period:current.period,previousPeriod:previous.period,filed:current.base.filed,url:current.base.url});
    }
    om.sort((x,y)=>Math.max(y.valueAfter,y.valueBefore)-Math.max(x.valueAfter,x.valueBefore));
    if(current.optionLines||previous.optionLines){
@@ -231,7 +235,14 @@ export function loadResearch(visitor?:string,dataDir="data",opts:LoadOpts={}):Re
  coverage.push(...extra);
  const imported=new Map(sets.map(x=>[x.id,x.observed_at]));
  for(const c of coverage){c.lastImport??=imported.get(c.investorId);const err=importErrors.get(c.investorId);if(err)c.importError=err;}
- return {observedAt:sets.map(s=>s.observed_at).sort().reverse()[0]||"",period,previousPeriod,periods:periodsAvailable,defaultPeriod,moves,coverage,filingCount,
+ const filingCheck = sets.reduce((n, s) => {
+   for (const d of s.docs) {
+     if (!d.error && d.reportedCount === d.parsedCount && d.parsedCount > 0) n.match++;
+     else n.mismatch++;
+   }
+   return n;
+ }, { match: 0, mismatch: 0 });
+ return {observedAt:sets.map(s=>s.observed_at).sort().reverse()[0]||"",period,previousPeriod,periods:periodsAvailable,defaultPeriod,moves,coverage,filingCount,filingCheck,
  congress:readJson<CongressData|undefined>(path.join(runtime,"congress.json"),undefined),
  commentary:readJson<CommentaryData|undefined>(path.join(runtime,"commentary.json"),undefined),
  options:optionBooks,readouts:readJson<ReadoutData|undefined>(path.join(runtime,"readouts.json"),undefined)};
