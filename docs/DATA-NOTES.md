@@ -36,4 +36,6 @@ Congress disclosures and commentary are separate from 13F. `loadResearch` reads 
 
 ## Refresh
 
-`.github/workflows/refresh.yml` is the scheduled check. It was not run from this workspace. The first run is a manual workflow dispatch with dry run on. Raw EDGAR text is not committed to `main`. Manifests, when a refresh writes them, live in `data/manifests/`. `data/meta.json` records the check time already stored on the filing files (`observed_at`), not a new SEC request.
+`.github/workflows/refresh.yml` is the scheduled check. Raw EDGAR text is not committed to `main`. Manifests, when a refresh writes them, live in `data/manifests/`. `data/meta.json` records the check time already stored on the filing files (`observed_at`), not a new SEC request.
+
+The 5 Dec 2026 2:07 PM Pacific run fetched the starter filings and House reports, then exited 1 because commentary returned HTTP 403. The workflow treated that exit as a failed step, so the filings were never committed. Exit 1 now still opens the pull request and keeps last-good files for the sources that failed. Exit 2 (HTTP 403 from a filing fetch, or a stored hash that changed) still stops and does not open a pull request. The 2:08 PM Pacific run was a dry run, which is why Check and Open pull request were skipped.
