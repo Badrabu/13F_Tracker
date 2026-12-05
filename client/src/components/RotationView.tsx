@@ -6,7 +6,6 @@ import { AlertTriangle, ExternalLink, Info } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import type { Investor } from "@shared/schema";
 import { coverageBoth, coverageLine, heatColumnsOldestFirst, quadrantPoints, type RotationData } from "@shared/rotation";
-import { PHONE_CAVEAT, SNAPSHOT_LINE } from "@shared/labels";
 import { FLOW_RULE } from "@shared/delta";
 import { FUNDS, LOW_COVERAGE, UNCLASSIFIED } from "@shared/sectors";
 import { chartCsv, divergingTable, formatMoneyTriplet, heatTable, pairLabel, pct1, quarterLabel, signedUsd, toneOf, toneWord, usd, type DivergingDatum } from "@shared/charts";
@@ -62,7 +61,7 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
 
   return (
     <div className="page-stack" data-testid="rotation">
-      <p className="rotation-lines" data-testid="rotation-lines"><Info size={15} aria-hidden="true" /> <span className="snapshot-full">{SNAPSHOT_LINE}</span><span className="snapshot-phone">{PHONE_CAVEAT}</span> Weights are share-book, not AUM.</p>
+      <p className="rotation-lines" data-testid="rotation-lines"><Info size={15} aria-hidden="true" /> Sectors come from each company's SEC industry code (SIC), not GICS. Estimated flow is shares added or sold times the implied 13F price. Weights are share-book, not AUM.</p>
 
       {compared === 0 && d.notCompared.length === 0 ? (
         <section className="page-card" data-testid="rotation-empty">
@@ -222,7 +221,13 @@ function Quadrant({ d, onSelect }: { d: RotationData; onSelect: (s: string) => v
   return (
     <section className="page-card" data-testid="rotation-quadrant">
       <h2>Weight and flow rate</h2>
-      <p className="page-fine">Each point is a sector's share of this quarter's value and its estimated flow as a percent of last quarter's value in that sector. Funds and ETPs and Unclassified stay in the totals and off this chart.</p>
+      <p className="page-fine">The horizontal axis is net estimated flow as a share of the sector's prior value. The vertical axis is the change in the sector's share of the book, in percentage points. Funds and ETPs and Unclassified stay in the totals and off this chart.</p>
+      <ul className="rot-list">
+        <li>Buying and growing</li>
+        <li>Selling but growing (prices rose)</li>
+        <li>Buying but shrinking (prices fell)</li>
+        <li>Selling and shrinking</li>
+      </ul>
       <ul className="rot-list">
         {plotted.map((p) => (
           <li key={p.id}>

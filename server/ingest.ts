@@ -23,18 +23,29 @@ let nextSlot=0;
 let fetcher:typeof fetch=(...a)=>fetch(...a);
 /** Test hook: replace the network fetch. */
 export const setPublicFetcher=(f:typeof fetch)=>{fetcher=f;};
-export async function getPublic(url:string):Promise<Buffer>{
+export const fetchStats={requests:0,retries:0,bytes:0};
+/** attempts defaults to 2 so the Express import path stays as it was. The refresh CLI asks for 5. */
+export async function getPublic(url:string,opts:{attempts?:number}={}):Promise<Buffer>{
+ const attempts=Math.min(8,Math.max(1,opts.attempts??2));
  const slot=Math.max(Date.now(),nextSlot);nextSlot=slot+600;const wait=slot-Date.now();if(wait>0)await new Promise(r=>setTimeout(r,wait));
- for(let attempt=0;attempt<2;attempt++){
+ for(let attempt=0;attempt<attempts;attempt++){
   let target=url;
   for(let hop=0;hop<4;hop++){
    const u=new URL(target);if(u.protocol!=="https:"||!allowed.has(u.hostname))throw Error("Unsupported source host");
+   fetchStats.requests++;
    const r=await fetcher(target,{redirect:"manual",headers:{"User-Agent":"FilingWatch research contact badrdeen.mail@gmail.com","Accept":"*/*"},signal:AbortSignal.timeout(45000)});
    if(r.status>=300&&r.status<400&&r.headers.get("location")){target=new URL(r.headers.get("location")!,target).href;continue;}
-   if((r.status===429||r.status>=500)&&attempt===0){await new Promise(r=>setTimeout(r,1500));break;}
+   if(r.status===403)throw Error("Source returned HTTP 403; last good data retained");
+   if((r.status===429||r.status>=500)&&attempt<attempts-1){
+    fetchStats.retries++;
+    const retryAfter=Number(r.headers.get("retry-after"));
+    const backoff=Number.isFinite(retryAfter)&&retryAfter>0?retryAfter*1000:Math.min(24000,1500*2**attempt);
+    await new Promise(x=>setTimeout(x,backoff));break;
+   }
    if(!r.ok)throw Error(`Source returned HTTP ${r.status}; last good data retained`);
    if(Number(r.headers.get("content-length"))>64e6)throw Error("Source exceeds safe size limit");
    const b=Buffer.from(await r.arrayBuffer());if(b.length>64e6)throw Error("Source exceeds safe size limit");
+   fetchStats.bytes+=b.length;
    return b;
   }
  }
@@ -54,9 +65,16 @@ export function parseFiling(raw:string,meta:Omit<FilingDoc,"rows"|"reportedCount
  const count=Number(xmlValue(raw,"tableEntryTotal"));
  if(count!==all.length||!count||all.some(r=>!r.cusip||!Number.isFinite(r.shares)||!Number.isFinite(r.value)))throw Error("Filing row-count/field validation failed; last good comparison retained");
  const rows=all.filter(r=>!r.option&&r.unit==="SH"),optionRows=all.filter(r=>!!r.option&&r.unit==="SH");
- // Principal-amount (PRN) rows and anything else that isn't SH are excluded but counted.
- const rowCounts={shares:rows.length,options:optionRows.length,other:all.length-rows.length-optionRows.length};
- return {...meta,amendmentType:xmlValue(raw,"amendmentType"),reportedCount:count,parsedCount:all.length,rows,optionRows,rowCounts,valueScale:valueScaleFor(meta.filed)};
+ const other=all.filter(r=>r.unit!=="SH");
+ // Principal-amount (PRN) rows and anything else that isn't SH are excluded from holdings but counted, and their values are kept for the cover-total check.
+ const rowCounts={shares:rows.length,options:optionRows.length,other:other.length};
+ const sum=(list:typeof all)=>list.reduce((n,r)=>n+(Number.isFinite(r.value)?r.value:0),0);
+ const parsedValue={shares:sum(rows),options:sum(optionRows),other:sum(other)};
+ const reportedRaw=xmlValue(raw,"tableValueTotal");
+ const reportedValueTotal=reportedRaw!==""&&Number.isFinite(Number(reportedRaw))?Number(reportedRaw):undefined;
+ const summed=parsedValue.shares+parsedValue.options+parsedValue.other;
+ const valueCheck=reportedValueTotal===undefined?"not_reported" as const:summed===reportedValueTotal?"match" as const:"mismatch" as const;
+ return {...meta,amendmentType:xmlValue(raw,"amendmentType"),reportedCount:count,parsedCount:all.length,rows,optionRows,rowCounts,valueScale:valueScaleFor(meta.filed),...(reportedValueTotal===undefined?{}:{reportedValueTotal}),parsedValue,valueCheck};
 }
 /** Post-import SIC lookups: on in production, off elsewhere; FILING_WATCH_SECTOR_LOOKUP=1 or 0 overrides. */
 export const sectorLookupEnabled=()=>process.env.FILING_WATCH_SECTOR_LOOKUP?process.env.FILING_WATCH_SECTOR_LOOKUP==="1":process.env.NODE_ENV==="production";

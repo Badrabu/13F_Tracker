@@ -64,7 +64,7 @@ export function DossierView({ d, loading, failed, data, state, investor, coverag
 }) {
   const [allChanges, setAllChanges] = useState(false);
   if (loading && !d) return <Skeleton label="Loading this filer's holdings" />;
-  if (failed && !d) return <Problem testId="dossier-missing" title="No Dossier for this filer" text={failed} />;
+  if (failed && !d) return <Problem testId="dossier-missing" title="No fund page for this filer" text={failed} />;
   if (!d) return <Skeleton label="Loading this filer's holdings" />;
   const moveByCusip = new Map(data.moves.filter((m) => m.investorId === d.id).map((m) => [m.cusip, m]));
   const moves = state ? data.moves.filter((m) => m.investorId === d.id && qualifies(m, state.settings) && !state.mutedSecurities.includes(m.cusip)).sort((a, b) => b.relevance - a.relevance) : [];
@@ -472,7 +472,7 @@ export function NameCheckView({ n, loading, failed, data, state, scopedMap, inve
           <div><dt>Sector</dt><dd data-testid="name-sector">{n.sector.name}</dd></div>
         </dl>
         <p className="page-fine" data-testid="name-sector-source">{SECTOR_SOURCE_LINE} {n.sector.sic ? `SIC ${n.sector.sic}${n.sector.sicDescription ? `, ${n.sector.sicDescription}` : ""}, source ${n.sector.source}.` : (n.sector.note || "No SEC SIC found for this CUSIP.")}</p>
-        <p className="page-fine">Matched by exact CUSIP, so other share classes are listed separately. No ticker is shown, because tickers aren't in 13F filings.</p>
+        <p className="page-fine">Matched by exact CUSIP, so other share classes are listed separately.</p>
         <NameKpis rows={rows.map(({ r }) => r)} period={n.period} holdersNow={holders} />
       </section>
 

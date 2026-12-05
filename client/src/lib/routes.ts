@@ -1,36 +1,33 @@
-// Hash routes keep views bookmarkable on static hosting (the preview and pplx.app serve one index.html).
-// #/changes  #/cross-investor  #/rotation (Sector map)  #/options  #/watchlist  #/sources  #/preferences  #/filers/:id
-// v1.12 pages: #/dossiers/:id (one 13F filer)  #/names/:cusip (one security)
-// Data views can carry the compared quarter: #/options?q=2026-Q2. No q means "follow the latest quarter".
+// Hash routes. Canonical names are the v2 information architecture.
+// Older hashes still resolve and set `redirect` so the address bar moves to the canonical URL.
 export const VIEW_SLUGS: Record<string, string> = {
-  Changes: "changes",
-  "Cross-investor": "cross-investor",
+  Home: "home",
+  Changes: "moves",
+  "Cross-investor": "moves",
   Rotation: "rotation",
-  Options: "options",
+  Options: "moves",
   Watchlist: "watchlist",
-  Dossiers: "dossiers",
-  Compare: "compare",
+  Dossiers: "funds",
+  Compare: "funds/compare",
   Sources: "sources",
   Preferences: "preferences",
+  Congress: "congress",
 };
-/** Views that can show My Desk (default) or The Floor: #/changes?scope=floor */
-export const SCOPE_VIEWS = ["Changes", "Cross-investor", "Rotation", "Options", "Name Check", "Dossiers", "Dossier", "Compare"];
-/** Pages for one filer or one security; their id is in Route.target. */
-export const PAGE_SLUGS: Record<string, string> = { Dossier: "dossiers", "Name Check": "names" };
+export const SCOPE_VIEWS = ["Home", "Changes", "Cross-investor", "Rotation", "Options", "Name Check", "Dossiers", "Dossier", "Compare", "Stocks"];
+export const PAGE_SLUGS: Record<string, string> = { Dossier: "funds", "Name Check": "names" };
 export type Scope = "desk" | "floor";
-/** Views whose content depends on the selected quarter. */
-export const QUARTER_VIEWS = ["Changes", "Cross-investor", "Rotation", "Options", "Sources", "Dossier", "Name Check", "Dossiers", "Compare"];
+export const QUARTER_VIEWS = ["Home", "Changes", "Cross-investor", "Rotation", "Options", "Sources", "Dossier", "Name Check", "Dossiers", "Compare", "Stocks"];
 export type RotationView = "bars" | "heat" | "quad";
 export type FlowMetric = "usd" | "pct";
-export type RouteQuery = { rotationView?: RotationView; metric?: FlowMetric; sector?: string; fund?: string; compareA?: string; compareB?: string };
+export type MovesTab = "all" | "crowd" | "options";
+export type RouteQuery = { rotationView?: RotationView; metric?: FlowMetric; sector?: string; fund?: string; compareA?: string; compareB?: string; tab?: MovesTab };
 const QUARTER_END: Record<string, string> = { "1": "03-31", "2": "06-30", "3": "09-30", "4": "12-31" };
+const CONGRESS_IDS = new Set(["pelosi", "khanna"]);
 
-/** "2026-Q2" -> "2026-06-30"; anything else -> undefined. */
 export function quarterToPeriod(q: string): string | undefined {
   const m = /^(\d{4})-Q([1-4])$/i.exec(q.trim());
   return m ? `${m[1]}-${QUARTER_END[m[2]]}` : undefined;
 }
-/** "2026-06-30" -> "2026-Q2"; non-quarter-end dates -> undefined. */
 export function periodToQuarter(p: string): string | undefined {
   const m = /^(\d{4})-(\d{2}-\d{2})$/.exec(p);
   const n = m && Object.keys(QUARTER_END).find((k) => QUARTER_END[k] === m[2]);
@@ -38,19 +35,79 @@ export function periodToQuarter(p: string): string | undefined {
 }
 
 const safeDecode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
-export type Route = { view: string; filer?: string; target?: string; period?: string; badQuarter?: string; scope?: Scope; congress?: boolean } & RouteQuery;
+export type Route = {
+  view: string; filer?: string; target?: string; period?: string; badQuarter?: string; scope?: Scope;
+  congress?: boolean; redirect?: string; tab?: MovesTab; ticker?: string;
+} & RouteQuery;
+
+function withQuery(path: string, params: URLSearchParams, drop: string[] = []): string {
+  const next = new URLSearchParams(params);
+  for (const key of drop) next.delete(key);
+  const q = next.toString();
+  return q ? `${path}?${q}` : path;
+}
+
 export function parseRoute(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#\/?/, "").split("?");
   const parts = path.split("/").filter(Boolean).map(safeDecode);
-  const page = Object.keys(PAGE_SLUGS).find((v) => PAGE_SLUGS[v] === parts[0]);
-  const route: Route =
-    page && parts[1]
-      ? { view: page, target: page === "Name Check" ? parts[1].toUpperCase() : parts[1] }
-      : parts[0] === "filers" && parts[1]
-      ? { view: "Changes", filer: parts[1] }
-      : { view: Object.keys(VIEW_SLUGS).find((v) => VIEW_SLUGS[v] === parts[0]) || "Changes" };
-  const params = new URLSearchParams(query), q = params.get("q");
-  if (parts[0] === "congress") route.congress = true;
+  const params = new URLSearchParams(query);
+  const route: Route = { view: "Home" };
+  const head = parts[0] || "";
+
+  if (head === "home" || head === "") route.view = "Home";
+  else if (head === "moves") {
+    const tab = params.get("tab");
+    route.tab = tab === "crowd" || tab === "options" ? tab : "all";
+    route.view = route.tab === "crowd" ? "Cross-investor" : route.tab === "options" ? "Options" : "Changes";
+    const fund = params.get("fund");
+    if (fund) route.filer = fund;
+  } else if (head === "changes") {
+    route.view = "Changes";
+    route.redirect = withQuery("#/moves", params);
+  } else if (head === "cross-investor") {
+    route.view = "Cross-investor";
+    route.tab = "crowd";
+    const next = new URLSearchParams(params);
+    next.set("tab", "crowd");
+    route.redirect = withQuery("#/moves", next);
+  } else if (head === "options") {
+    route.view = "Options";
+    route.tab = "options";
+    const next = new URLSearchParams(params);
+    next.set("tab", "options");
+    route.redirect = withQuery("#/moves", next);
+  } else if (head === "rotation" || head === "sectors") {
+    route.view = "Rotation";
+    if (head === "sectors") route.redirect = withQuery("#/rotation", params);
+  } else if (head === "funds" && parts[1] === "compare") route.view = "Compare";
+  else if (head === "funds" && parts[1]) { route.view = "Dossier"; route.target = parts[1]; }
+  else if (head === "funds") route.view = "Dossiers";
+  else if (head === "dossiers" && parts[1]) { route.view = "Dossier"; route.target = parts[1]; route.redirect = withQuery(`#/funds/${encodeURIComponent(parts[1])}`, params); }
+  else if (head === "dossiers") { route.view = "Dossiers"; route.redirect = withQuery("#/funds", params); }
+  else if (head === "compare") { route.view = "Compare"; route.redirect = withQuery("#/funds/compare", params); }
+  else if (head === "names" && parts[1]) { route.view = "Name Check"; route.target = parts[1].toUpperCase(); }
+  else if (head === "stocks" && parts[1]) { route.view = "Name Check"; route.ticker = parts[1].toUpperCase(); }
+  else if (head === "stocks") route.view = "Stocks";
+  else if (head === "congress" && parts[1]) { route.view = "Congress"; route.target = parts[1]; route.congress = true; }
+  else if (head === "congress") { route.view = "Congress"; route.congress = true; }
+  else if (head === "watchlist") route.view = "Watchlist";
+  else if (head === "sources") route.view = "Sources";
+  else if (head === "preferences") route.view = "Preferences";
+  else if (head === "filers" && parts[1]) {
+    if (CONGRESS_IDS.has(parts[1])) {
+      route.view = "Congress";
+      route.target = parts[1];
+      route.congress = true;
+      route.redirect = withQuery(`#/congress/${encodeURIComponent(parts[1])}`, params);
+    } else {
+      route.view = "Dossier";
+      route.target = parts[1];
+      route.redirect = withQuery(`#/funds/${encodeURIComponent(parts[1])}`, params);
+    }
+  } else if (head === "filers") route.view = "Changes";
+  else route.view = "Home";
+
+  const q = params.get("q");
   if (params.get("scope") === "floor" && SCOPE_VIEWS.includes(route.view)) route.scope = "floor";
   if (q && QUARTER_VIEWS.includes(route.view)) {
     const period = quarterToPeriod(q);
@@ -74,13 +131,27 @@ export function parseRoute(hash: string): Route {
   }
   return route;
 }
+
 export function routeHash(view: string, filer?: string, period?: string, scope?: Scope, target?: string, congress = false, extra?: RouteQuery): string {
-  const base =
-    PAGE_SLUGS[view] && target
-      ? `#/${PAGE_SLUGS[view]}/${encodeURIComponent(target)}`
-      : view === "Changes" && filer && filer !== "all" ? `#/filers/${encodeURIComponent(filer)}` : congress && view === "Changes" ? "#/congress" : `#/${VIEW_SLUGS[view] || "changes"}`;
+  const tab = extra?.tab || (view === "Cross-investor" ? "crowd" : view === "Options" ? "options" : undefined);
+  let base = "#/home";
+  if (view === "Home") base = "#/home";
+  else if (congress || view === "Congress") base = target ? `#/congress/${encodeURIComponent(target)}` : "#/congress";
+  else if (view === "Dossier" && target) base = `#/funds/${encodeURIComponent(target)}`;
+  else if (view === "Name Check" && target) base = `#/names/${encodeURIComponent(target)}`;
+  else if (view === "Name Check" && extra?.fund) base = `#/stocks/${encodeURIComponent(extra.fund)}`;
+  else if (view === "Stocks") base = "#/stocks";
+  else if (view === "Compare") base = "#/funds/compare";
+  else if (view === "Dossiers") base = "#/funds";
+  else if (view === "Changes" || view === "Cross-investor" || view === "Options") base = "#/moves";
+  else if (VIEW_SLUGS[view]) base = `#/${VIEW_SLUGS[view]}`;
   const q = period && QUARTER_VIEWS.includes(view) ? periodToQuarter(period) : undefined;
-  const params = [scope === "floor" && SCOPE_VIEWS.includes(view) ? "scope=floor" : "", q ? `q=${q}` : ""].filter(Boolean);
+  const params = [
+    scope === "floor" && SCOPE_VIEWS.includes(view) ? "scope=floor" : "",
+    q ? `q=${q}` : "",
+    tab && tab !== "all" ? `tab=${tab}` : "",
+    (view === "Changes" || view === "Cross-investor" || view === "Options") && filer && filer !== "all" ? `fund=${encodeURIComponent(filer)}` : "",
+  ].filter(Boolean);
   if (view === "Rotation" && extra?.rotationView) params.push(`view=${extra.rotationView}`);
   if (view === "Rotation" && extra?.metric) params.push(`metric=${extra.metric}`);
   if (view === "Rotation" && extra?.sector) params.push(`sector=${encodeURIComponent(extra.sector)}`);

@@ -5,8 +5,8 @@ const int = (raw: string | undefined, fallback: number, min: number, max: number
   return Number.isInteger(n) && n >= min && n <= max ? n : fallback;
 };
 export const runtimeDir = () => path.resolve(process.env.FILING_WATCH_RUNTIME || "runtime");
-/** Quarters kept per filer: the current quarter + 2 previous by default (max 8). */
-export const RETAINED_QUARTERS = int(process.env.FILING_WATCH_RETAINED_QUARTERS, 3, 2, 8);
+/** Quarters kept per filer. Eight quarter pairs need nine quarter-ends on file. Cap stays 8. */
+export const RETAINED_QUARTERS = int(process.env.FILING_WATCH_RETAINED_QUARTERS, 8, 2, 8);
 /** Most filers one viewer can follow (built-in starter names count). */
 export const FOLLOW_CAP = int(process.env.FILING_WATCH_FOLLOW_CAP, 50, 1, 200);
 /** A shared filer with no followers for this many days is cleared from the cache ("cold"). */

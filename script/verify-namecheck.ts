@@ -84,7 +84,8 @@ assert.equal(Object.hasOwn(none, "ticker"), false, "no ticker is attached when n
 }
 const ui = fs.readFileSync("client/src/components/Pages.tsx", "utf8");
 for (const id of ["name-check", "name-heat", "name-evidence", "name-sector", "name-flow-chart", "name-shares-chart", "name-timeline"]) assert.ok(ui.includes(id), id);
-assert.ok(ui.includes("No ticker is shown"));
+assert.ok(!ui.includes("No ticker is shown"));
+assert.ok(fs.readFileSync("client/src/App.tsx", "utf8").includes("Ticker not available for this security"));
 assert.equal(/ticker badge|Ticker</i.test(ui), false);
 for (const ok of ["594918104", "02079K305", "G11448100"]) assert.ok(CUSIP_RE.test(ok));
 for (const bad of ["59491810", "5949181045", "59491810-", "594918104 "]) assert.ok(!CUSIP_RE.test(bad));

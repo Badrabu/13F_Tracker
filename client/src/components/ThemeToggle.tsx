@@ -4,18 +4,13 @@ import { Moon, Sun } from "lucide-react";
 const KEY = "filing-watch-theme";
 export type DeskTheme = "dark" | "light";
 
-/** Saved choice wins. The first visit follows the device, then the toggle is remembered. */
+/** Saved choice wins. The first visit is the dark desk, not the device setting. */
 export function readTheme(): DeskTheme {
   try {
     const saved = localStorage.getItem(KEY);
     if (saved === "dark" || saved === "light") return saved;
   } catch {
     /* storage unavailable */
-  }
-  try {
-    if (window.matchMedia("(prefers-color-scheme: light)").matches) return "light";
-  } catch {
-    /* matchMedia unavailable */
   }
   return "dark";
 }
@@ -37,7 +32,7 @@ export function ThemeToggle() {
       className="theme-toggle"
       data-testid="theme-toggle"
       aria-pressed={dark}
-      aria-label={dark ? "Switch to Ledger Light" : "Switch to the dark desk"}
+      aria-label={dark ? "Dark theme. Switch to light" : "Light theme. Switch to dark"}
       onClick={() => {
         const next: DeskTheme = dark ? "light" : "dark";
         try {
@@ -49,7 +44,7 @@ export function ThemeToggle() {
       }}
     >
       {dark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
-      <span>{dark ? "Light" : "Dark"}</span>
+      <span>{dark ? "Switch to light" : "Switch to dark"}</span>
     </button>
   );
 }

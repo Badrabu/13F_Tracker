@@ -1,3 +1,3 @@
-// Phone navigation stays at four primary tabs. Sector map lives under More, with the other secondary views.
-export const MOBILE_PRIMARY = ["Changes", "Cross-investor", "Options", "Watchlist"] as const;
-export const MOBILE_MORE = ["Rotation", "Dossiers", "Congress", "Sources", "Preferences"] as const;
+// Phone bar: Home, Moves, Sectors, Funds, and More.
+export const MOBILE_PRIMARY = ["Home", "Changes", "Rotation", "Dossiers"] as const;
+export const MOBILE_MORE = ["Stocks", "Congress", "Watchlist", "Sources", "Preferences"] as const;

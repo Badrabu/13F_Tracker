@@ -119,6 +119,14 @@ export default {
         return json({ format: "filing-watch-workspace-v1", exportedAt: new Date().toISOString(), workspace: await store.getWorkspace() }, 200, headers);
       }
       const built = await meta(request, env);
+      if (request.method === "GET" && url.pathname === "/api/home") {
+        const period = periodOf(url, built);
+        const name = period === built.defaultPeriod && !url.searchParams.get("period") ? "home-default.json" : `home-${period}.json`;
+        const page = await cfJson<unknown>(env, request, `/cf/${name}`);
+        if (!page) return fail(404, "That quarter's summary is not built.", headers);
+        headers.set("cache-control", "public, max-age=300");
+        return json(page, 200, headers);
+      }
       if (request.method === "GET" && url.pathname === "/api/research") {
         const res = await research(request, env, built);
         headers.forEach((v, k) => res.headers.set(k, v));

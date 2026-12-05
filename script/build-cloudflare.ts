@@ -11,6 +11,7 @@ import type { NameCheckData, NameCheckRow } from "../shared/schema";
 import { filerInput, rotation, sectorNames } from "../server/rotation";
 import { sectors } from "../server/sectors";
 import { aggregateConstituents, aggregateRotation, historyColumn } from "../shared/rotation";
+import { buildHome } from "../server/home";
 import { floorInvestors } from "../shared/follows";
 
 const outDir = path.resolve("dist/public/cf");
@@ -180,10 +181,36 @@ for (const period of periodsAvailable) {
   console.log(`cloudflare ${period}: sector map ${live.sectors.length} sectors, ${live.coverage.percent.toFixed(1)}% of share-book value classified`);
 }
 
+for (const period of periodsAvailable) {
+  const home = buildHome(period, "floor");
+  const body = JSON.stringify(home);
+  fs.writeFileSync(path.join(outDir, `home-${period}.json`), body);
+  if (period === defaultPeriod) fs.writeFileSync(path.join(outDir, "home-default.json"), body);
+  assert.ok(home.cards.length >= 3 && home.cards.length <= 5, `${period} home cards`);
+  console.log(`cloudflare ${period}: home ${home.cards.length} cards, ${body.length} bytes`);
+}
+const bakedMeta = fs.existsSync("data/meta.json") ? JSON.parse(fs.readFileSync("data/meta.json", "utf8")) : {};
 fs.writeFileSync(path.join(outDir, "meta.json"), JSON.stringify({
   defaultPeriod,
   periods: periodsAvailable,
   filers: prepared.map((x) => x.s.id),
   sectorNames: sectorNames(ctx),
+  ...bakedMeta,
 }));
+const files = walk(outDir);
+const largest = files.reduce((a, b) => (a.bytes > b.bytes ? a : b));
+console.log(`cloudflare files ${files.length}, largest ${largest.bytes} bytes (${largest.file})`);
+assert.ok(files.length <= 15000, `too many built files: ${files.length}`);
+assert.ok(largest.bytes <= 20 * 1024 * 1024, `built file over 20 MiB: ${largest.file}`);
 console.log(`cloudflare data ready in ${outDir}`);
+
+function walk(dir: string): { file: string; bytes: number }[] {
+  const out: { file: string; bytes: number }[] = [];
+  for (const name of fs.readdirSync(dir)) {
+    const p = path.join(dir, name);
+    const st = fs.statSync(p);
+    if (st.isDirectory()) out.push(...walk(p));
+    else out.push({ file: p, bytes: st.size });
+  }
+  return out;
+}
