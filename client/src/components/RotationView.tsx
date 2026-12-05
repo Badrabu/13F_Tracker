@@ -5,11 +5,12 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ExternalLink, Info } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import type { Investor } from "@shared/schema";
-import { coverageLine, type RotationData } from "@shared/rotation";
-import { LAG_LINE, SNAPSHOT_LINE } from "@shared/labels";
+import { coverageBoth, coverageLine, heatColumnsOldestFirst, quadrantPoints, type RotationData } from "@shared/rotation";
+import { PHONE_CAVEAT, SNAPSHOT_LINE } from "@shared/labels";
 import { FLOW_RULE } from "@shared/delta";
-import { LOW_COVERAGE, UNCLASSIFIED } from "@shared/sectors";
-import { divergingTable, heatTable, pairLabel, pct1, quarterLabel, signedUsd, toneOf, toneWord, usd, type DivergingDatum } from "@shared/charts";
+import { FUNDS, LOW_COVERAGE, UNCLASSIFIED } from "@shared/sectors";
+import { chartCsv, divergingTable, formatMoneyTriplet, heatTable, pairLabel, pct1, quarterLabel, signedUsd, toneOf, toneWord, usd, type DivergingDatum } from "@shared/charts";
+import { parseRoute, routeHash } from "@/lib/routes";
 import { ChartFrame, DivergingBars, FlowLegend, HeatGrid } from "./charts";
 
 export const ROTATION_SUBTITLE = "Estimated trading flow among funds you follow, from quarter-end share-count changes. Sectors are SIC-derived (SEC), not GICS. 13F is not a trade feed.";
@@ -19,14 +20,19 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
   scope: "desk" | "floor"; period?: string; deskKey: string; investorMap: Record<string, Investor>;
   onOpenName: (cusip: string) => void; onOpenDossier: (id: string) => void;
 }) {
-  const [sector, setSector] = useState<string>();
+  const initial = parseRoute(typeof window === "undefined" ? "" : window.location.hash);
+  const [sector, setSector] = useState<string | undefined>(initial.sector);
   const [showPartial, setShowPartial] = useState(false);
+  const [mode, setMode] = useState<"bars" | "heat" | "quad">(initial.rotationView || "bars");
+  const [exitsOnly, setExitsOnly] = useState(false);
+  const [fund, setFund] = useState(initial.fund || "");
   const q = useQuery<RotationData>({
-    queryKey: ["/api/rotation", scope, period, sector, scope === "desk" ? deskKey : ""],
+    queryKey: ["/api/rotation", scope, period, sector, fund, scope === "desk" ? deskKey : ""],
     queryFn: async () => {
       const qs = new URLSearchParams({ scope });
       if (period) qs.set("period", period);
       if (sector) qs.set("sector", sector);
+      if (fund) qs.set("fund", fund);
       return (await apiRequest("GET", `/api/rotation?${qs}`)).json();
     },
     placeholderData: (prev) => prev,
@@ -41,15 +47,22 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
   const filedText = filed.length ? (filed.length === 1 ? `filed ${filed[0]}` : `filed ${filed[0]} to ${filed[filed.length - 1]}`) : "";
   const data: DivergingDatum[] = d.sectors.map((s) => ({
     key: s.id, label: s.name, value: s.flow,
-    sub: `${s.fundsBuying} ${s.fundsBuying === 1 ? "fund" : "funds"} net buying · ${s.fundsSelling} net selling · buys ${usd(s.buys)}, sells ${usd(s.sells)}`,
+    sub: `New ${signedUsd(s.opened)} · Full exits ${signedUsd(s.exited)} · Added ${signedUsd(s.added)} · Trimmed ${signedUsd(s.trimmed)} · ${pct1(s.weight)} of this quarter`,
     context: `${pair} · ${compared} funds · ${filedText} · SEC 13F. Reported value ${usd(s.valueBefore)} → ${usd(s.valueAfter)} (${signedUsd(s.valueChange)}, includes price movement).`,
   }));
   const sel = d.sectors.find((s) => s.id === sector);
   const low = d.lowCoverage;
+  const trip = formatMoneyTriplet(d.totals.buys, d.totals.sells);
+  const unclassified = d.sectors.find((s) => s.id === UNCLASSIFIED);
+  function pickMode(next: "bars" | "heat" | "quad") {
+    setMode(next);
+    const hash = routeHash("Rotation", "all", d!.period, scope, undefined, false, { rotationView: next, sector, fund: fund || undefined });
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${hash}`);
+  }
 
   return (
     <div className="page-stack" data-testid="rotation">
-      <p className="rotation-lines" data-testid="rotation-lines"><Info size={15} aria-hidden="true" /> {SNAPSHOT_LINE} {LAG_LINE} Weights are share-book, not AUM.</p>
+      <p className="rotation-lines" data-testid="rotation-lines"><Info size={15} aria-hidden="true" /> <span className="snapshot-full">{SNAPSHOT_LINE}</span><span className="snapshot-phone">{PHONE_CAVEAT}</span> Weights are share-book, not AUM.</p>
 
       {compared === 0 && d.notCompared.length === 0 ? (
         <section className="page-card" data-testid="rotation-empty">
@@ -65,14 +78,38 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
       ) : (
         <>
           <section className="page-card rotation-summary" aria-label="Sector map summary">
+            <div className="filter-row">
+              <div className="scope-toggle" role="group" aria-label="Sector map view">
+                {(["bars", "heat", "quad"] as const).map((m) => (
+                  <button key={m} type="button" className={mode === m ? "selected" : ""} aria-pressed={mode === m} onClick={() => pickMode(m)}>{m === "bars" ? "Bars" : m === "heat" ? "Heat map" : "Quadrant"}</button>
+                ))}
+              </div>
+              <label>One fund
+                <select aria-label="Limit the sector map to one fund" value={fund} onChange={(e) => setFund(e.target.value)}>
+                  <option value="">All funds in this scope ({compared})</option>
+                  {d.filers.map((f) => <option key={f.investorId} value={f.investorId}>{nameOf(investorMap, f.investorId)}</option>)}
+                </select>
+              </label>
+              <button type="button" className="button" onClick={() => downloadCsv(d, pair)}>Download CSV</button>
+            </div>
             <dl>
               <div><dt>Compared</dt><dd data-testid="rotation-pair">{pair}</dd></div>
               <div><dt>Funds</dt><dd data-testid="rotation-funds">{compared}{d.notCompared.length ? ` of ${compared + d.notCompared.length}` : ""}</dd></div>
-              <div><dt>Net estimated flow</dt><dd className={`flow-${toneOf(d.totals.flow)}`} data-testid="rotation-net">{signedUsd(d.totals.flow)}</dd></div>
-              <div><dt>Gross buys / sells</dt><dd>{usd(d.totals.buys)} / {usd(d.totals.sells)}</dd></div>
+              <div><dt>Net estimated flow</dt><dd className={`flow-${toneOf(d.totals.flow)}`} data-testid="rotation-net">{trip.net}</dd></div>
+              <div><dt>Gross buys / sells</dt><dd data-testid="rotation-buys-sells">{trip.buys} / {trip.sells}</dd></div>
             </dl>
+            {trip.footnote && <p className="page-fine" data-testid="rotation-footnote">Figures are rounded separately; exact values are in the table.</p>}
             <p className={`rotation-coverage${low ? " low" : ""}`} data-testid="rotation-coverage" data-percent={d.coverage.percent.toFixed(1)}>{coverageLine(d.coverage.percent)}</p>
+            <p className="page-fine" data-testid="rotation-coverage-both">{coverageBoth(d.coverage.percent, d.coverage.priorPercent)}</p>
             <p className="page-fine">{filedText ? `${filedText[0].toUpperCase()}${filedText.slice(1)} · ` : ""}Reported value {usd(d.totals.valueBefore)} → {usd(d.totals.valueAfter)} ({signedUsd(d.totals.valueChange)}, includes price movement).</p>
+            {unclassified && (
+              <p className="page-fine" data-testid="unclassified-note">
+                <Info size={14} aria-hidden="true" /> These are names we cannot map to an SEC industry code (private companies, foreign shares, unmapped issuers). They are {pct1(unclassified.weight)} of what the funds hold now
+                {d.totals.valueBefore ? `, and ${pct1(d.totals.valueBefore ? (unclassified.valueBefore / d.totals.valueBefore) * 100 : 0)} of last quarter's value` : ""}. The {signedUsd(unclassified.flow)} includes names that were sold out completely this quarter, so they no longer count in the {pct1(unclassified.weight)}.
+                {" "}New {signedUsd(unclassified.opened)} · Full exits {signedUsd(unclassified.exited)} · Added {signedUsd(unclassified.added)} · Trimmed {signedUsd(unclassified.trimmed)}.
+                <button type="button" className="link-button" onClick={() => { setSector(UNCLASSIFIED); setExitsOnly(true); }}>Why is this large?</button>
+              </p>
+            )}
           </section>
 
           {low && (
@@ -83,7 +120,7 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
             </section>
           )}
 
-          {(!low || showPartial) && (
+          {(!low || showPartial) && mode === "bars" && (
             <ChartFrame
               title="Net estimated trading flow by sector" headingLevel={2}
               unit={`USD, ${pair}, implied 13F prices`}
@@ -98,7 +135,8 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
             </ChartFrame>
           )}
 
-          {(!low || showPartial) && d.history.length > 1 && <Heat d={d} onSelect={setSector} />}
+          {(!low || showPartial) && mode === "heat" && d.history.length > 0 && <Heat d={d} onSelect={setSector} />}
+          {(!low || showPartial) && mode === "quad" && <Quadrant d={d} onSelect={setSector} />}
 
           {sector && (
             <section className="page-card rotation-detail" aria-labelledby="rot-detail-h" data-testid="rotation-detail" data-sector={sector}>
@@ -107,7 +145,8 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
                 <span>{pair} · net {signedUsd(sel?.flow || 0)}{sel ? ` · reported value change ${signedUsd(sel.valueChange)}, includes price movement` : ""}</span>
                 <button type="button" className="link-button" onClick={() => setSector(undefined)}>Close</button>
               </div>
-              {sector === UNCLASSIFIED && <p className="page-fine">No SEC SIC code was found for these CUSIPs, or the issuer isn't an SEC registrant. They still count in every total.</p>}
+              {sector === UNCLASSIFIED && <p className="page-fine">No SEC SIC code was found for these CUSIPs, or the issuer isn't an SEC registrant. They still count in every total. {exitsOnly ? "Showing full exits only." : ""}</p>}
+              {sector === FUNDS && <p className="page-fine">ETFs and other funds are shown apart from sectors because their holdings are many industries at once.</p>}
               {!d.constituents || d.constituents.sector !== sector ? (
                 <div className="chart-state" role="status"><span className="sr-only">Loading positions</span><div className="skeleton-line" /><div className="skeleton-line" /></div>
               ) : d.constituents.rows.length === 0 ? (
@@ -115,7 +154,7 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
               ) : (
                 <>
                   <ul className="rot-list" data-testid="rotation-constituents">
-                    {d.constituents.rows.map((c) => (
+                    {(exitsOnly && sector === UNCLASSIFIED ? d.constituents.rows.filter((c) => c.funds.some((f) => f.kind === "Full exit")) : d.constituents.rows).map((c) => (
                       <li key={c.cusip} data-testid={`rot-row-${c.cusip}`}>
                         <div className="rot-main">
                           <button type="button" className="link-button" onClick={() => onOpenName(c.cusip)}>{c.company || c.cusip}</button>
@@ -164,8 +203,41 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
   );
 }
 
+function downloadCsv(d: RotationData, pair: string) {
+  const table = {
+    caption: `Sector rotation ${pair}`,
+    columns: ["Sector", "Flow USD", "Buys USD", "Sells USD", "New USD", "Full exits USD", "Added USD", "Trimmed USD", "Value before USD", "Value after USD"],
+    rows: d.sectors.map((s) => [s.name, String(s.flow), String(s.buys), String(s.sells), String(s.opened), String(s.exited), String(s.added), String(s.trimmed), String(s.valueBefore), String(s.valueAfter)]),
+  };
+  const blob = new Blob([chartCsv(table)], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `filing-watch_sector-rotation_${pair.replace(/\s+/g, "-")}_${d.scope}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+function Quadrant({ d, onSelect }: { d: RotationData; onSelect: (s: string) => void }) {
+  const { plotted, aside } = quadrantPoints(d.sectors);
+  return (
+    <section className="page-card" data-testid="rotation-quadrant">
+      <h2>Weight and flow rate</h2>
+      <p className="page-fine">Each point is a sector's share of this quarter's value and its estimated flow as a percent of last quarter's value in that sector. Funds and ETPs and Unclassified stay in the totals and off this chart.</p>
+      <ul className="rot-list">
+        {plotted.map((p) => (
+          <li key={p.id}>
+            <button type="button" className="link-button" onClick={() => onSelect(p.id)}>{p.name}</button>
+            <span>{pct1(p.weight)} of value · {p.rate == null ? "rate not available" : `${p.rate.toFixed(1)}% flow rate`}</span>
+          </li>
+        ))}
+      </ul>
+      {aside.length > 0 && <p className="page-fine">Shown apart: {aside.map((s) => s.name).join(", ")}.</p>}
+    </section>
+  );
+}
+
 function Heat({ d, onSelect }: { d: RotationData; onSelect: (s: string) => void }) {
-  const cols = [...d.history].reverse().map((h) => ({ key: h.period, label: pairLabel(h.period, h.previousPeriod), context: `${h.funds} funds compared` }));
+  const cols = heatColumnsOldestFirst(d.history).map((h) => ({ key: h.period, label: pairLabel(h.period, h.previousPeriod), context: `${h.funds} funds compared` }));
   const rows = d.sectors.map((s) => ({ key: s.id, label: s.name }));
   const cells = d.history.flatMap((h) => Object.entries(h.sectors).map(([row, value]) => ({ row, col: h.period, value })));
   return (

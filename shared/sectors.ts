@@ -22,7 +22,7 @@ export type Taxonomy = {
 export type Override = { sector: string; source: string };
 export type Overrides = { version: number; note: string; overrides: Record<string, Override> };
 /** One SEC lookup result. No ticker is stored: the path's symbol is only used to reach the CIK. */
-export type SicEntry = { cik?: string; sic?: string; sicDescription?: string; checked: string; reason?: string };
+export type SicEntry = { cik?: string; sic?: string; sicDescription?: string; checked: string; reason?: string; /** SEC submissions registrant name, when it was already resolved with the CIK. */ entityName?: string };
 export type SicCache = { version: number; updatedAt: string; method: string; cusips: Record<string, SicEntry>; issuers: Record<string, SicEntry> };
 export type SectorHit = {
   sector: string;

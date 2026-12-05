@@ -115,5 +115,36 @@ assert.equal(dossier("viewer-b", "qa-custom"), undefined, "another viewer does n
 const ui = fs.readFileSync("client/src/components/Pages.tsx", "utf8");
 for (const id of ["dossier-flow-chart", "dossier-changes", "dossier-held", "dossier-concentration", "dossier-turnover", "dossier-sectors", "dossier-open-rotation"]) assert.ok(ui.includes(id), id);
 
+import { dossierSummary, summaryHasBannedWord } from "../shared/dossierSummary";
+import { portfolioOverlap, sectorGaps } from "../shared/compare";
+{
+  const full = dossierSummary({
+    fund: "Third Point LLC", quarter: "Q3 2026", positions: 33, value: 5_000_000_000, positionsBefore: 30, valueBefore: 4_000_000_000,
+    opened: 4, exited: 2, largestBuy: { name: "Example", flow: 100_000_000 }, largestSale: { name: "Other", flow: -80_000_000 },
+    top10: 62.5, top10Before: 60, largestPosition: { name: "Example", weight: 12.2 }, turnoverPct: 18.4,
+    sectorShift: { sector: "Technology", flow: 50_000_000 }, sectorCoverage: 90, outlier: { name: "Example", weight: 26 },
+  });
+  assert.equal(full.length, 6);
+  assert.equal(summaryHasBannedWord(full), undefined);
+  const thin = dossierSummary({ fund: "Third Point LLC", quarter: "Q3 2026" });
+  assert.equal(thin.length, 0);
+  const low = dossierSummary({ fund: "X", quarter: "Q3", sectorShift: { sector: "Energy", flow: -1 }, sectorCoverage: 40 });
+  assert.equal(low.length, 0, "sector sentence omitted below 60% coverage");
+}
+{
+  const book = [{ cusip: "AAA", name: "A", weight: 60 }, { cusip: "BBB", name: "B", weight: 40 }];
+  const same = portfolioOverlap(book, book);
+  assert.equal(same.overlapPct, 100);
+  assert.equal(same.jaccard, 1);
+  const none = portfolioOverlap(book, [{ cusip: "CCC", name: "C", weight: 100 }]);
+  assert.equal(none.overlapPct, 0);
+  assert.equal(none.jaccard, 0);
+  const flip = portfolioOverlap([{ cusip: "CCC", name: "C", weight: 100 }], book);
+  assert.equal(flip.overlapPct, none.overlapPct);
+  const sectors = sectorGaps([{ id: "t", name: "Technology", weight: 70 }, { id: "e", name: "Energy", weight: 30 }], [{ id: "t", name: "Technology", weight: 40 }, { id: "e", name: "Energy", weight: 60 }]);
+  assert.ok(Math.abs(sectors.reduce((n, s) => n + s.weightA, 0) - 100) < 1e-9);
+  assert.ok(Math.abs(sectors.reduce((n, s) => n + s.weightB, 0) - 100) < 1e-9);
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
-console.log("verify-dossier: PASS (top 10 by value, weights over share book, previous weight, options excluded, retained quarters, period selection, unknown filer, viewer isolation, concentration, turnover from flow, Ackman skip)");
+console.log("verify-dossier: PASS (top 10 by value, weights over share book, previous weight, options excluded, retained quarters, period selection, unknown filer, viewer isolation, concentration, turnover from flow, Ackman skip, summary, overlap)");

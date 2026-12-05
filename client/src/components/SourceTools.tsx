@@ -25,8 +25,8 @@ const stamp = (s?: string) =>
         dateStyle: "medium",
         timeStyle: "short",
       })
-    : "Not checked from this workspace";
-export function SourceRefresh() {
+    : "not recorded";
+export function SourceRefresh({ observedAt }: { observedAt?: string }) {
   const status = useQuery<RefreshState>({
     queryKey: ["/api/refresh"],
     refetchInterval: (q) => (q.state.data?.running ? 1500 : 10000),
@@ -43,6 +43,9 @@ export function SourceRefresh() {
       (await apiRequest("POST", "/api/refresh", {})).json(),
     onSuccess: (s) => queryClient.setQueryData(["/api/refresh"], s),
   });
+  const storage = useQuery<{ mode: string }>({ queryKey: ["/api/storage"] });
+  const hosted = storage.data?.mode === "cloudflare";
+  const checked = observedAt?.slice(0, 10);
   const s = status.data,
     failed = s?.results.filter((r) => r.status === "Error") || [];
   return (
@@ -51,15 +54,17 @@ export function SourceRefresh() {
         <strong>
           {s?.running
             ? `Checking ${s.current} (${s.completed}/${s.total})`
-            : "Source refresh"}
+            : "Data last checked"}
         </strong>
         <small>
           {s?.running
             ? "Existing results remain available during the check."
-            : `Last completed: ${stamp(s?.finishedAt)}`}
+            : checked
+              ? <>Data last checked <strong>{checked}</strong> against SEC EDGAR.{hosted ? " Updates are run by the site owner." : s?.finishedAt ? ` Last completed ${stamp(s.finishedAt)}.` : ""}</>
+              : "The check date is not in this payload yet."}
         </small>
       </div>
-      <button
+      {!hosted && <button
         className="button"
         data-testid="refresh-sources"
         disabled={!!s?.running || refresh.isPending}
@@ -67,7 +72,7 @@ export function SourceRefresh() {
       >
         <RefreshCw size={15} />
         Refresh sources
-      </button>
+      </button>}
       {refresh.error && <p role="alert">{refresh.error.message}</p>}
       {!s?.running && !!s?.results.length && (
         <details data-testid="refresh-results">
@@ -147,7 +152,7 @@ export function BackupControls({
   return (
     <section className="rail-section">
       <h2>Backup & restore</h2>
-      <p data-testid="storage-mode">{storage.isPending?"Checking storage connection…":storage.data?.mode==="managed"?"Supabase storage active. Workspace saves and imported sources persist outside the preview sandbox. App hosting is still a private preview.":storage.data?.mode==="cloudflare"?"Saved on Cloudflare for this browser. Export a backup to keep a portable copy. Built-in 13F filings and the Sector map are included; Congress PTRs, commentary, and a new EDGAR import stay on the Node server.":storage.error?"Storage status unavailable. Check the connection before relying on a save.":"Local preview storage. Export a backup to keep a portable copy."}</p>
+      <p data-testid="storage-mode">{storage.isPending?"Checking storage connection…":storage.data?.mode==="managed"?"Workspace saves and imported sources persist for this browser. The site stays private.":storage.data?.mode==="cloudflare"?"Saved for this browser. Export a backup to keep a portable copy. Built-in 13F filings and the Sector map are included. Congress disclosures are not loaded in this version yet. 13F pages are not affected.":storage.error?"Storage status unavailable. Check the connection before relying on a save.":"Local preview storage. Export a backup to keep a portable copy."}</p>
       <p>
         Export your watchlist, thresholds, bookmarks and mutes. This is a
         portable backup, not permanent hosting or a backup of source filings.
@@ -276,12 +281,10 @@ export function CongressFeed({
     return (
       <section className="disclosure-feed" data-testid="congress-unavailable">
         <div className="empty">
-          <h2>Household disclosures aren't in this copy</h2>
+          <h2>Congress disclosures are not loaded</h2>
           <p>
-            {active.map((i) => i.name).join(" and ") || "Congress names"} can stay on your desk, but
-            PTR reports and readouts are not precomputed for the Cloudflare Worker. Open a starter
-            13F filer or the Sector map here; Congress coverage stays on the Node server after a
-            disclosure refresh.
+            Congress disclosures are not loaded in this version yet. 13F pages are not affected.
+            {active.length ? ` ${active.map((i) => i.name).join(" and ")} can stay on your desk.` : ""}
           </p>
         </div>
       </section>

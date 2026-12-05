@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { divergingOrder, divergingTable, heatLevel, heatTable, seriesTable, signedUsd, toneOf, toneWord, usd, type DivergingDatum } from "@shared/charts";
+import { axisUsd, buysSellsSeries, chartCsv, divergingOrder, divergingTable, finiteOrNull, heatLevel, heatTable, seriesTable, signedUsd, toneOf, toneWord, usd, waterfallSeries, type DivergingDatum } from "@shared/charts";
 
 (globalThis as { React?: typeof React }).React = React;
 const { DataTable, ChartFrame, DivergingBars, HeatGrid } = await import("../client/src/components/charts/index");
@@ -105,5 +105,24 @@ assert.ok(frame("loading").includes('role="status"') && !frame("loading").includ
 assert.ok(frame("empty").includes('data-testid="f-empty"'));
 assert.ok(frame("not-compared").includes('data-testid="f-not-compared"'));
 assert.ok(component.includes("isAnimationActive={!reduced}") && component.includes("prefers-reduced-motion"), "reduced motion turns off chart animation");
+const ordered = buysSellsSeries([
+  { period: "2026-09-30", previousPeriod: "2026-06-30", buys: 2.5e9, sells: 2.3e9 },
+  { period: "2026-06-30", previousPeriod: "2026-03-31", buys: 1e9, sells: 1e9 },
+]);
+assert.deepEqual(ordered.map((r) => r.period), ["2026-06-30", "2026-09-30"]);
+assert.ok(ordered[1]!.context.includes("Estimated buys") && ordered[1]!.context.includes("Estimated sells"));
+assert.equal(axisUsd(0), "$0");
+assert.equal(axisUsd(0.5e9), "$0.5B");
+assert.equal(finiteOrNull(Number.NaN), null);
+assert.equal(finiteOrNull(Number.POSITIVE_INFINITY), null);
+const fall = waterfallSeries(100, 130, [{ key: "add", label: "Adds", value: 40 }, { key: "cut", label: "Cuts", value: -20 }]);
+assert.equal(fall.endMatches, true);
+assert.equal(fall.steps.at(-1)!.value, 130);
+assert.equal(100 + 40 - 20 + fall.steps.find((s) => s.key === "remainder")!.value, 130);
+const csv = chartCsv(table);
+assert.ok(csv.charCodeAt(0) === 0xfeff);
+assert.ok(csv.includes("Technology"));
+assert.equal(table.rows.length * table.columns.length > 0, true);
+
 if (process.env.VERBOSE) console.log(lines.join("\n"));
 console.log("verify-charts: PASS (tokens only, blue/orange flow pair AA in light and dark, heat tints, signed values and arrows, tooltips with quarter pair, table fallback = chart series, states, reduced motion)");

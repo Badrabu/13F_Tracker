@@ -1,6 +1,8 @@
 // v1.10: short tags and display names. The computed rules in server/research.ts are unchanged (see verify-labels).
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { moveTag, optionTag, awaitingLabel, viewLabel, FOOTER_LINE, SNAPSHOT_LINE, LAG_LINE } from "../shared/labels";
+import { displayIssuerName, issuerNamesSchema } from "../shared/issuerNames";
 
 const M = "\u2212";
 assert.deepEqual(moveTag({ kind: "New position", change: 100, label: "New position" } as any), { text: "NEW POSITION" });
@@ -31,4 +33,28 @@ assert.equal(viewLabel("Changes"), "The Moves");
 assert.equal(viewLabel("Sources"), "The Fine Print");
 assert.equal(viewLabel("Watchlist"), "Watchlist");
 for (const t of [FOOTER_LINE, SNAPSHOT_LINE, LAG_LINE]) assert.ok(!/live|real-time|buy|sell|recommend/i.test(t), t);
-console.log("verify-names: PASS (move tags, option tags, awaiting label, view names, no advice wording)");
+
+const overrides = issuerNamesSchema.parse(JSON.parse(fs.readFileSync("data/issuer-names.json", "utf8")));
+const entities: Record<string, string> = {
+  "874039100": "TAIWAN SEMICONDUCTOR MANUFACTURING CO LTD",
+  N07059210: "ASML HOLDING NV",
+  "861012102": "STMicroelectronics N.V.",
+  "02079K305": "Alphabet Inc.",
+  "02079K107": "Alphabet Inc.",
+};
+const ctx = { overrides, entityNames: entities, shareClasses: { "02079K": 2 } };
+const name = (n: string, cusip: string, securityClass = "COM") => displayIssuerName({ name: n, cusip, securityClass }, ctx);
+assert.equal(name("Taiwan Semiconductor Manufac", "874039100", "SPONSORED ADS"), "Taiwan Semiconductor Manufacturing CO LTD");
+assert.equal(name("Space Exploration Techn Corp", "84615Q103", "CLASS A COM STK"), "Space Exploration Technologies Corp");
+assert.equal(name("Space Exploration Technologies", "84615Q103", "CLASS A COM STK"), "Space Exploration Technologies Corp");
+assert.equal(name("Seagate Technology Hldngs Pl", "G7997R103", "ORD SHS"), "Seagate Technology Holdings plc");
+assert.equal(name("Stmicroelectronics N V", "861012102", "NY REGISTRY"), "STMicroelectronics N.V.");
+assert.equal(name("Asml Hldg Nv", "N07059210", "N Y REGISTRY SHS"), "ASML Holding NV");
+assert.equal(name("ALPHABET INC", "02079K305", "CAP STK CL A"), "Alphabet Inc. · Class A");
+assert.equal(name("ALPHABET INC", "02079K107", "CAP STK CL C"), "Alphabet Inc. · Class C");
+assert.equal(name("ALPHABET INC", "02079K305", "CAP STK CL A"), name("Alphabet Inc", "02079K305", "CAP STK CL A"));
+const unknown = name("Totally Unknown Issuer", "ZZZZZZ999");
+assert.equal(unknown, "Totally Unknown Issuer");
+assert.equal(name(unknown, "ZZZZZZ999"), unknown);
+assert.throws(() => issuerNamesSchema.parse({ ABCDEF: { name: "No Source" } }));
+console.log("verify-names: PASS (move tags, option tags, awaiting label, view names, no advice wording, issuer display names)");

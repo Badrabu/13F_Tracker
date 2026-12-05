@@ -88,5 +88,29 @@ assert.ok(ui.includes("No ticker is shown"));
 assert.equal(/ticker badge|Ticker</i.test(ui), false);
 for (const ok of ["594918104", "02079K305", "G11448100"]) assert.ok(CUSIP_RE.test(ok));
 for (const bad of ["59491810", "5949181045", "59491810-", "594918104 "]) assert.ok(!CUSIP_RE.test(bad));
+import { aggregateSharesByQuarter, buyerSellerByQuarter, holderConcentration, holdersByQuarter, nameKpis, type NameHolderSeries } from "../shared/nameHistory";
+{
+  const rows: NameHolderSeries[] = [
+    { investorId: "a", compared: true, shares: 10, previousShares: 0, value: 100, previousValue: 0, flow: 100, history: [{ period: "2026-06-30", shares: 0, value: 0 }, { period: "2026-09-30", shares: 10, value: 100 }] },
+    { investorId: "b", compared: true, shares: 8, previousShares: 5, value: 80, previousValue: 40, flow: 30, history: [{ period: "2026-06-30", shares: 5, value: 40 }, { period: "2026-09-30", shares: 8, value: 80 }] },
+    { investorId: "c", compared: true, shares: 0, previousShares: 4, value: 0, previousValue: 20, flow: -20, history: [{ period: "2026-06-30", shares: 4, value: 20 }, { period: "2026-09-30", shares: 0, value: 0 }] },
+    { investorId: "d", compared: true, shares: 2, previousShares: 6, value: 20, previousValue: 60, flow: -40, history: [{ period: "2026-06-30", shares: 6, value: 60 }, { period: "2026-09-30", shares: 2, value: 20 }] },
+  ];
+  assert.deepEqual(holdersByQuarter(rows).map((h) => h.holders), [3, 3]);
+  const counts = buyerSellerByQuarter(rows)[0]!;
+  assert.equal(counts.new + counts.added + counts.trimmed + counts.exited, 4);
+  assert.equal(aggregateSharesByQuarter(rows)[1]!.shares, 20);
+  const conc = holderConcentration([100, 80, 20]);
+  assert.ok(conc.holders < 10);
+  assert.ok(conc.top1 > 0 && conc.top5 === 100);
+  const k = nameKpis(rows);
+  assert.equal(k.holders, 3);
+  assert.equal(k.netFlow, 100 + 30 - 20 - 40);
+  const optionsOnly: NameHolderSeries[] = [{ investorId: "o", compared: true, shares: 0, previousShares: 0, value: 0, previousValue: 0, flow: 0, history: [{ period: "2026-09-30", shares: 0, value: 0 }] }];
+  assert.equal(nameKpis(optionsOnly).holders, 0);
+  assert.equal(name("02079K305").related.some((r) => r.cusip !== "02079K305"), true);
+}
+function name(cusip: string) { return nameCheck(undefined, cusip, "data"); }
+
 fs.rmSync(tmp, { recursive: true, force: true });
-console.log("verify-namecheck: PASS (statuses incl. below-threshold, matches The Moves, history, options separate, exact CUSIP, related classes, unknown CUSIP, CUSIP format)");
+console.log("verify-namecheck: PASS (statuses incl. below-threshold, matches The Moves, history, options separate, exact CUSIP, related classes, unknown CUSIP, CUSIP format, holder series)");

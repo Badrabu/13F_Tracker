@@ -15,6 +15,13 @@
   "durable_objects": {
     "bindings": [{ "name": "WORKSPACE", "class_name": "WorkspaceStore" }]
   },
+  // Pull-request builds run `npx wrangler preview`, which refuses a config with no previews block.
+  // Previews do not inherit env bindings. Assets and the SQLite migration stay at the top level.
+  "previews": {
+    "durable_objects": {
+      "bindings": [{ "name": "WORKSPACE", "class_name": "WorkspaceStore" }]
+    }
+  },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WorkspaceStore"] }],
   "observability": { "enabled": true }
 }

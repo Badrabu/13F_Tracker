@@ -116,7 +116,7 @@ assert.ok(!loadSets(undefined, "data").sets.some((s) => !s.docs), "only filing s
 const live = sectorContext("data");
 for (const [cusip, e] of Object.entries(live.cache.cusips)) {
   assert.match(cusip, /^[0-9A-Z]{9}$/);
-  assert.deepEqual(Object.keys(e).filter((k) => !["cik", "sic", "sicDescription", "checked", "reason"].includes(k)), [], `${cusip} has only documented fields`);
+  assert.deepEqual(Object.keys(e).filter((k) => !["cik", "sic", "sicDescription", "checked", "reason", "entityName"].includes(k)), [], `${cusip} has only documented fields`);
 }
 for (const [cusip, o2] of Object.entries(live.overrides.overrides)) assert.ok(o2.source?.trim() && live.taxonomy.sectors.some((s) => s.id === o2.sector), `override ${cusip} needs a sector and a source note`);
 assert.ok(Array.isArray(pendingCusips(live, loadSets(undefined, "data").sets)));

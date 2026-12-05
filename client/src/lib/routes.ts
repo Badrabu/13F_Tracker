@@ -9,16 +9,20 @@ export const VIEW_SLUGS: Record<string, string> = {
   Options: "options",
   Watchlist: "watchlist",
   Dossiers: "dossiers",
+  Compare: "compare",
   Sources: "sources",
   Preferences: "preferences",
 };
 /** Views that can show My Desk (default) or The Floor: #/changes?scope=floor */
-export const SCOPE_VIEWS = ["Changes", "Cross-investor", "Rotation", "Options", "Name Check", "Dossiers"];
+export const SCOPE_VIEWS = ["Changes", "Cross-investor", "Rotation", "Options", "Name Check", "Dossiers", "Dossier", "Compare"];
 /** Pages for one filer or one security; their id is in Route.target. */
 export const PAGE_SLUGS: Record<string, string> = { Dossier: "dossiers", "Name Check": "names" };
 export type Scope = "desk" | "floor";
 /** Views whose content depends on the selected quarter. */
-export const QUARTER_VIEWS = ["Changes", "Cross-investor", "Rotation", "Options", "Sources", "Dossier", "Name Check", "Dossiers"];
+export const QUARTER_VIEWS = ["Changes", "Cross-investor", "Rotation", "Options", "Sources", "Dossier", "Name Check", "Dossiers", "Compare"];
+export type RotationView = "bars" | "heat" | "quad";
+export type FlowMetric = "usd" | "pct";
+export type RouteQuery = { rotationView?: RotationView; metric?: FlowMetric; sector?: string; fund?: string; compareA?: string; compareB?: string };
 const QUARTER_END: Record<string, string> = { "1": "03-31", "2": "06-30", "3": "09-30", "4": "12-31" };
 
 /** "2026-Q2" -> "2026-06-30"; anything else -> undefined. */
@@ -34,7 +38,7 @@ export function periodToQuarter(p: string): string | undefined {
 }
 
 const safeDecode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
-export type Route = { view: string; filer?: string; target?: string; period?: string; badQuarter?: string; scope?: Scope; congress?: boolean };
+export type Route = { view: string; filer?: string; target?: string; period?: string; badQuarter?: string; scope?: Scope; congress?: boolean } & RouteQuery;
 export function parseRoute(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#\/?/, "").split("?");
   const parts = path.split("/").filter(Boolean).map(safeDecode);
@@ -53,14 +57,35 @@ export function parseRoute(hash: string): Route {
     if (period) route.period = period;
     else route.badQuarter = q;
   }
+  if (route.view === "Compare") {
+    const a = params.get("a"), b = params.get("b");
+    if (a) route.compareA = a;
+    if (b) route.compareB = b;
+  }
+  if (route.view === "Rotation") {
+    const viewMode = params.get("view");
+    if (viewMode === "bars" || viewMode === "heat" || viewMode === "quad") route.rotationView = viewMode;
+    const metric = params.get("metric");
+    if (metric === "usd" || metric === "pct") route.metric = metric;
+    const sector = params.get("sector");
+    if (sector) route.sector = sector;
+    const fund = params.get("fund");
+    if (fund) route.fund = fund;
+  }
   return route;
 }
-export function routeHash(view: string, filer?: string, period?: string, scope?: Scope, target?: string, congress = false): string {
+export function routeHash(view: string, filer?: string, period?: string, scope?: Scope, target?: string, congress = false, extra?: RouteQuery): string {
   const base =
     PAGE_SLUGS[view] && target
       ? `#/${PAGE_SLUGS[view]}/${encodeURIComponent(target)}`
       : view === "Changes" && filer && filer !== "all" ? `#/filers/${encodeURIComponent(filer)}` : congress && view === "Changes" ? "#/congress" : `#/${VIEW_SLUGS[view] || "changes"}`;
   const q = period && QUARTER_VIEWS.includes(view) ? periodToQuarter(period) : undefined;
   const params = [scope === "floor" && SCOPE_VIEWS.includes(view) ? "scope=floor" : "", q ? `q=${q}` : ""].filter(Boolean);
+  if (view === "Rotation" && extra?.rotationView) params.push(`view=${extra.rotationView}`);
+  if (view === "Rotation" && extra?.metric) params.push(`metric=${extra.metric}`);
+  if (view === "Rotation" && extra?.sector) params.push(`sector=${encodeURIComponent(extra.sector)}`);
+  if (view === "Rotation" && extra?.fund) params.push(`fund=${encodeURIComponent(extra.fund)}`);
+  if (view === "Compare" && extra?.compareA) params.push(`a=${encodeURIComponent(extra.compareA)}`);
+  if (view === "Compare" && extra?.compareB) params.push(`b=${encodeURIComponent(extra.compareB)}`);
   return params.length ? `${base}?${params.join("&")}` : base;
 }

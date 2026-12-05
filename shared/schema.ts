@@ -47,6 +47,8 @@ export type Move = {
   pattern: string | null; period: string; previousPeriod: string; filed: string;
   history: { period: string; shares: number }[];
   sources: { label: string; url: string; rows?: RowCounts; valueScale?: 1 | 1000 }[];
+  /** Estimated trading flow at the implied 13F price. Absent on rows built before this field. */
+  flow?: number;
   reviewReasons?:string[];
   optionContext?:string;
   label?:string;
@@ -71,7 +73,7 @@ export type CongressReport = {investorId:string;reportId:string;filed:string;url
 export type CongressData = {checkedAt:string;trades:CongressTrade[];reports:CongressReport[];error?:string;parserVersion?:number};
 export type RefreshState = {running:boolean;startedAt?:string;finishedAt?:string;current:string;completed:number;total:number;results:{id:string;status:"Updated"|"Unchanged"|"Error";message:string}[]};
 export type CommentaryData = {checkedAt:string;items:{id:string;title:string;published:string;url:string}[];error?:string};
-export type ResearchData = { observedAt: string; period: string; previousPeriod: string; periods?: string[]; defaultPeriod?: string; moves: Move[]; coverage: Coverage[]; filingCount: number; congress?:CongressData;commentary?:CommentaryData;options?:OptionBook[];readouts?:ReadoutData };
+export type ResearchData = { observedAt: string; period: string; previousPeriod: string; periods?: string[]; defaultPeriod?: string; moves: Move[]; coverage: Coverage[]; filingCount: number; filingCheck?: { match: number; mismatch: number }; congress?:CongressData;commentary?:CommentaryData;options?:OptionBook[];readouts?:ReadoutData };
 // v1.12 Dossier and Name Check payloads (read-only views over stored 13F holdings).
 export type DossierHolding = { cusip: string; company: string; securityClass: string; shares: number; value: number; weight: number; rank: number; previousShares: number; previousWeight: number; previousRank?: number };
 export type DossierQuarter = { period: string; filed: string; url: string; positions: number; totalValue: number; optionLines: number; amended: boolean };
@@ -90,6 +92,11 @@ export type DossierData = {
   history?: DossierPairSummary[];
   concentration?: DossierConcentration;
   turnover?: DossierTurnover;
+  /** Prior quarter's position count and share-book value, when a prior book is on file. */
+  positionsBefore?: number;
+  valueBefore?: number;
+  /** Every current share-book position, for compare. Weights are percentages of this book. */
+  book?: { cusip: string; company: string; weight: number }[];
   sectors?: DossierSectorMix[];
   sectorCoverage?: { percent: number; classified: number; total: number };
 };

@@ -20,3 +20,4 @@ runtime/
 data/filing-index.json
 # Holdings-delta cache: rebuilt from data/<id>.json whenever its fingerprint changes
 data/deltas/
+qa-artifacts/

@@ -68,7 +68,8 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
    const {id,opts}=await pageOpts(req);
    const ws=await storage.getWorkspace(id);
    const scope=req.query.scope==="floor"?"floor":"desk";
-   const ids=rotationIds(scope,ws.investors);
+   const fund=typeof req.query.fund==="string"&&/^[a-zA-Z0-9_-]{1,80}$/.test(req.query.fund)?req.query.fund:undefined;
+   const ids=rotationIds(scope,ws.investors,fund);
    const sector=typeof req.query.sector==="string"&&/^[a-z-]{1,40}$/.test(req.query.sector)?req.query.sector:undefined;
    res.json(rotation(id,"data",{period:opts.period,scope,ids,custom:opts.custom,sector}));
  });

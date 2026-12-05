@@ -8454,7 +8454,8 @@
    "cik": "932787",
    "sic": "3674",
    "sicDescription": "Semiconductors & Related Devices",
-   "checked": "2026-12-02"
+   "checked": "2026-12-02",
+   "entityName": "STMicroelectronics N.V."
   },
   "861025104": {
    "cik": "835324",
@@ -8658,7 +8659,8 @@
    "cik": "1046179",
    "sic": "3674",
    "sicDescription": "Semiconductors & Related Devices",
-   "checked": "2026-12-02"
+   "checked": "2026-12-02",
+   "entityName": "TAIWAN SEMICONDUCTOR MANUFACTURING CO LTD"
   },
   "874054109": {
    "cik": "946581",
@@ -11792,25 +11794,29 @@
    "cik": "1652044",
    "sic": "7370",
    "sicDescription": "Services-Computer Programming, Data Processing, Etc.",
-   "checked": "2026-12-02"
+   "checked": "2026-12-02",
+   "entityName": "Alphabet Inc."
   },
   "02079K305": {
    "cik": "1652044",
    "sic": "7370",
    "sicDescription": "Services-Computer Programming, Data Processing, Etc.",
-   "checked": "2026-12-02"
+   "checked": "2026-12-02",
+   "entityName": "Alphabet Inc."
   },
   "02079K404": {
    "cik": "1652044",
    "sic": "7370",
    "sicDescription": "Services-Computer Programming, Data Processing, Etc.",
-   "checked": "2026-12-02"
+   "checked": "2026-12-02",
+   "entityName": "Alphabet Inc."
   },
   "02079K602": {
    "cik": "1652044",
    "sic": "7370",
    "sicDescription": "Services-Computer Programming, Data Processing, Etc.",
-   "checked": "2026-12-02"
+   "checked": "2026-12-02",
+   "entityName": "Alphabet Inc."
   },
   "02080L102": {
    "cik": "1850902",
@@ -29151,7 +29157,8 @@
    "cik": "1181412",
    "sic": "7370",
    "sicDescription": "Services-Computer Programming, Data Processing, Etc.",
-   "checked": "2026-12-02"
+   "checked": "2026-12-02",
+   "entityName": "SPACE EXPLORATION TECHNOLOGIES CORP"
   },
   "84790A105": {
    "cik": "109177",
@@ -34947,7 +34954,8 @@
    "cik": "1137789",
    "sic": "3572",
    "sicDescription": "Computer Storage Devices",
-   "checked": "2026-12-02"
+   "checked": "2026-12-02",
+   "entityName": "Seagate Technology Holdings plc"
   },
   "G7997W102": {
    "cik": "1737706",
@@ -36230,7 +36238,8 @@
    "cik": "937966",
    "sic": "3559",
    "sicDescription": "Special Industry Machinery, NEC",
-   "checked": "2026-12-02"
+   "checked": "2026-12-02",
+   "entityName": "ASML HOLDING NV"
   },
   "N14506104": {
    "cik": "1707753",
@@ -44130,7 +44139,8 @@
    "cik": "932787",
    "sic": "3674",
    "sicDescription": "Semiconductors & Related Devices",
-   "checked": "2026-12-02"
+   "checked": "2026-12-02",
+   "entityName": "STMicroelectronics N.V."
   },
   "861025": {
    "cik": "835324",
@@ -44316,7 +44326,8 @@
    "cik": "1046179",
    "sic": "3674",
    "sicDescription": "Semiconductors & Related Devices",
-   "checked": "2026-12-02"
+   "checked": "2026-12-02",
+   "entityName": "TAIWAN SEMICONDUCTOR MANUFACTURING CO LTD"
   },
   "874054": {
    "cik": "946581",
@@ -46697,7 +46708,8 @@
    "cik": "1652044",
    "sic": "7370",
    "sicDescription": "Services-Computer Programming, Data Processing, Etc.",
-   "checked": "2026-12-02"
+   "checked": "2026-12-02",
+   "entityName": "Alphabet Inc."
   },
   "02080L": {
    "cik": "1850902",
@@ -59054,7 +59066,8 @@
    "cik": "1181412",
    "sic": "7370",
    "sicDescription": "Services-Computer Programming, Data Processing, Etc.",
-   "checked": "2026-12-02"
+   "checked": "2026-12-02",
+   "entityName": "SPACE EXPLORATION TECHNOLOGIES CORP"
   },
   "84790A": {
    "cik": "109177",
@@ -63542,7 +63555,8 @@
    "cik": "1137789",
    "sic": "3572",
    "sicDescription": "Computer Storage Devices",
-   "checked": "2026-12-02"
+   "checked": "2026-12-02",
+   "entityName": "Seagate Technology Holdings plc"
   },
   "G7997W": {
    "cik": "1737706",
@@ -64736,7 +64750,8 @@
    "cik": "937966",
    "sic": "3559",
    "sicDescription": "Special Industry Machinery, NEC",
-   "checked": "2026-12-02"
+   "checked": "2026-12-02",
+   "entityName": "ASML HOLDING NV"
   },
   "N14506": {
    "cik": "1707753",

@@ -1,9 +1,18 @@
+import { execSync } from "node:child_process";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 
+const appSha = (() => {
+  try { return execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); }
+  catch { return "dev"; }
+})();
+
 export default defineConfig({
   plugins: [react()],
+  define: {
+    "import.meta.env.VITE_APP_SHA": JSON.stringify(process.env.VITE_APP_SHA || appSha),
+  },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "client", "src"),

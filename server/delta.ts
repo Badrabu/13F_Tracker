@@ -9,7 +9,8 @@ import { createHash } from "node:crypto";
 import type { FilingSet } from "@shared/schema";
 import { DELTA_VERSION, deltaTotals, holdingsDelta, type DeltaFile, type DeltaPair } from "@shared/delta";
 import { runtimeDir, RETAINED_QUARTERS } from "./config";
-import { cleanName, prepareBooks, reviewReasonsFor, skippedPair, type Prepared } from "./research";
+import { prepareBooks, reviewReasonsFor, skippedPair, type Prepared } from "./research";
+import { labelIssuer } from "./issuers";
 import { builtinIdForCik } from "./follows";
 
 export const sharedDeltaFile = (cik: string) => path.join(runtimeDir(), "shared", "deltas", `cik-${cik}.json`);
@@ -26,7 +27,7 @@ export function deltaFingerprint(s: FilingSet): string {
 }
 
 /** Every adjacent retained quarter pair for one filer. A pair The Moves refuses is kept as "skipped" with no rows. */
-export function buildDelta(x: Prepared): DeltaFile {
+export function buildDelta(x: Prepared, dataDir = "data"): DeltaFile {
   const base = { version: DELTA_VERSION, id: x.s.id, cik: cikOf(x.s), name: x.s.name, fingerprint: deltaFingerprint(x.s), builtAt: new Date().toISOString() };
   if (!x.books) return { ...base, error: x.error, pairs: [] };
   const pairs: DeltaPair[] = [];
@@ -35,7 +36,7 @@ export function buildDelta(x: Prepared): DeltaFile {
     const head = { period: current.period, previousPeriod: previous.period, filed: current.base.filed, previousFiled: previous.base.filed, url: current.base.url, previousUrl: previous.base.url };
     const skipped = skippedPair(x.s.id, previous.period);
     if (skipped) { pairs.push({ ...head, skipped, totals: deltaTotals([]), rows: [] }); continue; }
-    const rows = holdingsDelta(current.holdings, previous.holdings, cleanName, (cusip) => reviewReasonsFor(cusip, current, previous));
+    const rows = holdingsDelta(current.holdings, previous.holdings, (name, cusip, cls) => labelIssuer(name, cusip || "", cls, dataDir), (cusip) => reviewReasonsFor(cusip, current, previous));
     pairs.push({ ...head, totals: deltaTotals(rows), rows });
   }
   return { ...base, pairs };
@@ -55,7 +56,7 @@ export function deltaFor(x: Prepared, dataDir = "data"): DeltaFile {
   let found: DeltaFile | undefined;
   try { found = JSON.parse(fs.readFileSync(file, "utf8")); } catch { /* missing or unreadable: rebuild */ }
   if (found?.fingerprint !== fingerprint || found.version !== DELTA_VERSION) {
-    found = buildDelta(x);
+    found = buildDelta(x, dataDir);
     try { write(file, found); } catch { /* read-only disk: serve the in-memory copy */ }
   }
   if (memo.size > 200) memo.clear();
@@ -65,7 +66,7 @@ export function deltaFor(x: Prepared, dataDir = "data"): DeltaFile {
 /** Rebuild after an import or amendment. */
 export function writeDeltaFor(set: FilingSet, dataDir = "data"): DeltaFile {
   const x = prepareBooks([set])[0]!;
-  const d = buildDelta(x);
+  const d = buildDelta(x, dataDir);
   const file = deltaFile(set, dataDir);
   write(file, d);
   memo.set(file, d);
