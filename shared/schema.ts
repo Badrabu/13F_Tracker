@@ -37,7 +37,19 @@ export type Holding = { name: string; class: string; cusip: string; shares: numb
 export type RowCounts = { shares: number; options: number; other: number };
 // holdings.value is as reported by the SEC: whole dollars for filings filed on or after 2023-01-03,
 // thousands of dollars before that. valueScale converts to dollars (1 or 1000).
-export type FilingDoc = { accession: string; period: string; filed: string; url: string; amendmentType?: string; reportedCount: number; parsedCount: number; rows: Holding[]; optionRows?:Holding[]; rowCounts?: RowCounts; valueScale?: 1 | 1000; error?: string };
+export type FilingDoc = {
+  accession: string; period: string; filed: string; url: string; amendmentType?: string;
+  reportedCount: number; parsedCount: number; rows: Holding[]; optionRows?: Holding[];
+  rowCounts?: RowCounts; valueScale?: 1 | 1000; error?: string;
+  /** Cover-page table value total, in the filing's own units. Absent when the cover omitted it. */
+  reportedValueTotal?: number;
+  /** Sum of parsed row values in those same units. `other` is principal-amount rows, which are counted and not stored as holdings. */
+  parsedValue?: { shares: number; options: number; other: number };
+  /** Exact equality after unit scaling. Never rewritten to force a match. */
+  valueCheck?: "match" | "mismatch" | "not_reported";
+  /** sha256 of the uncompressed raw filing, once it has been archived. */
+  rawSha256?: string;
+};
 export type FilingSet = { id: string; cik: string; name: string; observed_at: string; docs: FilingDoc[] };
 export type Move = {
   id: string; investorId: string; company: string; cusip: string; securityClass: string;
@@ -73,7 +85,12 @@ export type CongressReport = {investorId:string;reportId:string;filed:string;url
 export type CongressData = {checkedAt:string;trades:CongressTrade[];reports:CongressReport[];error?:string;parserVersion?:number};
 export type RefreshState = {running:boolean;startedAt?:string;finishedAt?:string;current:string;completed:number;total:number;results:{id:string;status:"Updated"|"Unchanged"|"Error";message:string}[]};
 export type CommentaryData = {checkedAt:string;items:{id:string;title:string;published:string;url:string}[];error?:string};
-export type ResearchData = { observedAt: string; period: string; previousPeriod: string; periods?: string[]; defaultPeriod?: string; moves: Move[]; coverage: Coverage[]; filingCount: number; filingCheck?: { match: number; mismatch: number }; congress?:CongressData;commentary?:CommentaryData;options?:OptionBook[];readouts?:ReadoutData };
+export type FilingCheck = {
+  match: number; mismatch: number;
+  rowMatch: number; rowMismatch: number;
+  valueMatch: number; valueMismatch: number; valueNotReported: number;
+};
+export type ResearchData = { observedAt: string; period: string; previousPeriod: string; periods?: string[]; defaultPeriod?: string; moves: Move[]; coverage: Coverage[]; filingCount: number; filingCheck?: FilingCheck; congress?:CongressData;commentary?:CommentaryData;options?:OptionBook[];readouts?:ReadoutData };
 // v1.12 Dossier and Name Check payloads (read-only views over stored 13F holdings).
 export type DossierHolding = { cusip: string; company: string; securityClass: string; shares: number; value: number; weight: number; rank: number; previousShares: number; previousWeight: number; previousRank?: number };
 export type DossierQuarter = { period: string; filed: string; url: string; positions: number; totalValue: number; optionLines: number; amended: boolean };

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { loadResearch } from "../server/research";
 import type { FilingSet, Holding } from "../shared/schema";
 const research=loadResearch();
-const skip=new Set(["filing-index.json","issuer-names.json","sec-tickers.json"]);
+const skip=new Set(["filing-index.json","issuer-names.json","sec-tickers.json","congress.json","commentary.json","meta.json","ticker-map.json"]);
 const sets=fs.readdirSync("data").filter(n=>n.endsWith(".json")&&!skip.has(n)&&!n.startsWith("sector-")).map(n=>JSON.parse(fs.readFileSync(`data/${n}`,"utf8")) as FilingSet);
 assert.equal(sets.length,12);
 assert.equal(research.filingCount,38);

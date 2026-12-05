@@ -60,8 +60,8 @@ export function SourceRefresh({ observedAt }: { observedAt?: string }) {
           {s?.running
             ? "Existing results remain available during the check."
             : checked
-              ? <>Data last checked <strong>{checked}</strong> against SEC EDGAR.{hosted ? " Updates are run by the site owner." : s?.finishedAt ? ` Last completed ${stamp(s.finishedAt)}.` : ""}</>
-              : "The check date is not in this payload yet."}
+              ? <>Data last checked <strong>{checked}</strong> against SEC EDGAR.{s?.finishedAt ? ` Last completed ${stamp(s.finishedAt)}.` : ""}</>
+              : "Update status not available"}
         </small>
       </div>
       {!hosted && <button
@@ -152,7 +152,7 @@ export function BackupControls({
   return (
     <section className="rail-section">
       <h2>Backup & restore</h2>
-      <p data-testid="storage-mode">{storage.isPending?"Checking storage connection…":storage.data?.mode==="managed"?"Workspace saves and imported sources persist for this browser. The site stays private.":storage.data?.mode==="cloudflare"?"Saved for this browser. Export a backup to keep a portable copy. Built-in 13F filings and the Sector map are included. Congress disclosures are not loaded in this version yet. 13F pages are not affected.":storage.error?"Storage status unavailable. Check the connection before relying on a save.":"Local preview storage. Export a backup to keep a portable copy."}</p>
+      <p data-testid="storage-mode">{storage.isPending?"Checking storage connection…":storage.data?.mode==="managed"?"Workspace saves and imported sources persist for this browser. The site stays private.":storage.data?.mode==="cloudflare"?"Saved for this browser. Export a backup to keep a portable copy. Built-in 13F filings and the sector map are included. House PTR reports appear when a refresh has stored them. 13F pages are not affected.":storage.error?"Storage status unavailable. Check the connection before relying on a save.":"Local preview storage. Export a backup to keep a portable copy."}</p>
       <p>
         Export your watchlist, thresholds, bookmarks and mutes. This is a
         portable backup, not permanent hosting or a backup of source filings.
@@ -283,7 +283,7 @@ export function CongressFeed({
         <div className="empty">
           <h2>Congress disclosures are not loaded</h2>
           <p>
-            Congress disclosures are not loaded in this version yet. 13F pages are not affected.
+            No House PTR reports are stored yet. 13F pages are not affected.
             {active.length ? ` ${active.map((i) => i.name).join(" and ")} can stay on your desk.` : ""}
           </p>
         </div>

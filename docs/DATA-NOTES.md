@@ -18,7 +18,7 @@ Sectors are the issuer's SEC SIC code, not GICS. The cache is `data/sector-cache
 
 ## Names
 
-`shared/issuerNames.ts` shows a curated override (`data/issuer-names.json`, each entry has a source), then the SEC registrant name stored as `entityName` on the SIC cache, then the filing string. A 28–30 character filing string is replaced only when the SEC name starts with it. Two CUSIPs that share an issuer get a class suffix. Tickers are not shown: a 13F has no ticker, and several of these issuers have more than one.
+`shared/issuerNames.ts` shows a curated override (`data/issuer-names.json`, each entry has a source), then the SEC registrant name stored as `entityName` on the SIC cache, then the filing string. A 28–30 character filing string is replaced only when the SEC name starts with it. Two CUSIPs that share an issuer get a class suffix. A ticker is shown only when `data/ticker-map.json` has a confident match from SEC `company_tickers.json`. This copy does not include that map yet, so stock pages show the issuer name without a symbol. The line "Ticker not available for this security" is on About the data.
 
 ## Amendments, gaps, and checks
 
@@ -28,8 +28,12 @@ Each stored filing records whether `reportedCount` equals `parsedCount`. The dat
 
 ## Quarters on file
 
-`FILING_WATCH_RETAINED_QUARTERS` defaults to 3 and is capped at 8. The starter funds each have Q1, Q2, and Q3 2026. Older quarters are not on disk. Fetching them would contact SEC EDGAR and was not done.
+`FILING_WATCH_RETAINED_QUARTERS` defaults to 8 and is capped at 8. The starter funds each have Q1, Q2, and Q3 2026 (3 quarters on file). A fund with fewer than nine quarter-ends shows only what is stored. The dry-run on 5 Dec 2026 listed 6 further quarters per fund. Those quarters were not fetched in this change. Cover-page value totals are not on the stored filings (`valueNotReported` is 38 of 38). They stay unstored until `script/refresh-cli.ts --rederive-totals` reads the raw filings. A mismatch is never rewritten to match.
 
 ## Other desks
 
-Congress disclosures and commentary are separate from 13F. When they are not in this copy, the page says so and the 13F pages stay available. Ackman's Q1 versus Q2 pair is skipped because the reporting scope differs.
+Congress disclosures and commentary are separate from 13F. `loadResearch` reads `runtime/congress.json` first and `data/congress.json` when the runtime file is absent. This copy has no stored House reports yet, so the Congress page says no PTR reports are stored and does not invent trades. Ackman's Q1 versus Q2 pair is skipped because the reporting scope differs.
+
+## Refresh
+
+`.github/workflows/refresh.yml` is the scheduled check. It was not run from this workspace. The first run is a manual workflow dispatch with dry run on. Raw EDGAR text is not committed to `main`. Manifests, when a refresh writes them, live in `data/manifests/`. `data/meta.json` records the check time already stored on the filing files (`observed_at`), not a new SEC request.

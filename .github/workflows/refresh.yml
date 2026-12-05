@@ -1,0 +1,110 @@
+name: Data refresh
+
+on:
+  schedule:
+    - cron: "0 16 * * 1"
+    - cron: "0 16 14-28 2,5,8,11 *"
+  workflow_dispatch:
+    inputs:
+      filers:
+        description: starter or comma-separated ids
+        default: starter
+      quarters:
+        description: "2-8"
+        default: "8"
+      include_congress:
+        type: boolean
+        default: true
+      include_commentary:
+        type: boolean
+        default: true
+      backfill:
+        type: boolean
+        default: false
+      rederive_totals:
+        type: boolean
+        default: false
+      force_refetch:
+        type: boolean
+        default: false
+      dry_run:
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Raw archive
+        run: |
+          if git ls-remote --heads origin raw-archive | grep -q raw-archive; then
+            git fetch origin raw-archive
+            git worktree add .raw-archive raw-archive
+          else
+            mkdir -p .raw-archive
+            git -C .raw-archive init --initial-branch=raw-archive
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: poppler
+        if: ${{ inputs.include_congress != false }}
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Refresh
+        id: refresh
+        run: |
+          ARGS=(--filers "${{ inputs.filers || 'starter' }}" --quarters "${{ inputs.quarters || '8' }}" --rps 3 --out-summary refresh-summary.md --archive-dir .raw-archive)
+          if [ "${{ inputs.include_congress }}" = "false" ]; then ARGS+=(--no-congress); fi
+          if [ "${{ inputs.include_commentary }}" = "false" ]; then ARGS+=(--no-commentary); fi
+          if [ "${{ inputs.backfill }}" = "true" ]; then ARGS+=(--backfill); fi
+          if [ "${{ inputs.rederive_totals }}" = "true" ]; then ARGS+=(--rederive-totals); fi
+          if [ "${{ inputs.force_refetch }}" = "true" ]; then ARGS+=(--force-refetch); fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS+=(--dry-run); fi
+          npx tsx script/refresh-cli.ts "${ARGS[@]}"
+      - name: Check
+        if: ${{ inputs.dry_run != true }}
+        run: npm run check && npm run build && npm run verify
+      - name: Open pull request
+        if: ${{ inputs.dry_run != true }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet && git diff --cached --quiet; then
+            echo "No new filings. Checked $(date -u +%Y-%m-%dT%H:%MZ)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          BRANCH="data/refresh-$(date -u +%Y%m%d)"
+          git checkout -B "$BRANCH"
+          git add data
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "data: refresh $(date -u +%Y-%m-%d)"
+          git push origin "$BRANCH"
+          if [ -d .raw-archive/.git ]; then
+            git -C .raw-archive add -A
+            git -C .raw-archive -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "raw: $(date -u +%Y-%m-%d)" || true
+            git -C .raw-archive push origin raw-archive || true
+          fi
+          gh pr create --base main --head "$BRANCH" --title "data: refresh $(date -u +%Y-%m-%d)" --body-file refresh-summary.md || gh pr comment "$BRANCH" --body-file refresh-summary.md || true
+          gh workflow run ci.yml --ref "$BRANCH" || true
+          cat refresh-summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Failure issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "Data refresh failed" --body "The scheduled refresh failed. Last-good files were kept. See the workflow run." || gh issue comment $(gh issue list --search "Data refresh failed" --state open --json number --jq '.[0].number') --body "Refresh failed again. See the latest run."

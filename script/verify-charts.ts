@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { axisUsd, buysSellsSeries, chartCsv, divergingOrder, divergingTable, finiteOrNull, heatLevel, heatTable, seriesTable, signedUsd, toneOf, toneWord, usd, waterfallSeries, type DivergingDatum } from "@shared/charts";
+import { axisUsd, buysSellsSeries, chartCsv, divergingOrder, divergingTable, finiteOrNull, heatLevel, heatTable, niceTicks, seriesTable, signedUsd, toneOf, toneWord, usd, waterfallSeries, type DivergingDatum } from "@shared/charts";
 
 (globalThis as { React?: typeof React }).React = React;
 const { DataTable, ChartFrame, DivergingBars, HeatGrid } = await import("../client/src/components/charts/index");
@@ -124,5 +124,9 @@ assert.ok(csv.charCodeAt(0) === 0xfeff);
 assert.ok(csv.includes("Technology"));
 assert.equal(table.rows.length * table.columns.length > 0, true);
 
+const ticks = niceTicks(-4e9, 4e9, 5);
+assert.ok(ticks.includes(0), "a range across zero includes a zero tick");
+assert.ok(ticks.every((t) => t >= -4e9 - 1 && t <= 4e9 + 1));
+assert.deepEqual(niceTicks(2, 2, 4), [2]);
 if (process.env.VERBOSE) console.log(lines.join("\n"));
 console.log("verify-charts: PASS (tokens only, blue/orange flow pair AA in light and dark, heat tints, signed values and arrows, tooltips with quarter pair, table fallback = chart series, states, reduced motion)");

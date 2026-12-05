@@ -11,6 +11,7 @@ import {searchSec} from "./secSearch";
 import {requestVisitor} from "./cursorVisitor";
 import {dossier,nameCheck,clearPageCache,CUSIP_RE} from "./pages";
 import {rotation} from "./rotation";
+import {buildHome} from "./home";
 import {rotationIds} from "@shared/rotation";
 export async function registerRoutes(httpServer:Server,app:Express):Promise<Server>{
  app.use("/api",(_req,res,next)=>{res.setHeader("Cache-Control","private, no-store");next();});
@@ -20,6 +21,14 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
  const sweep=()=>hydratePublic().then(()=>sweepCold()).then(c=>{if(c.length){cache.clear();clearPageCache();console.log(`cold sweep cleared ${c.length} shared filer(s)`);}}).catch(e=>console.error("cold sweep failed:",(e as Error).message));
  void sweep();setInterval(sweep,864e5).unref();
  const cache=new Map<string,{at:number;json:string;gzip:Buffer}>();
+ app.get("/api/home",async(req,res)=>{
+   const period=typeof req.query.period==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(req.query.period)?req.query.period:undefined;
+   const scope=req.query.scope==="desk"?"desk":"floor";
+   const id=scope==="desk"?await requestVisitor(req):undefined;
+   const ws=scope==="desk"&&id?await storage.getWorkspace(id):undefined;
+   const active=ws?.investors.filter(i=>i.category==="13F"&&!i.removed&&!i.paused).map(i=>i.id);
+   res.json(buildHome(period,scope,active));
+ });
  app.get("/api/research",async(req,res)=>{
    const id=await requestVisitor(req);
    const period=typeof req.query.period==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(req.query.period)?req.query.period:undefined;

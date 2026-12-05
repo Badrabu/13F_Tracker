@@ -11,7 +11,7 @@ for(const row of sqlite.prepare("SELECT visitor,payload FROM workspaces").all() 
  const scope=privateScope(row.visitor);
  if(!await durableGet(scope,"workspace")){await durableSet(scope,"workspace",JSON.parse(row.payload));workspaces++;}
 }
-for(const name of fs.readdirSync("data").filter(n=>n.endsWith(".json")&&n!=="filing-index.json"&&n!=="issuer-names.json"&&n!=="sec-tickers.json"&&!n.startsWith("sector-"))){
+for(const name of fs.readdirSync("data").filter(n=>n.endsWith(".json")&&!["filing-index.json","issuer-names.json","sec-tickers.json","congress.json","commentary.json","meta.json","ticker-map.json"].includes(n)&&!n.startsWith("sector-"))){
  const value=JSON.parse(fs.readFileSync("data/"+name,"utf8"));
  if(!await durableGet("public","filing:"+value.id)){await persistSource("public","filing:"+value.id,value);sources++;}
 }

@@ -1,4 +1,5 @@
-// Route through the running server so every refresh shares its lock (no schedule is configured).
+// Local-dev helper. Posts to the Express server on port 5000.
+// GitHub Actions uses script/refresh-cli.ts and does not call this file.
 export {};
 const visitor=process.argv[2]||"local-qa",base="http://127.0.0.1:5000";
 const headers={"Content-Type":"application/json","X-Visitor-Id":visitor};

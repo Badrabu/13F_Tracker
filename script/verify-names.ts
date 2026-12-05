@@ -1,7 +1,7 @@
 // v1.10: short tags and display names. The computed rules in server/research.ts are unchanged (see verify-labels).
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { moveTag, optionTag, awaitingLabel, viewLabel, FOOTER_LINE, SNAPSHOT_LINE, LAG_LINE } from "../shared/labels";
+import { moveTag, optionTag, awaitingLabel, viewLabel, formatShareChange, FOOTER_LINE, SNAPSHOT_LINE, LAG_LINE } from "../shared/labels";
 import { displayIssuerName, issuerNamesSchema } from "../shared/issuerNames";
 
 const M = "\u2212";
@@ -29,8 +29,10 @@ assert.equal(o("Puts closed"), "PUTS CLOSED");
 
 assert.equal(awaitingLabel("2026-09-30"), "Awaiting Q3 2026 filing");
 assert.equal(awaitingLabel("2026-12-31"), "Awaiting Q4 2026 filing");
-assert.equal(viewLabel("Changes"), "The Moves");
-assert.equal(viewLabel("Sources"), "The Fine Print");
+assert.equal(viewLabel("Changes"), "Moves");
+assert.equal(viewLabel("Sources"), "About the data");
+assert.equal(moveTag({ kind: "Addition", change: 6421.1, label: "Addition", previous: 12000, current: 783000 } as any).text, "ADDED >+1,000%");
+assert.deepEqual(formatShareChange(12000, 783000), { text: ">+1,000%", detail: "Shares rose from 12,000 to 783,000." });
 assert.equal(viewLabel("Watchlist"), "Watchlist");
 for (const t of [FOOTER_LINE, SNAPSHOT_LINE, LAG_LINE]) assert.ok(!/live|real-time|buy|sell|recommend/i.test(t), t);
 

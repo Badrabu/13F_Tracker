@@ -192,8 +192,9 @@ const sector = (id: string) => both.sectors.find((s) => s.id === id)!;
     assert.ok(ui.includes(id), `missing test id ${id}`);
   }
   assert.equal(ui.includes("live") || ui.includes("real-time") || ui.includes("smart money"), false);
-  assert.ok(MOBILE_MORE.includes("Rotation"));
-  assert.equal(MOBILE_PRIMARY.includes("Rotation" as never), false);
+  assert.ok(MOBILE_PRIMARY.includes("Rotation"), "Sectors is a primary phone tab");
+  assert.equal(MOBILE_MORE.includes("Rotation" as never), false);
+  assert.deepEqual([...MOBILE_PRIMARY], ["Home", "Changes", "Rotation", "Dossiers"]);
   assert.equal(MOBILE_PRIMARY.length, 4, "no extra primary tab");
   const app = fs.readFileSync("client/src/App.tsx", "utf8");
   assert.ok(app.includes('["Rotation", LayoutGrid]'), "desktop rail entry");

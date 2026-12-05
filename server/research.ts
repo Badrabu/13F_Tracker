@@ -52,7 +52,7 @@ type LoadOpts={period?:string;active?:string[];custom?:{id:string;cik:string}[]}
 export function loadSets(visitor?:string,dataDir="data",opts:LoadOpts={}){
  const directory=path.resolve(dataDir);
  const extra:Coverage[]=[],importErrors=new Map<string,string>();
- const skip=new Set(["filing-index.json","issuer-names.json","sec-tickers.json"]);
+ const skip=new Set(["filing-index.json","issuer-names.json","sec-tickers.json","congress.json","commentary.json","meta.json","ticker-map.json"]);
  const sets=fs.readdirSync(directory).filter(n=>n.endsWith(".json")&&!skip.has(n)&&!n.startsWith("sector-")).map(n=>JSON.parse(fs.readFileSync(path.join(directory,n),"utf8")) as FilingSet);
  if(visitor){
   const custom=path.join(scopePath(visitor),"filings");
@@ -237,13 +237,23 @@ export function loadResearch(visitor?:string,dataDir="data",opts:LoadOpts={}):Re
  for(const c of coverage){c.lastImport??=imported.get(c.investorId);const err=importErrors.get(c.investorId);if(err)c.importError=err;}
  const filingCheck = sets.reduce((n, s) => {
    for (const d of s.docs) {
-     if (!d.error && d.reportedCount === d.parsedCount && d.parsedCount > 0) n.match++;
-     else n.mismatch++;
+     const rowOk = !d.error && d.reportedCount === d.parsedCount && d.parsedCount > 0;
+     if (rowOk) { n.match++; n.rowMatch++; }
+     else { n.mismatch++; n.rowMismatch++; }
+     if (d.valueCheck === "match") n.valueMatch++;
+     else if (d.valueCheck === "mismatch") n.valueMismatch++;
+     else n.valueNotReported++;
    }
    return n;
- }, { match: 0, mismatch: 0 });
+ }, { match: 0, mismatch: 0, rowMatch: 0, rowMismatch: 0, valueMatch: 0, valueMismatch: 0, valueNotReported: 0 });
+ const readBaked = <T,>(name: string): T | undefined => {
+   const runtimeFile = path.join(runtime, name);
+   if (fs.existsSync(runtimeFile)) return readJson<T | undefined>(runtimeFile, undefined);
+   const baked = path.join(dataDir, name);
+   return fs.existsSync(baked) ? readJson<T | undefined>(baked, undefined) : undefined;
+ };
  return {observedAt:sets.map(s=>s.observed_at).sort().reverse()[0]||"",period,previousPeriod,periods:periodsAvailable,defaultPeriod,moves,coverage,filingCount,filingCheck,
- congress:readJson<CongressData|undefined>(path.join(runtime,"congress.json"),undefined),
- commentary:readJson<CommentaryData|undefined>(path.join(runtime,"commentary.json"),undefined),
+ congress:readBaked<CongressData>("congress.json"),
+ commentary:readBaked<CommentaryData>("commentary.json"),
  options:optionBooks,readouts:readJson<ReadoutData|undefined>(path.join(runtime,"readouts.json"),undefined)};
 }

@@ -139,6 +139,23 @@ export function seriesTable(caption: string, categoryName: string, series: Serie
 export type HeatCell = { row: string; col: string; value: number };
 /** Five intensity steps (0 = none) per sign, relative to the largest absolute cell. */
 export const heatLevel = (value: number, max: number) => (!max || !value ? 0 : Math.min(4, Math.max(1, Math.ceil((Math.abs(value) / max) * 4))));
+/** Round axis ticks that include zero when the range crosses it. */
+export function niceTicks(min: number, max: number, count = 5): number[] {
+  if (!Number.isFinite(min) || !Number.isFinite(max) || count < 2) return [0];
+  if (min === max) return [min];
+  const span = max - min;
+  const rough = span / (count - 1);
+  const pow = 10 ** Math.floor(Math.log10(Math.abs(rough) || 1));
+  const err = rough / pow;
+  const nice = err >= 7.5 ? 10 : err >= 3.5 ? 5 : err >= 1.5 ? 2 : 1;
+  const step = nice * pow;
+  const start = Math.ceil((min - step * 1e-9) / step) * step;
+  const ticks: number[] = [];
+  for (let v = start; v <= max + step * 1e-6; v += step) ticks.push(Math.abs(v) < step * 1e-6 ? 0 : v);
+  if (min < 0 && max > 0 && !ticks.includes(0)) ticks.push(0);
+  return [...new Set(ticks)].sort((a, b) => a - b);
+}
+
 export function heatTable(caption: string, rows: { key: string; label: string }[], cols: { key: string; label: string }[], cells: HeatCell[]): ChartTable {
   const at = new Map(cells.map((c) => [`${c.row}|${c.col}`, c.value]));
   return { caption, columns: ["Sector", ...cols.map((c) => c.label)], rows: rows.map((r) => [r.label, ...cols.map((c) => (at.has(`${r.key}|${c.key}`) ? signedUsd(at.get(`${r.key}|${c.key}`)!) : "—"))]) };

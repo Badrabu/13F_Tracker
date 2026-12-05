@@ -14,7 +14,7 @@ export function DataHealth({ data }: { data?: ResearchData }) {
       As of {data.period} · Filed {filedText} · Data last checked {data.observedAt.slice(0, 10)} ·{" "}
       {check
         ? `SEC EDGAR filings reconciled: ${check.match} of ${total} match on row count`
-        : "Row-count reconciliation is not in this payload"}
+        : "Row-count reconciliation is not stored with this response"}
       {mismatch && " · Some filings differ from their own row count. See The Fine Print."}
       {" "}
       <span className="data-health-gap">Value totals versus the filing cover page are not stored with these filings.</span>

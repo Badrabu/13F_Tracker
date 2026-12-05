@@ -25,15 +25,15 @@ const mono = await p.evaluate(() => getComputedStyle(document.querySelector(".as
 assert.match(mono, /JetBrains Mono/);
 const focus = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--focus").trim());
 assert.equal(focus, "#E5B84B", focus);
-assert.equal(await p.getByTestId("nav-Congress").innerText(), "Congress Disclosures");
+assert.equal(await p.getByTestId("nav-Congress").innerText(), "Congress");
 await p.screenshot({ path: `${out}/desk-dark-1280.png` });
 
 await p.getByTestId("nav-Congress").click();
 await p.waitForURL((u) => u.hash.startsWith("#/congress"));
-await p.getByRole("heading", { name: "Congress Disclosures" }).waitFor();
+await p.getByRole("heading", { name: "Congress disclosures" }).waitFor();
 await p.screenshot({ path: `${out}/congress-dark-1280.png` });
 await p.getByTestId("nav-Changes").click();
-await p.waitForURL((u) => u.hash.startsWith("#/changes"));
+await p.waitForURL((u) => u.hash.startsWith("#/moves"));
 assert.equal(await p.getByTestId("nav-Changes").getAttribute("aria-current"), "page");
 assert.equal(await p.getByTestId("nav-Congress").getAttribute("aria-current"), null);
 

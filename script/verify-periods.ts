@@ -1,6 +1,6 @@
 // Mixed-period fixture: one filer has reported the newest quarter, another hasn't yet.
 // Checks the default period, the "Awaiting filing" status, the quarter picker list,
-// selecting an older quarter, and the 3-quarter retention window. Usage: npx tsx script/verify-periods.ts
+// selecting an older quarter, and the 8-quarter retention cap. Usage: npx tsx script/verify-periods.ts
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -17,7 +17,8 @@ const set = (id: string, periods: string[]): FilingSet => ({ id, cik: id, name: 
 const sets = [
   set("a", ["2026-06-30", "2026-09-30", "2026-12-31"]),
   set("b", ["2026-03-31", "2026-06-30", "2026-09-30"]),
-  set("c", ["2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"]), // 4 quarters on disk; only 3 used
+  set("c", ["2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"]),
+  set("e", ["2024-09-30", "2024-12-31", "2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"]),
 ];
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fw-periods-"));
 for (const s of sets) fs.writeFileSync(path.join(dir, `${s.id}.json`), JSON.stringify(s));
@@ -34,10 +35,12 @@ assert.match(cov(d, "b").reason, /45 days/);
 assert.equal(d.moves.some((m) => m.investorId === "b" || m.investorId === "c"), false, "filers awaiting a filing must not leak older moves");
 assert.ok(d.moves.every((m) => m.period === "2026-12-31"));
 
-// 2. Picker lists every comparable period, newest first; C's oldest quarter is outside the window
-assert.equal(RETAINED_QUARTERS, 3);
-assert.deepEqual(d.periods, ["2026-12-31", "2026-09-30", "2026-06-30"]);
-assert.ok(!d.periods!.includes("2026-03-31"), "Q1 2026 is only reachable for C via the dropped Q4 2025 filing");
+// 2. Picker lists comparable periods. Eight quarters are kept, so E's oldest filing is outside the window.
+assert.equal(RETAINED_QUARTERS, 8);
+assert.deepEqual(d.periods!.slice(0, 4), ["2026-12-31", "2026-09-30", "2026-06-30", "2026-03-31"]);
+assert.ok(d.periods!.includes("2026-03-31"));
+assert.ok(!d.periods!.includes("2024-09-30"), "the ninth quarter on disk is not kept");
+assert.ok(!d.moves.some((m) => m.previousPeriod === "2024-09-30"));
 
 // 3. Selecting Q3 compares all three filers against Q2
 const q3 = loadResearch(undefined, dir, { period: "2026-09-30" });

@@ -5,24 +5,28 @@ import type { Move } from "./schema";
 export const APP_TAGLINE = "Follow the money. Read the filings.";
 /** Internal view keys stay as before (URLs, tests); these are the names shown. */
 export const VIEW_LABELS: Record<string, string> = {
-  Changes: "The Moves",
-  "Cross-investor": "Crowd Check",
-  Rotation: "Sector map",
-  Options: "The Options Book",
+  Home: "Home",
+  Changes: "Moves",
+  "Cross-investor": "Crowd",
+  Rotation: "Sectors",
+  Options: "Options",
+  Stocks: "Stocks",
+  Dossiers: "Funds",
   Watchlist: "Watchlist",
-  Sources: "The Fine Print",
+  Sources: "About the data",
   Preferences: "Preferences",
+  Congress: "Congress",
 };
 export const viewLabel = (view: string) => VIEW_LABELS[view] || view;
 /** Sidebar labels. The Options page H1 stays "The Options Book". */
-export const NAV_LABELS: Record<string, string> = { ...VIEW_LABELS, Options: "Options Book" };
-export const navLabel = (view: string) => (view === "Congress" ? CONGRESS_NAME : NAV_LABELS[view] || viewLabel(view));
-export const CONGRESS_NAME = "Congress Disclosures";
+export const NAV_LABELS: Record<string, string> = { ...VIEW_LABELS };
+export const navLabel = (view: string) => NAV_LABELS[view] || viewLabel(view);
+export const CONGRESS_NAME = "Congress disclosures";
 export const CONGRESS_SUBTITLE = "Periodic Transaction Reports, filed by members";
-export const SNAPSHOT_LINE = "13F is a quarter-end snapshot of long US equity positions. Funds file up to 45 days after the quarter ends. It is not a trade feed: it shows no shorts, no non-US holdings and no intra-quarter trades.";
+export const SNAPSHOT_LINE = "13F is a quarter-end snapshot of long US-listed stock positions, filed up to 45 days after quarter end. It is not a trade feed.";
 export const LAG_LINE = "Funds file up to 45 days after quarter end.";
-export const PHONE_CAVEAT = "Quarter-end snapshot of long US equity positions. Filed up to 45 days late. Not a trade feed.";
-export const FOOTER_LINE = "Public SEC and congressional disclosure data. Not investment advice. Not affiliated with the SEC.";
+export const PHONE_CAVEAT = "Quarter-end snapshot. Filed up to 45 days later. Not a trade feed.";
+export const FOOTER_LINE = "Public SEC and House disclosure data. Not investment advice. Not affiliated with the SEC.";
 
 const MINUS = "\u2212";
 const quarterName = (p: string) => `Q${Math.ceil(Number(p.slice(5, 7)) / 3)} ${p.slice(0, 4)}`;
@@ -31,17 +35,34 @@ export const awaitingLabel = (period: string) => `Awaiting ${quarterName(period)
 
 export type Tag = { text: string; detail?: string };
 const pctText = (n: number) => `${Math.abs(n).toFixed(1)}%`;
+const sharesText = (n: number) => Math.round(n).toLocaleString("en-US");
+/** Extreme share changes stay readable. The exact from/to counts stay in the detail. */
+export function formatShareChange(prev: number, now: number): { text: string; detail?: string } {
+  if (!prev && now) return { text: "NEW" };
+  if (prev && !now) return { text: "EXITED" };
+  if (!prev) return { text: "NEW" };
+  const pct = ((now - prev) / prev) * 100;
+  const detail = `Shares ${now >= prev ? "rose" : "fell"} from ${sharesText(prev)} to ${sharesText(now)}.`;
+  if (pct > 1000) return { text: ">+1,000%", detail };
+  if (pct < -99) return { text: `${MINUS}99%+`, detail };
+  const body = `${pct > 0 ? "+" : pct < 0 ? MINUS : ""}${Math.abs(pct).toFixed(1)}%`;
+  return { text: body, detail };
+}
 /** Share-move tag: NEW POSITION, ADDED +X%, TRIMMED −X% (cut under 30%), CUT −X%, EXITED, SHARES OUT / CALLS STILL ON. */
-export function moveTag(m: Pick<Move, "kind" | "change" | "label">): Tag {
+export function moveTag(m: Pick<Move, "kind" | "change" | "label"> & { previous?: number; current?: number }): Tag {
   const label = m.label || m.kind;
   const tail = label.match(/\((still [^)]*)\)/)?.[1];
   switch (m.kind) {
     case "New position":
       return { text: "NEW POSITION" };
     case "Addition":
-      return { text: `ADDED +${pctText(m.change ?? 0)}` };
+      return (m.change ?? 0) > 1000
+        ? { text: "ADDED >+1,000%", detail: m.previous != null && m.current != null ? formatShareChange(m.previous, m.current).detail : undefined }
+        : { text: `ADDED +${pctText(m.change ?? 0)}` };
     case "Reduction":
-      return { text: `${label.startsWith("Trim") ? "TRIMMED" : "CUT"} ${MINUS}${pctText(m.change ?? 0)}`, detail: tail };
+      return (m.change ?? 0) < -99
+        ? { text: `CUT ${MINUS}99%+`, detail: tail }
+        : { text: `${label.startsWith("Trim") ? "TRIMMED" : "CUT"} ${MINUS}${pctText(m.change ?? 0)}`, detail: tail };
     case "Full exit":
       if (label === "Shares exited; calls still reported") return { text: "SHARES OUT / CALLS STILL ON", detail: "shares exited; calls still reported" };
       if (label.startsWith("Shares exited; calls increased")) return { text: "SHARES OUT / CALLS UP", detail: "shares exited; calls increased by a comparable amount" };
@@ -66,7 +87,7 @@ const OPTION_TAGS: [RegExp, string][] = [
 /** Deterministic chips. No judgment words. */
 export function outlierChips(m: { weightBefore?: number; weightAfter?: number; change?: number | null }): string[] {
   const chips: string[] = [];
-  if ((m.weightBefore ?? 0) < 0.5 && (m.change ?? 0) > 500) chips.push("From a small base");
+  if ((m.weightBefore ?? 0) < 0.5 && (m.change ?? 0) > 500) chips.push("Small position for this fund, so the percent looks large.");
   if ((m.weightAfter ?? 0) >= 25) chips.push(`Concentrated: ${(m.weightAfter ?? 0).toFixed(1)}% of this fund's share book`);
   return chips;
 }
