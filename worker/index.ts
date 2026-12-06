@@ -4,11 +4,13 @@
 import { DurableObject } from "cloudflare:workers";
 import { workspaceStateSchema, type RefreshState, type WorkspaceState } from "../shared/schema";
 import { cikFromUrl, isBuiltin } from "../shared/follows";
-import { aggregateConstituents, aggregateRotation, historyColumn, rotationIds, type ConstituentRow, type FilerInput, type RotationData } from "../shared/rotation";
+import { rotationIds, type RotationData } from "../shared/rotation";
 import { initialState } from "../shared/seed";
 import { searchFilers, secSearchError } from "../server/secSearch";
 import { FOLLOW_CAP } from "../shared/limits";
-import { overCap, SEARCH_TOO_FAST, SEARCH_TOO_LONG, QUEUED } from "../shared/copy";
+import { overCap, SEARCH_TOO_FAST, SEARCH_TOO_LONG, QUEUED, SCHEDULED, FAIL_LOAD } from "../shared/copy";
+import type { TrackedView } from "../shared/tracked";
+import { buildRotation } from "./rotationRoute";
 
 interface Env {
   ASSETS: Fetcher;
@@ -168,25 +170,13 @@ export default {
             return json(baked, 200, headers);
           }
         }
-        const builtIds = ids.filter((i) => built.filers.includes(i));
-        const outside: FilerInput[] = ids.filter((i) => !built.filers.includes(i)).map((investorId) => ({ investorId, reason: "This Cloudflare copy serves the built-in filings only. Imported filers stay on the Node server." }));
-        const load = async (p: string) => Promise.all(builtIds.map(async (fid) => {
-          const row = await cfJson<FilerInput>(env, request, `/cf/rotation/${fid}/${p}.json`);
-          return row || { investorId: fid, reason: "Not compared for this quarter." };
-        }));
-        const inputs = [...await load(period), ...outside];
-        const comparable = builtIds.length ? built.periods : [];
-        const base = aggregateRotation(scope, period, comparable, inputs, built.sectorNames);
-        const history = (await Promise.all(comparable.map(async (p) => historyColumn(p, p === period ? inputs : await load(p))))).filter((h): h is NonNullable<typeof h> => !!h);
-        let constituents: RotationData["constituents"];
-        if (sector) {
-          const lists = await Promise.all(inputs.filter((i) => i.summary).map(async (i) => {
-            const rows = await cfJson<ConstituentRow[]>(env, request, `/cf/rotation/${i.investorId}/${period}/${sector}.json`);
-            return { investorId: i.investorId, rows: rows || [] };
-          }));
-          constituents = aggregateConstituents(sector, lists);
-        }
-        return json({ ...base, history, constituents }, 200, headers);
+        const page = await buildRotation(ids, built, period, scope, sector, (file) => cfJson(env, request, file));
+        return json(page, 200, headers);
+      }
+      if (request.method === "GET" && url.pathname === "/api/tracked") {
+        const body = await cfJson<{ filers: TrackedView[] }>(env, request, "/cf/tracked.json");
+        headers.set("cache-control", "public, max-age=60");
+        return json(body || { filers: [] }, 200, headers);
       }
       if (request.method === "GET" && url.pathname === "/api/sec-search") {
         const q = url.searchParams.get("q") || "";
@@ -211,6 +201,8 @@ export default {
         const ws = await store.getWorkspace();
         if (only && !ws.investors.some((i) => i.id === only && !i.removed)) return fail(404, "Investor is not on your watchlist", headers);
         const targets = ws.investors.filter((i) => !i.removed && (!only || i.id === only));
+        const trackedBody = await cfJson<{ filers: TrackedView[] }>(env, request, "/cf/tracked.json");
+        const trackedFilers = trackedBody?.filers || [];
         const state: RefreshState = {
           running: false,
           current: "Finished",
@@ -218,8 +210,11 @@ export default {
           completed: targets.length,
           total: targets.length,
           results: targets.map((i) => {
-            if (i.category === "13F" && (isBuiltin(i.id) || built.filers.includes(i.id))) return { id: i.id, status: "Unchanged" as const, message: "Already in the shared starter set; no SEC request needed." };
+            const tracked = trackedFilers.find((t) => t.id === i.id);
+            if (i.category === "13F" && (isBuiltin(i.id) || built.filers.includes(i.id))) return { id: i.id, status: "Unchanged" as const, message: "Loaded. Its filings are already in the site." };
             if (i.category !== "13F") return { id: i.id, status: "Unchanged" as const, message: "This Cloudflare copy serves the built-in 13F filings. Congress and commentary imports stay on the Node server." };
+            if (tracked?.state === "failed" || tracked?.state === "insufficient") return { id: i.id, status: "Error" as const, message: tracked.reason || FAIL_LOAD };
+            if (tracked) return { id: i.id, status: "Unchanged" as const, message: SCHEDULED };
             return { id: i.id, status: "Unchanged" as const, message: QUEUED };
           }),
         };

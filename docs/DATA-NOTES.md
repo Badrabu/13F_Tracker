@@ -43,3 +43,21 @@ Duquesne (`druckenmiller`) and Baupost (`klarman`) report share values whose med
 `.github/workflows/refresh.yml` is the scheduled check. Raw EDGAR text is not committed to `main`. Manifests, when a refresh writes them, live in `data/manifests/`. `data/meta.json` records the check time already stored on the filing files (`observed_at`), not a new SEC request.
 
 The 5 Dec 2026 2:07 PM Pacific run fetched the starter filings and House reports, then exited 1 because commentary returned HTTP 403. The workflow treated that exit as a failed step, so the filings were never committed. Exit 1 now still opens the pull request and keeps last-good files for the sources that failed. Exit 2 (HTTP 403 from a filing fetch, or a stored hash that changed) still stops and does not open a pull request. The 2:08 PM Pacific run was a dry run, which is why Check and Open pull request were skipped.
+
+## Adding funds (tracked funds)
+
+Flow: follow in the app -> Watchlist shows "Pending funds" -> run Actions > Data refresh with add_ciks (or commit data/requests/<name>.json) -> the workflow fetches the last 4 quarters of 13F-HR from SEC -> data PR -> you merge -> Cloudflare redeploys -> the fund shows as Following.
+
+Source: SEC EDGAR only (data.sec.gov submissions + the full submission .txt). Raw files are stored untouched in the raw-archive branch (gzip) and in data/manifests with a sha256; a changed hash stops the run (exit 2).
+
+Checks before a fund is stored: strict schema; tableEntryTotal equals parsed rows; sum of values within 0.5% of the cover total; value unit (dollars or thousands) detected from price per share and from other funds' prices, and rejected if unclear; at least 2 quarters.
+
+Rate: at most 5 requests per second (hard cap 8, SEC allows 10), retries with exponential backoff, Retry-After honoured.
+
+Known gaps: the sector map covers only CUSIPs already in data/sector-cache.json; new funds' CUSIPs show as Unclassified until the SIC lookup is run. Amended filings (13F-HR/A) are kept as separate documents. The Floor is still the 15 starter funds. Commentary source returns HTTP 403 (last-good kept). House data not part of this flow.
+
+One-time load after this change is deployed (do not run it before the fix is on main). Actions → Data refresh → Run workflow on main, with `filers` = tracked, `quarters` = 4, `bootstrap_quarters` = 4, congress and commentary off:
+
+`0001541617,0001777813,0001135730,0001167483,0001387322,0001540358,0001765681,0001747057,0001061165,0001103804,0000934639,0001791786,0000921669,0001345471,0001517137,0001418814,0001998597,0001647251,0001582090,0001535472,0001029160,0001112520,0001549575,0001559706,0001798849,0001569049,0001602189,0001840735,0001537530,0001511881,0001503174,0001423686,0001020066,0001665012,0001263508,0001346824,0001224962,0001166559,0001697233,0001035674,0001762304`
+
+Then merge the data pull request. A later starter refresh with `rederive_totals` on can put the raw files that were not archived on 6 Dec 2026 onto the raw-archive branch.

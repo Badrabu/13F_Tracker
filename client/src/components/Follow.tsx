@@ -1,6 +1,6 @@
 // v1.9 follow UI: Follow button, empty desk, follow-list export/import and the header "Find a filer" search.
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Check, Download, Loader2, Plus, Search, Upload, X } from "lucide-react";
+import { AlertTriangle, CalendarClock, Check, Clock, Download, Loader2, Plus, Search, Upload, X } from "lucide-react";
 import { apiRequest } from "../lib/queryClient";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 import type { Investor, WorkspaceState } from "@shared/schema";
@@ -12,16 +12,17 @@ import {
 const quarterOf = (d: string) => { const [y, m] = d.split("-"); return `Q${Math.ceil(Number(m) / 3)} ${y}`; };
 
 /**
- * Follow / Following / Loading / Failed (retry). Following opens the unfollow confirmation; Failed retries the import.
- * The priority star on watchlist cards is a separate control, so this button uses + and ✓ rather than a star.
+ * Follow / Following / Saving / Queued / Scheduled / Failed.
+ * Queued, Scheduled and Failed open Pending funds. They do not spin and they do not call SEC.
  */
-export function FollowButton({ status, name, onFollow, onUnfollow, onRetry, compact, testId }: {
-  status: FollowStatus; name: string; onFollow: () => void; onUnfollow?: () => void; onRetry?: () => void; compact?: boolean; testId: string;
+export function FollowButton({ status, name, onFollow, onUnfollow, onInfo, compact, testId }: {
+  status: FollowStatus; name: string; onFollow: () => void; onUnfollow?: () => void; onInfo?: () => void; compact?: boolean; testId: string;
 }) {
-  const label = status === "Follow" ? "Follow" : status === "Following" ? "Following" : status === "Loading" ? "Loading" : "Failed · Retry";
+  const label = status === "Follow" ? "Follow" : status === "Following" ? "Following" : status === "Loading" ? "Saving…" : status === "Queued" ? "Queued" : status === "Scheduled" ? "Scheduled" : "Failed";
   const aria =
-    status === "Follow" ? `Follow ${name}` : status === "Following" ? `Following ${name}. Unfollow` : status === "Loading" ? `Loading ${name} from SEC` : `Import failed for ${name}. Retry`;
-  const Icon = status === "Follow" ? Plus : status === "Following" ? Check : status === "Loading" ? Loader2 : AlertTriangle;
+    status === "Follow" ? `Follow ${name}` : status === "Following" ? `Following ${name}. Unfollow` : status === "Loading" ? `Saving ${name}` : status === "Queued" ? `${name} is queued. Open Pending funds.` : status === "Scheduled" ? `${name} is scheduled. Open Pending funds.` : `Could not load ${name}. Open Pending funds.`;
+  const Icon = status === "Follow" ? Plus : status === "Following" ? Check : status === "Loading" ? Loader2 : status === "Queued" ? Clock : status === "Scheduled" ? CalendarClock : AlertTriangle;
+  const info = status === "Queued" || status === "Scheduled" || status === "Failed";
   return (
     <button
       type="button"
@@ -30,8 +31,8 @@ export function FollowButton({ status, name, onFollow, onUnfollow, onRetry, comp
       className={`follow-button ${status.toLowerCase()} ${compact ? "compact" : ""}`}
       aria-label={aria}
       aria-busy={status === "Loading" || undefined}
-      disabled={status === "Loading" || (status === "Following" && !onUnfollow) || (status === "Failed" && !onRetry)}
-      onClick={() => (status === "Follow" ? onFollow() : status === "Following" ? onUnfollow?.() : status === "Failed" ? onRetry?.() : undefined)}
+      disabled={status === "Loading" || (status === "Following" && !onUnfollow)}
+      onClick={() => (status === "Follow" ? onFollow() : status === "Following" ? onUnfollow?.() : info ? onInfo?.() : undefined)}
     >
       <Icon size={15} className={status === "Loading" ? "spin" : ""} aria-hidden="true" />
       {label}
@@ -137,13 +138,13 @@ export function FollowListTools({ state, busy, onApply }: { state: WorkspaceStat
 
 type SecMatch = { cik: string; entity: string; latest13F: { period: string; filed: string; form: string } | null };
 /** Header search: starter names and followed names match locally; SEC EDGAR is searched by fund, manager or CIK. */
-export function FindFiler({ state, statusOf, onFollowId, onFollowCik, onUnfollow, onRetry, onOpen }: {
+export function FindFiler({ state, statusOf, onFollowId, onFollowCik, onUnfollow, onInfo, onOpen }: {
   state: WorkspaceState;
   statusOf: (id: string | undefined, pendingKey?: string) => FollowStatus;
   onFollowId: (id: string) => void;
   onFollowCik: (m: SecMatch) => void;
   onUnfollow: (id: string) => void;
-  onRetry: (id: string) => void;
+  onInfo: () => void;
   onOpen: (id: string) => void;
 }) {
   const [query, setQuery] = useState(""), [open, setOpen] = useState(false);
@@ -210,7 +211,7 @@ export function FindFiler({ state, statusOf, onFollowId, onFollowCik, onUnfollow
                 <small>{i.firm}{cikFromUrl(i.url) && i.category === "13F" ? ` · CIK ${cikFromUrl(i.url)}` : ""}{i.category === "Congress" ? " · Congress disclosures" : i.category === "Commentary" ? " · Commentary" : ""}{following(i.id) ? " · already following" : ""}</small>
               </button>
               <FollowButton compact status={statusOf(following(i.id) ? i.id : undefined, i.id)} name={i.name} testId={`find-follow-${i.id}`}
-                onFollow={() => onFollowId(i.id)} onUnfollow={() => onUnfollow(i.id)} onRetry={() => onRetry(i.id)} />
+                onFollow={() => onFollowId(i.id)} onUnfollow={() => onUnfollow(i.id)} onInfo={onInfo} />
             </div>
           ))}
           {!searching && remote.map((r) => {
@@ -228,7 +229,7 @@ export function FindFiler({ state, statusOf, onFollowId, onFollowCik, onUnfollow
                 </div>
                 {r.latest13F ? (
                   <FollowButton compact status={statusOf(followed ? mine!.id : undefined, `cik:${r.cik}`)} name={niceName(r.entity)} testId={`find-follow-${r.cik}`}
-                    onFollow={() => onFollowCik(r)} onUnfollow={() => mine && onUnfollow(mine.id)} onRetry={() => mine && onRetry(mine.id)} />
+                    onFollow={() => onFollowCik(r)} onUnfollow={() => mine && onUnfollow(mine.id)} onInfo={onInfo} />
                 ) : <span className="find-none">Not a 13F filer</span>}
               </div>
             );

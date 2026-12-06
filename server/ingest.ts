@@ -20,6 +20,8 @@ const allowed=new Set(["www.sec.gov","sec.gov","data.sec.gov","disclosures-clerk
 // Global pacing: each request reserves the next slot 600ms after the previous one, so concurrent imports
 // (up to MAX_CONCURRENT_IMPORTS) never raise the combined SEC request rate.
 let nextSlot=0;
+let gapMs=600; // Express default, about 1.7 requests per second
+export const setRps=(rps:number)=>{gapMs=Math.round(1000/Math.min(8,Math.max(1,rps)));};
 let fetcher:typeof fetch=(...a)=>fetch(...a);
 /** Test hook: replace the network fetch. */
 export const setPublicFetcher=(f:typeof fetch)=>{fetcher=f;};
@@ -27,7 +29,7 @@ export const fetchStats={requests:0,retries:0,bytes:0};
 /** attempts defaults to 2 so the Express import path stays as it was. The refresh CLI asks for 5. */
 export async function getPublic(url:string,opts:{attempts?:number}={}):Promise<Buffer>{
  const attempts=Math.min(8,Math.max(1,opts.attempts??2));
- const slot=Math.max(Date.now(),nextSlot);nextSlot=slot+600;const wait=slot-Date.now();if(wait>0)await new Promise(r=>setTimeout(r,wait));
+ const slot=Math.max(Date.now(),nextSlot);nextSlot=slot+gapMs;const wait=slot-Date.now();if(wait>0)await new Promise(r=>setTimeout(r,wait));
  for(let attempt=0;attempt<attempts;attempt++){
   let target=url;
   for(let hop=0;hop<4;hop++){

@@ -57,6 +57,9 @@ async function buildAll() {
     external: externals,
     logLevel: "info",
   });
+
+  console.log("building cloudflare assets...");
+  await import("./build-cloudflare.ts");
 }
 
 buildAll().catch((err) => {

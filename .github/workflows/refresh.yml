@@ -6,12 +6,18 @@ on:
     - cron: "0 16 14-28 2,5,8,11 *"
   workflow_dispatch:
     inputs:
+      add_ciks:
+        description: "SEC IDs (CIK) of funds to start tracking. Comma, space or newline separated. Empty = normal refresh."
+        default: ""
       filers:
-        description: starter or comma-separated ids
+        description: "starter = every fund file, tracked = only tracked funds, or comma-separated ids"
         default: starter
       quarters:
-        description: "2-8"
-        default: "8"
+        description: "Quarters to refresh for funds already stored (2-8). Scheduled runs use 3."
+        default: "3"
+      bootstrap_quarters:
+        description: "Quarters to fetch for a NEW fund (2-8)"
+        default: "4"
       include_congress:
         type: boolean
         default: true
@@ -44,19 +50,28 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ADD_CIKS: ${{ inputs.add_ciks }}
+      IN_FILERS: ${{ inputs.filers || 'starter' }}
+      IN_QUARTERS: ${{ inputs.quarters || '3' }}
+      IN_BOOT_Q: ${{ inputs.bootstrap_quarters || '4' }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0
-      - name: Raw archive
+      - name: Raw archive (orphan branch raw-archive, pushed with a real remote)
         run: |
-          if git ls-remote --heads origin raw-archive | grep -q raw-archive; then
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin raw-archive >/dev/null 2>&1; then
             git fetch origin raw-archive
             git worktree add .raw-archive raw-archive
           else
             mkdir -p .raw-archive
             git -C .raw-archive init --initial-branch=raw-archive
+            git -C .raw-archive remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           fi
       - uses: actions/setup-node@v4
         with:
@@ -69,7 +84,8 @@ jobs:
       - name: Refresh
         id: refresh
         run: |
-          ARGS=(--filers "${{ inputs.filers || 'starter' }}" --quarters "${{ inputs.quarters || '8' }}" --rps 3 --out-summary refresh-summary.md --archive-dir .raw-archive)
+          ARGS=(--filers "$IN_FILERS" --quarters "$IN_QUARTERS" --bootstrap-quarters "$IN_BOOT_Q" --rps 5 --out-summary refresh-summary.md --archive-dir .raw-archive)
+          if [ -n "${ADD_CIKS// /}" ]; then ARGS+=(--add-ciks "$ADD_CIKS"); fi
           if [ "${{ inputs.include_congress }}" = "false" ]; then ARGS+=(--no-congress); fi
           if [ "${{ inputs.include_commentary }}" = "false" ]; then ARGS+=(--no-commentary); fi
           if [ "${{ inputs.backfill }}" = "true" ]; then ARGS+=(--backfill); fi
@@ -81,11 +97,9 @@ jobs:
           code=$?
           set -e
           echo "exit_code=$code" >> "$GITHUB_OUTPUT"
-          if [ "$code" -eq 0 ]; then
-            exit 0
-          fi
+          if [ "$code" -eq 0 ]; then exit 0; fi
           if [ "$code" -eq 1 ]; then
-            echo "Some sources failed. Last-good files for those sources were kept. Filings that did update will still be committed."
+            echo "Some sources or funds failed. Last-good files were kept. Everything that did update is still committed."
             exit 0
           fi
           echo "Stopped. Exit $code leaves the last-good files in place and does not open a pull request."
@@ -93,31 +107,32 @@ jobs:
       - name: Check
         if: ${{ inputs.dry_run != true }}
         run: npm run check && npm run build && npm run verify
-      - name: Open pull request
+      - name: Archive raw files, then open the data pull request
         if: ${{ inputs.dry_run != true }}
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet && git diff --cached --quiet; then
+          set -euo pipefail
+          git add -A data
+          if git diff --cached --quiet; then
             echo "No new filings. Checked $(date -u +%Y-%m-%dT%H:%MZ)." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          BRANCH="data/refresh-$(date -u +%Y%m%d)"
+          # 1. Raw files first. If this push fails the run fails and no data PR points at unarchived inputs.
+          if [ -d .raw-archive/.git ] || [ -f .raw-archive/.git ]; then
+            git -C .raw-archive add -A
+            if ! git -C .raw-archive diff --cached --quiet; then
+              git -C .raw-archive -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "raw: $(date -u +%Y-%m-%d) run ${GITHUB_RUN_ID}"
+              git -C .raw-archive push origin raw-archive
+            fi
+          fi
+          # 2. Data branch with a unique name, so a second run on the same day cannot be rejected.
+          BRANCH="data/refresh-$(date -u +%Y%m%d-%H%M)-${GITHUB_RUN_ID}"
           git checkout -B "$BRANCH"
-          git add data
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "data: refresh $(date -u +%Y-%m-%d)"
           git push origin "$BRANCH"
-          if [ -d .raw-archive/.git ]; then
-            git -C .raw-archive add -A
-            git -C .raw-archive -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "raw: $(date -u +%Y-%m-%d)" || true
-            git -C .raw-archive push origin raw-archive || true
-          fi
           gh pr create --base main --head "$BRANCH" --title "data: refresh $(date -u +%Y-%m-%d)" --body-file refresh-summary.md || gh pr comment "$BRANCH" --body-file refresh-summary.md || true
           gh workflow run ci.yml --ref "$BRANCH" || true
           cat refresh-summary.md >> "$GITHUB_STEP_SUMMARY"
       - name: Failure issue
         if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh issue create --title "Data refresh failed" --body "The scheduled refresh failed. Last-good files were kept. See the workflow run." || gh issue comment $(gh issue list --search "Data refresh failed" --state open --json number --jq '.[0].number') --body "Refresh failed again. See the latest run."
+          gh issue create --title "Data refresh failed" --body "The refresh failed. Last-good files were kept. See the workflow run." || gh issue comment "$(gh issue list --search 'Data refresh failed' --state open --json number --jq '.[0].number')" --body "Refresh failed again. See the latest run."

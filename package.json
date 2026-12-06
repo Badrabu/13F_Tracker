@@ -12,12 +12,13 @@
     "check": "tsc",
     "test": "tsx --test test/*.test.ts",
     "db:push": "drizzle-kit push",
-    "verify": "tsx script/verify-labels.ts && tsx script/verify-research.ts && tsx script/verify-delta.ts && tsx script/verify-sectors.ts && tsx script/verify-periods.ts && tsx script/verify-units.ts && tsx script/verify-auth.ts && tsx script/verify-routes.ts && tsx script/verify-follow.ts && tsx script/verify-desk.ts && tsx script/verify-names.ts && tsx script/verify-contrast.ts && tsx script/verify-charts.ts && tsx script/verify-rotation.ts && tsx script/verify-dossier.ts && tsx script/verify-namecheck.ts && tsx script/verify-tape.ts && tsx script/verify-reconcile.ts && tsx script/verify-templates.ts && tsx script/verify-filings.ts && tsx script/verify-home.ts && tsx script/verify-stored-data.ts && tsx script/verify-idempotent.ts && tsx script/verify-schedule.ts && tsx script/verify-congress-baked.ts && tsx script/verify-redesign.ts && tsx script/check-budgets.ts",
+    "verify": "tsx script/verify-labels.ts && tsx script/verify-research.ts && tsx script/verify-delta.ts && tsx script/verify-sectors.ts && tsx script/verify-periods.ts && tsx script/verify-units.ts && tsx script/verify-auth.ts && tsx script/verify-routes.ts && tsx script/verify-follow.ts && tsx script/verify-desk.ts && tsx script/verify-names.ts && tsx script/verify-contrast.ts && tsx script/verify-charts.ts && tsx script/verify-rotation.ts && tsx script/verify-dossier.ts && tsx script/verify-namecheck.ts && tsx script/verify-tape.ts && tsx script/verify-reconcile.ts && tsx script/verify-templates.ts && tsx script/verify-filings.ts && tsx script/verify-home.ts && tsx script/verify-stored-data.ts && tsx script/verify-idempotent.ts && tsx script/verify-schedule.ts && tsx script/verify-congress-baked.ts && tsx script/verify-redesign.ts && tsx script/verify-tracked.ts && tsx script/check-budgets.ts",
     "verify:cloud": "tsx script/verify-fixes.ts && tsx script/verify-durable.ts",
     "qa:browser": "node script/qa-item2.mjs && node script/qa-item3.mjs && node script/qa-item4.mjs && node script/qa-item7.mjs",
     "qa:desk": "node script/qa-item9.mjs",
     "qa:pages": "node script/qa-item12.mjs && node script/qa-item13.mjs && node script/qa-item14.mjs && node script/qa-item15.mjs && node script/qa-item16.mjs",
     "qa:smoke": "node script/qa-smoke.mjs",
+    "qa:pending": "node script/qa-pending.mjs",
     "sectors:lookup": "tsx script/build-sectors.ts"
   },
   "dependencies": {

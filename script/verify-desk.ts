@@ -2,7 +2,8 @@
 // Usage: npx tsx script/verify-desk.ts
 import assert from "node:assert/strict";
 import { initialState, initialInvestors } from "../shared/seed";
-import type { Coverage, RefreshState, WorkspaceState } from "../shared/schema";
+import type { Coverage, WorkspaceState } from "../shared/schema";
+import type { TrackedView } from "../shared/tracked";
 import { workspaceStateSchema } from "../shared/schema";
 import {
   buildFollowExport, cikFromUrl, floorInvestors, followCik, followId, followStatus, isStale13F, mergeFollowImport, niceName,
@@ -11,8 +12,8 @@ import {
 
 const clone = (s: WorkspaceState): WorkspaceState => JSON.parse(JSON.stringify(s));
 const base = clone(initialState);
-const idle: RefreshState = { running: false, current: "", completed: 0, total: 0, results: [] };
 const cov = (investorId: string, status: Coverage["status"]): Coverage => ({ investorId, status, reason: "", filings: [] });
+const trackedOf = (state: TrackedView["state"], reason = ""): TrackedView => ({ id: "cik-0001549575", cik: "0001549575", name: "Dalal Street", state, reason });
 
 // 1. Button states
 const buffett = base.investors.find((i) => i.id === "buffett")!;
@@ -22,9 +23,11 @@ assert.equal(followStatus(buffett, { coverage: cov("buffett", "Compared") }), "F
 assert.equal(followStatus({ ...buffett, paused: true }, { coverage: cov("buffett", "Compared") }), "Following", "paused still follows");
 assert.equal(followStatus(buffett, { pending: true, coverage: cov("buffett", "Compared") }), "Loading", "save in flight");
 const custom = { ...buffett, id: "custom-1", url: "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=1549575&type=13F-HR" };
-assert.equal(followStatus(custom, { refresh: { ...idle, running: true } }), "Loading", "no data yet, import running");
-assert.equal(followStatus(custom, { refresh: idle }), "Loading", "no data yet, import queued");
-assert.equal(followStatus(custom, { refresh: { ...idle, results: [{ id: "custom-1", status: "Error", message: "x" }] } }), "Failed");
+assert.equal(followStatus(custom), "Queued", "no data and not tracked is queued, never loading");
+assert.equal(followStatus(custom, { tracked: trackedOf("failed", "unit") }), "Failed");
+assert.equal(followStatus(custom, { tracked: trackedOf("insufficient", "one quarter") }), "Failed");
+assert.equal(followStatus(custom, { tracked: trackedOf("ready") }), "Following");
+assert.equal(followStatus(custom, { tracked: trackedOf("scheduled") }), "Scheduled");
 assert.equal(followStatus(custom, { coverage: cov("custom-1", "Import failed") }), "Failed");
 assert.equal(followStatus(custom, { coverage: cov("custom-1", "Cold") }), "Following", "cold is shown on Sources, still followed");
 const pelosi = base.investors.find((i) => i.id === "pelosi")!;

@@ -8,13 +8,17 @@ import crypto from "node:crypto";
 import type { FilingDoc, FilingSet } from "@shared/schema";
 import { validateStoredFilingSet } from "@shared/filingSchema";
 import { mergeObserved } from "@shared/refreshMerge";
-import { fetchStats, getPublic, importCommentary, importCongress, parseFiling, readJson, writeJson } from "../server/ingest";
+import { fetchStats, getPublic, importCommentary, importCongress, parseFiling, readJson, setRps, writeJson } from "../server/ingest";
 import { RETAINED_QUARTERS } from "../server/config";
+import { decideUnit, peerUnit, selfUnit } from "../shared/valueUnit";
+import { filersFile, mergeTracked, parseCikList, readRequests, readStatus, readTracked, statusFile, writeIfChanged } from "../server/tracked";
+import type { TrackedEntry } from "../shared/tracked";
 
 type Flags = {
   dryRun: boolean; filers: string; quarters: number; congress: boolean; commentary: boolean;
   backfill: boolean; force: boolean; fromArchive: boolean; rederive: boolean;
   outSummary: string; rps: number; archiveDir: string;
+  addCiks: string; requestsDir: string; bootstrapQuarters: number;
 };
 
 function flags(argv: string[]): Flags {
@@ -37,6 +41,9 @@ function flags(argv: string[]): Flags {
     outSummary: get("--out-summary") || "",
     rps: Math.min(8, Math.max(1, Number(get("--rps") || 3))),
     archiveDir: get("--archive-dir") || "",
+    addCiks: get("--add-ciks") || process.env.ADD_CIKS || "",
+    requestsDir: get("--requests-dir") || "data/requests",
+    bootstrapQuarters: Math.min(8, Math.max(2, Number(get("--bootstrap-quarters") || 4))),
   };
 }
 
@@ -48,8 +55,15 @@ export function starterFiles(dir = "data"): string[] {
   });
 }
 
-export function localPlan(dir = "data"): string {
+export function localPlan(dir = "data", opts: { addCiks?: string; requestsDir?: string } = {}): string {
   const lines = ["History depth (original 13F quarters on file). Eight quarter-pairs need 9 quarters.", "Dry run: no network requests and no files written."];
+  try {
+    const tracked = mergeTracked([...parseCikList(opts.addCiks || ""), ...readRequests(opts.requestsDir || "data/requests")], "dry-run");
+    const missing = tracked.filers.filter((t) => !fs.existsSync(path.join(dir, `${t.id}.json`)));
+    lines.push(`Would bootstrap ${missing.length} tracked funds: ${missing.map((t) => t.id).join(", ") || "none"}`);
+  } catch (e) {
+    lines.push(`Would bootstrap 0 tracked funds: ${(e as Error).message}`);
+  }
   for (const file of starterFiles(dir).sort()) {
     const set = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")) as FilingSet;
     const periods = [...new Set(set.docs.filter((d) => !d.amendmentType).map((d) => d.period))].sort();
@@ -100,7 +114,7 @@ async function fetchDoc(cik: string, doc: { accession: string; period: string; f
   return parsed;
 }
 
-async function refreshOne(file: string, opts: Flags, now: string): Promise<{ id: string; status: string; message: string }> {
+export async function refreshOne(file: string, opts: Flags, now: string): Promise<{ id: string; status: string; message: string }> {
   const previous = readJson<FilingSet | null>(file, null);
   if (!previous) return { id: file, status: "Error", message: "No last-good file" };
   const check = validateStoredFilingSet(previous);
@@ -140,6 +154,110 @@ async function refreshOne(file: string, opts: Flags, now: string): Promise<{ id:
   return { id: previous.id, status: before === after ? "Unchanged" : "Updated", message: `${docs.length} documents` };
 }
 
+type Result = { id: string; status: string; message: string; kind?: "bootstrap" };
+const statusNotes = new Map<string, { state: "ready" | "failed" | "insufficient"; reason: string; quarters: number; unit: "dollars" | "thousands" | "unverified" | "n/a" }>();
+const pick13F = (r: { accessionNumber?: string[]; form: string[]; reportDate: string[]; filingDate: string[] }) => (r.accessionNumber || []).map((a: string, i: number) => ({ accession: a, form: r.form[i] || "", period: r.reportDate[i] || "", filed: r.filingDate[i] || "" }))
+  .filter((d: { form: string; period: string }) => ["13F-HR", "13F-HR/A"].includes(d.form) && /^\d{4}-\d{2}-\d{2}$/.test(d.period));
+const periodsOf = (e: { form: string; period: string }[]) => [...new Set(e.filter((d) => d.form === "13F-HR").map((d) => d.period))].sort().reverse();
+
+const peerCache = new Map<string, Map<string, number>>();
+/** Median dollar price per CUSIP for one quarter across every fund already stored. */
+function peerPrices(period: string): Map<string, number> {
+  const hit = peerCache.get(period);
+  if (hit) return hit;
+  const samples = new Map<string, number[]>();
+  for (const f of starterFiles()) {
+    const set = JSON.parse(fs.readFileSync(path.join("data", f), "utf8")) as FilingSet;
+    for (const d of set.docs) {
+      if (d.period !== period || d.amendmentType) continue;
+      for (const r of d.rows) {
+        if (r.option || r.unit !== "SH" || !(r.shares > 0) || !(r.value > 0)) continue;
+        const a = samples.get(r.cusip) || [];
+        a.push((r.value * (d.valueScale ?? 1)) / r.shares);
+        samples.set(r.cusip, a);
+      }
+    }
+  }
+  const out = new Map<string, number>();
+  for (const [c, a] of samples) { a.sort((x, y) => x - y); out.set(c, a[Math.floor(a.length / 2)]!); }
+  peerCache.set(period, out);
+  return out;
+}
+
+/** Build data/<id>.json for a tracked fund that has no file. Every failure is recorded and nothing partial is written. */
+export async function bootstrapOne(t: TrackedEntry, opts: Flags, now: string): Promise<Result> {
+  const cik = String(Number(t.cik));
+  const stop = (state: "failed" | "insufficient", reason: string): Result => {
+    statusNotes.set(t.cik, { state, reason, quarters: 0, unit: "n/a" });
+    return { id: t.id, status: "Error", kind: "bootstrap", message: reason };
+  };
+  try {
+    const sub = JSON.parse((await getPublic(`https://data.sec.gov/submissions/CIK${t.cik}.json`, { attempts: 5 })).toString());
+    if (!sub.filings?.recent) return stop("failed", "SEC returned an incomplete filer record.");
+    const entries = pick13F(sub.filings.recent);
+    for (const f of (sub.filings.files || []).slice(0, 3)) {
+      if (periodsOf(entries).length >= opts.bootstrapQuarters) break;
+      if (!/^[\w-]+\.json$/.test(f.name)) continue;
+      entries.push(...pick13F(JSON.parse((await getPublic(`https://data.sec.gov/submissions/${f.name}`, { attempts: 5 })).toString())));
+    }
+    const periods = periodsOf(entries).slice(0, opts.bootstrapQuarters);
+    if (periods.length < 2) return stop("insufficient", `SEC lists ${periods.length} quarter(s) of 13F-HR for this filer. Two are needed to compare, so nothing was stored.`);
+    const selected = entries
+      .filter((d: { period: string }) => periods.includes(d.period))
+      .sort((a: { filed: string; accession: string }, b: { filed: string; accession: string }) => a.filed.localeCompare(b.filed) || a.accession.localeCompare(b.accession));
+    const docs: FilingDoc[] = [];
+    for (const d of selected) docs.push(await fetchDoc(cik, d, opts));
+    for (const doc of docs) {
+      const unit = decideUnit(selfUnit(doc.rows), peerUnit(doc.rows, peerPrices(doc.period)).unit);
+      if (unit === "unverified") return stop("failed", `The value unit of filing ${doc.accession} could not be verified, so nothing was stored.`);
+      doc.valueScale = unit === "thousands" ? 1000 : 1;
+      const p = doc.parsedValue, reported = doc.reportedValueTotal;
+      if (p && reported !== undefined && reported > 0) {
+        const sum = p.shares + p.options + p.other;
+        if (Math.abs(sum - reported) / reported > 0.005) return stop("failed", `Filing ${doc.accession}: rows add up to ${sum} but the cover says ${reported} (more than 0.5% apart). Nothing was stored.`);
+      }
+    }
+    const set = mergeObserved(null, { id: t.id, cik, name: sub.name || t.name, observed_at: now, docs }, now);
+    const valid = validateStoredFilingSet(set);
+    if (!valid.ok) return stop("failed", `Schema rejected the filing set: ${valid.reason}`);
+    const bytes = Buffer.byteLength(JSON.stringify(set));
+    if (bytes > 90 * 1024 * 1024) return stop("failed", `The file would be ${bytes} bytes, over the 90 MB limit.`);
+    writeJson(path.join("data", `${t.id}.json`), set);
+    const unit = docs.every((d) => d.valueScale === 1000) ? "thousands" : "dollars";
+    statusNotes.set(t.cik, { state: "ready", reason: "", quarters: periods.length, unit });
+    return { id: t.id, status: "Updated", kind: "bootstrap", message: `Added ${sub.name}: ${periods.length} quarters, ${docs.length} filings, unit ${unit}` };
+  } catch (e) {
+    const err = e as Error & { code?: number };
+    if (err.code === 2) throw err;
+    return stop("failed", `Could not load this filer from SEC: ${err.message}`);
+  }
+}
+
+/** Rewrites data/tracked/status.json and the SEC names in data/tracked/filers.json. Only changed bytes are written. */
+export function writeTrackedState(tracked: { filers: TrackedEntry[] }) {
+  const prev = new Map(readStatus().filers.map((s) => [s.cik, s]));
+  const day = new Date().toISOString().slice(0, 10);
+  const filers = tracked.filers.flatMap((t) => {
+    const file = path.join("data", `${t.id}.json`);
+    const set = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, "utf8")) as FilingSet) : null;
+    const note = statusNotes.get(t.cik);
+    if (!set && !note) return prev.has(t.cik) ? [prev.get(t.cik)!] : [];
+    const next = set && (!note || note.state === "ready")
+      ? { state: "ready" as const, reason: "", quarters: new Set(set.docs.filter((d) => !d.amendmentType).map((d) => d.period)).size, unit: set.docs.every((d) => d.valueScale === 1000) ? "thousands" as const : "dollars" as const }
+      : { state: note!.state, reason: note!.reason, quarters: note!.quarters, unit: note!.unit };
+    const old = prev.get(t.cik);
+    const same = !!old && old.state === next.state && old.reason === next.reason && old.quarters === next.quarters && old.unit === next.unit;
+    return [{ cik: t.cik, ...next, since: same ? old!.since : day }];
+  });
+  writeIfChanged(statusFile(), { schemaVersion: 1, filers });
+  const names = tracked.filers.map((t) => {
+    const f = path.join("data", `${t.id}.json`);
+    const n = fs.existsSync(f) ? (JSON.parse(fs.readFileSync(f, "utf8")) as FilingSet).name : t.name;
+    return { ...t, name: (n || t.name).slice(0, 130) };
+  });
+  writeIfChanged(filersFile(), { schemaVersion: 1, filers: names });
+}
+
 export function writeMeta(dir = "data"): void {
   const quarters: Record<string, number> = {};
   let latestFiled = "";
@@ -163,13 +281,14 @@ export function writeMeta(dir = "data"): void {
   writeJson(path.join(dir, "meta.json"), meta);
 }
 
-function summary(results: { id: string; status: string; message: string }[]): string {
+function summary(results: Result[]): string {
   const line = (title: string, rows: string[]) => [`## ${title}`, ...(rows.length ? rows : ["None"]), ""].join("\n");
   return [
     line("New filings", results.filter((r) => r.status === "Updated").map((r) => `- ${r.id}: ${r.message}`)),
     line("Updated filers", results.filter((r) => r.status === "Updated").map((r) => `- ${r.id}`)),
     line("Unchanged", results.filter((r) => r.status === "Unchanged").map((r) => `- ${r.id}`)),
     line("Errors (last-good kept)", results.filter((r) => r.status === "Error").map((r) => `- ${r.id}: ${r.message}`)),
+    line("New funds (bootstrap)", results.filter((r) => r.kind === "bootstrap").map((r) => `- ${r.id}: ${r.status === "Error" ? "NOT LOADED. " : ""}${r.message}`)),
     line("Row-count check", ["See data/meta.json"]),
     line("Cover-total check", ["Cover total not stored for filings that have not been re-derived."]),
     line("Hash check", ["A stored sha256 that does not match the fetched bytes stops the run."]),
@@ -184,7 +303,7 @@ function summary(results: { id: string; status: string; message: string }[]): st
 async function main() {
   const opts = flags(process.argv.slice(2));
   if (process.argv.includes("--dry-run")) {
-    const text = localPlan();
+    const text = localPlan("data", opts);
     console.log(text);
     if (opts.outSummary) fs.writeFileSync(opts.outSummary, text);
     process.exit(0);
@@ -195,8 +314,17 @@ async function main() {
     process.exit(0);
   }
   const now = new Date().toISOString();
-  const files = starterFiles().filter((f) => opts.filers === "starter" || opts.filers.split(",").includes(f.replace(/\.json$/, "")));
-  const results: { id: string; status: string; message: string }[] = [];
+  setRps(opts.rps);
+  let tracked = readTracked();
+  try {
+    tracked = mergeTracked([...parseCikList(opts.addCiks), ...readRequests(opts.requestsDir)], `refresh-${new Date().toISOString().slice(0, 10)}`);
+    writeIfChanged(filersFile(), tracked);
+  } catch (e) { console.error((e as Error).message); process.exit(2); }
+  const trackedIds = new Set(tracked.filers.map((t) => t.id));
+  const wanted = (id: string) => ["starter", "all"].includes(opts.filers) || (opts.filers === "tracked" ? trackedIds.has(id) : opts.filers.split(",").includes(id));
+  const files = starterFiles().filter((f) => wanted(f.replace(/\.json$/, "")));
+  const missing = tracked.filers.filter((t) => wanted(t.id) && !fs.existsSync(path.join("data", `${t.id}.json`)));
+  const results: Result[] = [];
   let code = 0;
   for (const file of files) {
     try { results.push(await refreshOne(path.join("data", file), opts, now)); }
@@ -210,6 +338,12 @@ async function main() {
       code = 1;
     }
   }
+  for (const t of missing) {
+    try { results.push(await bootstrapOne(t, opts, now)); }
+    catch (e) { console.error((e as Error).message); process.exit(2); }
+    if (results[results.length - 1]!.status === "Error") code = 1;
+  }
+  writeTrackedState(tracked);
   if (opts.congress) {
     try {
       const congress = await importCongress();

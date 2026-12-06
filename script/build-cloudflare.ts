@@ -13,6 +13,7 @@ import { sectors } from "../server/sectors";
 import { aggregateConstituents, aggregateRotation, historyColumn } from "../shared/rotation";
 import { buildHome } from "../server/home";
 import { floorInvestors } from "../shared/follows";
+import { readStatus, readTracked } from "../server/tracked";
 
 const outDir = path.resolve("dist/public/cf");
 type Book = NonNullable<Prepared["books"]>[number];
@@ -103,6 +104,13 @@ const { periodsAvailable, defaultPeriod } = selectPeriod(prepared);
 assert.ok(defaultPeriod && periodsAvailable.includes(defaultPeriod), "built-in filings need a comparison period");
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
+const statusByCik = new Map(readStatus().filers.map((s) => [s.cik, s]));
+const trackedView = readTracked().filers.map((t) => {
+  const s = statusByCik.get(t.cik);
+  const ready = prepared.some((p) => p.s.id === t.id);
+  return { id: t.id, cik: t.cik, name: t.name, state: s?.state === "failed" || s?.state === "insufficient" ? s.state : ready ? "ready" : "scheduled", reason: s?.reason || "" };
+});
+fs.writeFileSync(path.join(outDir, "tracked.json"), JSON.stringify({ filers: trackedView }));
 
 const sample = ["594918104", ...[...nameIndex(prepared, defaultPeriod).keys()].filter((_, i) => i % 400 === 0)].slice(0, 24);
 
@@ -156,6 +164,19 @@ for (const x of prepared) {
     fs.writeFileSync(path.join(dir, `${period}.json`), JSON.stringify(input));
     for (const [sector, list] of Object.entries(rows || {})) fs.writeFileSync(path.join(dir, period, `${sector}.json`), JSON.stringify(list));
   }
+}
+for (const period of periodsAvailable) {
+  const inputs = prepared.map((x) => { const { rows: _rows, ...input } = filerInput(x, period, ctx); return input; });
+  fs.writeFileSync(path.join(outDir, `rotation-inputs-${period}.json`), JSON.stringify(inputs));
+  const bySector = new Map<string, { investorId: string; rows: unknown[] }[]>();
+  for (const x of prepared) {
+    for (const [sector, list] of Object.entries(filerInput(x, period, ctx).rows || {})) {
+      const a = bySector.get(sector) || [];
+      a.push({ investorId: x.s.id, rows: list });
+      bySector.set(sector, a);
+    }
+  }
+  for (const [sector, lists] of bySector) fs.writeFileSync(path.join(outDir, `rotation-sector-${period}-${sector}.json`), JSON.stringify(lists));
 }
 const readInput = (id: string, period: string) => {
   const file = path.join(outDir, "rotation", id, `${period}.json`);
