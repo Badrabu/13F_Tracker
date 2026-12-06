@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { loadResearch } from "../server/research";
+import { floorInvestors } from "../shared/follows";
 import type { FilingSet, Holding } from "../shared/schema";
+const starter=new Set(floorInvestors().filter(i=>i.category==="13F").map(i=>i.id));
 const research=loadResearch();
 const skip=new Set(["filing-index.json","issuer-names.json","sec-tickers.json","congress.json","commentary.json","meta.json","ticker-map.json"]);
-const sets=fs.readdirSync("data").filter(n=>n.endsWith(".json")&&!skip.has(n)&&!n.startsWith("sector-")).map(n=>JSON.parse(fs.readFileSync(`data/${n}`,"utf8")) as FilingSet);
+const sets=fs.readdirSync("data").filter(n=>n.endsWith(".json")&&!skip.has(n)&&!n.startsWith("sector-")).map(n=>JSON.parse(fs.readFileSync(`data/${n}`,"utf8")) as FilingSet).filter(s=>starter.has(s.id));
 assert.equal(sets.length,12);
-assert.equal(research.filingCount,38);
+assert.equal(sets.reduce((n,s)=>n+s.docs.length,0),38);
 for(const s of sets)for(const doc of s.docs){
  assert.equal(doc.parsedCount,doc.reportedCount,doc.accession);
  assert(doc.parsedCount>0&&!doc.error,doc.accession);

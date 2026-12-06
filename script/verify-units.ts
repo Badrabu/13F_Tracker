@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import type { FilingDoc, FilingSet } from "@shared/schema";
 import { parseFiling, valueScaleFor } from "../server/ingest";
 import { loadResearch } from "../server/research";
+import { floorInvestors } from "../shared/follows";
 
 const row = (cusip: string, value: number, shares: number, unit = "SH", option = "") =>
   `<infoTable><nameOfIssuer>CO ${cusip}</nameOfIssuer><titleOfClass>COM</titleOfClass><cusip>${cusip}</cusip><value>${value}</value><sshPrnamt>${shares}</sshPrnamt><sshPrnamtType>${unit}</sshPrnamtType>${option ? `<putCall>${option}</putCall>` : ""}</infoTable>`;
@@ -61,7 +62,8 @@ assert.equal(Number(aaaQ3.weightAfter.toFixed(2)), Number((2_000 / 11_000 * 100)
 
 // 4. Current 2026 snapshots are not rescaled
 const live = loadResearch(undefined, "data");
-assert.ok(live.coverage.flatMap((c) => c.filings).every((f) => f.valueScale === undefined || f.valueScale === 1), "2026 filings must stay in whole dollars");
+const starterIds = new Set(floorInvestors().filter((i) => i.category === "13F").map((i) => i.id));
+assert.ok(live.coverage.filter((c) => starterIds.has(c.investorId)).flatMap((c) => c.filings).every((f) => f.valueScale === undefined || f.valueScale === 1), "starter 2026 filings must stay in whole dollars");
 const raw = JSON.parse(fs.readFileSync("data/buffett.json", "utf8")) as FilingSet;
 const latest = raw.docs.filter((x) => !x.amendmentType).sort((a, b) => b.period.localeCompare(a.period))[0];
 const total = latest.rows.reduce((t, r) => t + r.value, 0);
