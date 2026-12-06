@@ -94,7 +94,6 @@ import type {
   NameCheckData,
 } from "@shared/schema";
 import {
-  SourceRefresh,
   ImportButton,
   BackupControls,
   CongressFeed,
@@ -116,14 +115,6 @@ import { ThemeToggle } from "./components/ThemeToggle";
 import { hotTape } from "@shared/tape";
 
 const num = (n: number) => n.toLocaleString("en-US");
-/** Quarter-end date for the comparison, plus the filed date when every filing for that quarter shares one. */
-function asOfChip(data: ResearchData): string {
-  const dates = [...new Set(data.coverage.flatMap((c) => c.filings.filter((f) => f.period === data.period).map((f) => f.filed)))].filter(Boolean).sort();
-  const asOf = `As of ${data.period}`;
-  if (dates.length === 1) return `${asOf} · Filed ${dates[0]}`;
-  if (dates.length > 1) return `${asOf} · Latest filing ${dates[dates.length - 1]}`;
-  return asOf;
-}
 const pct = (n: number) => `${n.toFixed(2)}%`;
 const quarter = (s: string) =>
   `Q${Math.ceil(Number(s.slice(5, 7)) / 3)} ${s.slice(0, 4)}`;
@@ -138,10 +129,13 @@ const initials = (s: string) =>
     .join("");
 const tone = (m: Move) =>
   ["Addition", "New position"].includes(m.kind) ? "up" : "down";
-const changeLabel = (m: Move) =>
-  m.change === null
-    ? "NEW"
-    : `${m.change > 0 ? "+" : ""}${m.change.toFixed(1)}%`;
+const changeLabel = (m: Move) => {
+  if (m.change == null || m.kind === "New position" || !m.previous) return "new";
+  if (m.previous > 0 && m.previous < 1_000 && Math.abs(m.change) > 999) return "from a small base";
+  if (m.change > 999) return ">+999%";
+  if (m.change < -99) return "−99%+";
+  return `${m.change > 0 ? "+" : m.change < 0 ? "−" : ""}${Math.abs(m.change).toFixed(1)}%`;
+};
 const prevQuarter = (p: string) => {
   const y = Number(p.slice(0, 4)), q = Math.ceil(Number(p.slice(5, 7)) / 3);
   return q === 1 ? `${y - 1}-12-31` : `${y}-${["03-31", "06-30", "09-30"][q - 2]}`;
@@ -728,6 +722,10 @@ function Dashboard() {
           </div>
           ))}
         </nav>}
+        <div className="sidebar-foot">
+          <button type="button" className="link-button" onClick={() => navigate("Preferences")}>Preferences</button>
+          <span className="private-label"><ShieldCheck size={14} /> Private preview</span>
+        </div>
       </aside>
       {mobileNav && <MobileNav current={view === "Congress" || (view === "Changes" && category === "Congress") ? "Congress" : view === "Dossier" ? "Dossiers" : view === "Name Check" || view === "Stocks" ? "Stocks" : view}
         onGo={key => {
@@ -743,10 +741,6 @@ function Dashboard() {
         }} />}
       <div className="workspace">
         <header className="topbar">
-          <div className="breadcrumb">
-            Research <ChevronRight size={14} />
-            <strong>{view === "Changes" && category === "Congress" ? CONGRESS_NAME : view === "Compare" ? "Compare" : view === "Dossier" ? "Dossier" : view === "Name Check" ? "Name Check" : viewLabel(view)}</strong>
-          </div>
           <FindFiler
             state={state}
             statusOf={statusOf}
@@ -757,17 +751,9 @@ function Dashboard() {
             onOpen={openFiler}
           />
           <div className="top-meta">
-            <span className="as-of-chip" data-testid="as-of-chip">{asOfChip(data)}</span>
-            <span className="tiny-divider" />
             <StatusPill period={data.period} filed={data.coverage.flatMap((c) => c.filings.map((f) => f.filed)).sort().at(-1)} checkedAt={data.observedAt} check={data.filingCheck} fundCount={floor.filter((i) => i.category === "13F").length} />
             <DetailToggle />
             <ThemeToggle />
-            <button type="button" className="theme-toggle" aria-label="Preferences" onClick={() => navigate("Preferences")}>Preferences</button>
-            <span className="tiny-divider" />
-            <span className="private-label">
-              <ShieldCheck size={15} />
-              Private preview
-            </span>
           </div>
         </header>
         <main id="main" tabIndex={-1}>
@@ -888,7 +874,6 @@ function Dashboard() {
             ) : null}
             </div>
           </div>
-          {!["Home", "Dossiers", "Dossier", "Rotation", "Name Check", "Cross-investor", "Stocks"].includes(view) && <SourceRefresh observedAt={data?.observedAt} />}
           {view === "Home" && <HomeView period={period} scope={scope} onScope={(sc) => {
             setScope(sc);
             if (sc === "desk" && investorFilter !== "all" && !investors.some((i) => i.id === investorFilter)) setInvestorFilter("all");
@@ -1586,13 +1571,14 @@ function Dashboard() {
                             {shortName(investorMap[m.investorId].name)}
                             <small>{m.kind}</small>
                           </span>
-                          <strong className={tone(m)}>{changeLabel(m)}</strong>
+                          <strong className={tone(m)} title={moveTag(m).detail || (m.previous != null && m.current != null ? `Shares ${m.previous.toLocaleString("en-US")} → ${m.current.toLocaleString("en-US")}` : undefined)}>{changeLabel(m)}</strong>
                           <ChevronRight size={15} />
                         </button>
                       ))}
                     </section>
                   ))}
               </div>
+              <p className="page-fine">Share changes above 999% show as &gt;+999%. The exact percent and the share counts are on the row.</p>
               {!groups.some(
                 (g) =>
                   (overlapMode === "All patterns" || g.label === overlapMode) &&

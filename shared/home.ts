@@ -114,8 +114,8 @@ export function homeCards(input: HomeInput): HomeCard[] {
       id: "crowd",
       value: crowdAdd.opened + crowdAdd.added,
       sentence: `${crowdAdd.opened + crowdAdd.added} of ${input.fundCount} funds added ${crowdAdd.company}. ${crowdCut.cut + crowdCut.exited} of ${input.fundCount} cut ${crowdCut.company}.`,
-      href: "#/moves?tab=crowd",
-      filingsHref: "#/moves?tab=crowd",
+      href: "#/crowd",
+      filingsHref: "#/crowd",
     });
   }
   return cards.slice(0, 5);
