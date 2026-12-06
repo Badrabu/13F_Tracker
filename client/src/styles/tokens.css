@@ -1,0 +1,55 @@
+/* Filing Watch tokens. Dark is the default. Light applies only when the visitor chose it. */
+:root,:root[data-theme="dark"]{
+  color-scheme:dark;
+  --font-sans:"Geist Variable","Geist","Inter",ui-sans-serif,system-ui,sans-serif;
+  --font-mono:"Geist Mono Variable","Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --font-body:var(--font-sans);--font-display:var(--font-sans);
+  --r-sm:6px;--r-md:10px;--r-lg:14px;--r-xl:20px;--r-pill:999px;
+  --ease:cubic-bezier(.2,.8,.2,1);--dur-1:120ms;--dur-2:220ms;--dur-3:480ms;
+  --bg:#0A0C11;--bg-grad:radial-gradient(1200px 600px at 70% -10%,rgba(110,124,255,.10),transparent 60%);
+  --surface:#11141B;--surface-2:#161A23;--surface-3:#1C212C;--border:#222836;--border-strong:#2E3546;
+  --text:#ECEEF3;--text-2:#B4BBC9;--muted:#8A93A6;--faint:#7A8397;
+  --accent:#8B93FF;--accent-soft:rgba(139,147,255,.14);
+  --buy:#4C9BFF;--buy-soft:rgba(76,155,255,.16);--buy-strong:#7DB6FF;
+  --sell:#FF9640;--sell-soft:rgba(255,150,64,.16);--sell-strong:#FFB273;
+  --ok:#3DD68C;--warn:#F5C04E;--warn-soft:rgba(245,192,78,.14);
+  --shadow-1:0 1px 0 rgba(255,255,255,.03) inset,0 1px 2px rgba(0,0,0,.4);
+  --shadow-2:0 1px 0 rgba(255,255,255,.04) inset,0 8px 24px -8px rgba(0,0,0,.6);
+  --shadow-3:0 24px 60px -20px rgba(0,0,0,.7);
+  --z-top:20;--z-popover:40;--z-modal:60;
+  --background:223 26% 5%;--card:222 23% 9%;--popover:222 23% 11%;--foreground:223 23% 94%;--secondary:221 22% 14%;
+  --muted-hsl:222 23% 11%;--muted-foreground:221 14% 60%;--accent-hsl:221 22% 14%;--primary:236 100% 77%;
+  --input:222 21% 23%;--ring:236 100% 77%;--destructive:27 100% 63%;
+  --ink:#ECEEF3;--navy:#ECEEF3;--text-muted:#8A93A6;--text-soft:#B4BBC9;--line:#222836;--line-soft:#222836;
+  --blue:#7DB6FF;--blue-hover:#7DB6FF;--blue-light:#15233A;--neutral-bg:#1C212C;--focus:#8B93FF;
+  --green:#3DD68C;--green-bg:#16352A;--red:#FFB273;--red-hover:#FFB273;--red-bg:#3A2412;
+  --gold:#F5C04E;--gold-bg:#2A2414;--gold-text:#F5C04E;--warn-bg:#2A2414;--warn-line:#5A4A22;
+  --note-bg:#161A23;--note-ink:#ECEEF3;
+  --flow-pos:#7DB6FF;--flow-neg:#FFB273;--flow-pos-bg:#15233A;--flow-neg-bg:#3A2412;
+}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#F6F7F9;--bg-grad:radial-gradient(1200px 600px at 70% -10%,rgba(91,103,240,.08),transparent 60%);
+  --surface:#FFFFFF;--surface-2:#F8F9FB;--surface-3:#F0F2F6;--border:#E3E6EC;--border-strong:#D2D7E0;
+  --text:#0E1320;--text-2:#343C4E;--muted:#5D6678;--faint:#626B7F;
+  --accent:#4F5BD5;--accent-soft:rgba(79,91,213,.10);
+  --buy:#1F6FEB;--buy-soft:rgba(31,111,235,.10);--buy-strong:#1559C4;
+  --sell:#D9690B;--sell-soft:rgba(217,105,11,.10);--sell-strong:#B45509;
+  --warn:#B7860B;--warn-soft:rgba(183,134,11,.10);
+  --shadow-1:0 1px 2px rgba(16,24,40,.06);--shadow-2:0 1px 2px rgba(16,24,40,.05),0 8px 24px -12px rgba(16,24,40,.14);--shadow-3:0 24px 60px -24px rgba(16,24,40,.25);
+  --background:220 20% 97%;--card:0 0% 100%;--popover:0 0% 100%;--foreground:223 39% 9%;--secondary:220 25% 95%;
+  --muted-hsl:220 27% 98%;--muted-foreground:220 13% 42%;--accent-hsl:220 25% 95%;--primary:235 61% 57%;
+  --input:219 18% 85%;--ring:235 61% 57%;--destructive:27 90% 45%;
+  --ink:#0E1320;--navy:#0E1320;--text-muted:#5D6678;--text-soft:#343C4E;--line:#E3E6EC;--line-soft:#E3E6EC;
+  --blue:#1559C4;--blue-hover:#1559C4;--blue-light:#E5F0FF;--neutral-bg:#F0F2F6;--focus:#4F5BD5;
+  --green:#0A7448;--green-bg:#E5F4EC;--red:#B45509;--red-hover:#B45509;--red-bg:#FFF6EE;
+  --gold:#B7860B;--gold-bg:#FBF3DC;--gold-text:#7D5A00;--warn-bg:#FFF6E3;--warn-line:#EED9A6;
+  --note-bg:#F8F9FB;--note-ink:#0E1320;
+  --flow-pos:#1559C4;--flow-neg:#B45509;--flow-pos-bg:#E5F0FF;--flow-neg-bg:#FFF6EE;
+}
+html,body{background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;font-feature-settings:"ss01","cv11"}
+body{background-image:var(--bg-grad);background-repeat:no-repeat;background-attachment:fixed}
+.num{font-family:var(--font-mono);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.disp{font-family:var(--font-sans);font-variant-numeric:tabular-nums;font-feature-settings:"tnum","ss01";letter-spacing:-.035em}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

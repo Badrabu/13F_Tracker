@@ -54,12 +54,12 @@ export default {
           border: "var(--secondary-border)",
         },
         muted: {
-          DEFAULT: "hsl(var(--muted) / <alpha-value>)",
+          DEFAULT: "hsl(var(--muted-hsl) / <alpha-value>)",
           foreground: "hsl(var(--muted-foreground) / <alpha-value>)",
           border: "var(--muted-border)",
         },
         accent: {
-          DEFAULT: "hsl(var(--accent) / <alpha-value>)",
+          DEFAULT: "hsl(var(--accent-hsl) / <alpha-value>)",
           foreground: "hsl(var(--accent-foreground) / <alpha-value>)",
           border: "var(--accent-border)",
         },
@@ -75,6 +75,15 @@ export default {
           "3": "hsl(var(--chart-3) / <alpha-value>)",
           "4": "hsl(var(--chart-4) / <alpha-value>)",
           "5": "hsl(var(--chart-5) / <alpha-value>)",
+        },
+        fw: {
+          bg: "var(--bg)", surface: "var(--surface)", "surface-2": "var(--surface-2)", "surface-3": "var(--surface-3)",
+          line: "var(--border)", "line-strong": "var(--border-strong)",
+          text: "var(--text)", "text-2": "var(--text-2)", muted: "var(--muted)", faint: "var(--faint)",
+          accent: "var(--accent)", "accent-soft": "var(--accent-soft)",
+          buy: "var(--buy)", "buy-soft": "var(--buy-soft)", "buy-strong": "var(--buy-strong)",
+          sell: "var(--sell)", "sell-soft": "var(--sell-soft)", "sell-strong": "var(--sell-strong)",
+          ok: "var(--ok)", warn: "var(--warn)", "warn-soft": "var(--warn-soft)",
         },
         sidebar: {
           ring: "hsl(var(--sidebar-ring) / <alpha-value>)",
@@ -104,6 +113,14 @@ export default {
         serif: ["var(--font-serif)"],
         mono: ["var(--font-mono)"],
       },
+      fontSize: {
+        "11": ["11px", "1.4"], "12": ["12px", "1.4"], "13": ["13px", "1.45"], "14": ["14px", "1.45"], "16": ["16px", "1.45"],
+        "20": ["20px", "1.3"], "24": ["24px", "1.2"], "30": ["30px", "1.15"], "44": ["44px", "1"], "60": ["60px", "1"],
+      },
+      borderRadius: { "fw-sm": "6px", "fw-md": "10px", "fw-lg": "14px", "fw-xl": "20px" },
+      boxShadow: { "fw-1": "var(--shadow-1)", "fw-2": "var(--shadow-2)", "fw-3": "var(--shadow-3)" },
+      maxWidth: { content: "1208px" },
+      gridTemplateColumns: { shell: "232px minmax(0,1fr)" },
       keyframes: {
         "accordion-down": {
           from: { height: "0" },

@@ -5,14 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
   <title>Filing Watch | Meaningful investor moves</title>
   <meta name="description" content="A source-backed research workspace for meaningful institutional portfolio changes, an editable investor watchlist, and cross-investor comparisons."/>
-  <script>
-   try {
-    var saved = localStorage.getItem("filing-watch-theme");
-    var theme = saved === "dark" || saved === "light" ? saved : "dark";
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.style.colorScheme = theme;
-   } catch (e) {}
-  </script>
+  <script>try{var t=localStorage.getItem("filing-watch-theme");document.documentElement.dataset.theme=(t==="light"||t==="dark")?t:"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script>
  </head>
  <body><div id="root"></div><script>window.__API_BASE__ = "__PORT_5000__";</script><script type="module" src="/src/main.tsx"></script></body>
 </html>

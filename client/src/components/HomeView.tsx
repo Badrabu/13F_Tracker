@@ -143,5 +143,5 @@ function concentrationText(desk: HomeDesk, fundCount: number): string {
   const base = `${hero.sector} net ${hero.flow >= 0 ? "buying" : "selling"} of ${signedUsd(hero.flow)} across ${hero.funds} of ${fundCount} funds.`;
   const c = hero.concentration;
   if (!c) return base;
-  return `${base} ${c.fund} was ${pct1(c.share * 100)} of it, share book ${usd(c.bookBefore)} → ${usd(c.bookAfter)}. Without it, ${hero.sector} was ${signedUsd(c.without)}.`;
+  return `${base} ${c.fund} was ${pct1(c.share * 100)} of it. Its ${hero.sector} holdings went from ${usd(c.bookBefore)} to ${usd(c.bookAfter)}. Without it, ${hero.sector} was ${signedUsd(c.without)}.`;
 }

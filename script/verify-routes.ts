@@ -9,17 +9,20 @@ assert.deepEqual(parseRoute("#/home"), { view: "Home" });
 assert.equal(routeHash("Home"), "#/home");
 
 assert.deepEqual(parseRoute("#/moves"), { view: "Changes", tab: "all" });
-assert.deepEqual(parseRoute("#/moves?tab=crowd"), { view: "Cross-investor", tab: "crowd" });
+assert.equal(parseRoute("#/crowd").view, "Cross-investor");
+assert.equal(parseRoute("#/crowd").redirect, undefined);
+assert.equal(parseRoute("#/moves?tab=crowd").view, "Cross-investor");
+assert.equal(parseRoute("#/moves?tab=crowd").redirect, "#/crowd");
 assert.deepEqual(parseRoute("#/moves?tab=options"), { view: "Options", tab: "options" });
 assert.equal(routeHash("Changes"), "#/moves");
-assert.equal(routeHash("Cross-investor"), "#/moves?tab=crowd");
+assert.equal(routeHash("Cross-investor"), "#/crowd");
 assert.equal(routeHash("Options"), "#/moves?tab=options");
 assert.equal(routeHash("Changes", "leopold"), "#/moves?fund=leopold");
 assert.deepEqual(parseRoute("#/moves?fund=leopold"), { view: "Changes", tab: "all", filer: "leopold" });
 assert.equal(routeHash("Changes", "all"), "#/moves");
 
 assert.equal(parseRoute("#/changes").redirect, "#/moves");
-assert.equal(parseRoute("#/cross-investor").redirect, "#/moves?tab=crowd");
+assert.equal(parseRoute("#/cross-investor").redirect, "#/crowd");
 assert.equal(parseRoute("#/options").redirect, "#/moves?tab=options");
 assert.equal(parseRoute("#/filers/leopold").redirect, "#/funds/leopold");
 assert.equal(parseRoute("#/filers/khanna").redirect, "#/congress/khanna");

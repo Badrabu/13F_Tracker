@@ -12,12 +12,13 @@ const { DataTable, ChartFrame, DivergingBars, HeatGrid } = await import("../clie
 
 // Tokens: both themes define the flow pair; the chart block and components use var() colors only.
 const css = fs.readFileSync("client/src/index.css", "utf8");
+const tokens = fs.readFileSync("client/src/styles/tokens.css", "utf8");
 const block = (re: RegExp) => {
   const tok: Record<string, string> = {};
-  for (const [, k, v] of css.match(re)![0].matchAll(/--([a-z0-9-]+):(#[0-9a-fA-F]{6})/g)) tok[k] = v;
+  for (const [, k, v] of tokens.match(re)![0].matchAll(/--([a-z0-9-]+):(#[0-9a-fA-F]{6})/g)) tok[k] = v;
   return tok;
 };
-const themes = { light: block(/:root\{[\s\S]*?\n\}/), dark: block(/\[data-theme="dark"\]\{[\s\S]*?\n\}/) };
+const themes = { light: block(/:root\[data-theme="light"\]\{[\s\S]*?\n\}/), dark: block(/:root,:root\[data-theme="dark"\]\{[\s\S]*?\n\}/) };
 const chartCss = css.slice(css.indexOf("/* v1.18 shared charts"));
 assert.ok(chartCss.length > 100, "chart styles present");
 assert.deepEqual(chartCss.match(/#[0-9a-fA-F]{3,8}\b/g) || [], [], "chart CSS uses tokens, not hex");
@@ -56,7 +57,7 @@ for (const [name, t] of Object.entries(themes)) {
   // The bars themselves are non-text: 3:1 against the panel.
   for (const f of ["flow-pos", "flow-neg"]) assert.ok(ratio(t[f]!, t.surface!) >= 3);
 }
-assert.equal(themes.dark.bg, "#0B0E11"); assert.equal(themes.dark.surface, "#12171C");
+assert.equal(themes.dark.bg, "#0A0C11"); assert.equal(themes.dark.surface, "#11141B");
 
 // Formatting: always signed, never color alone.
 assert.equal(signedUsd(1_234_000_000), "+$1.2B");

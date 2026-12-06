@@ -28,15 +28,28 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
   const [exitsOnly, setExitsOnly] = useState(false);
   const [fund, setFund] = useState(initial.fund || "");
   const q = useQuery<RotationData>({
-    queryKey: ["/api/rotation", scope, period, sector, fund, scope === "desk" ? deskKey : ""],
+    queryKey: ["/api/rotation", scope, period, fund, scope === "desk" ? deskKey : ""],
     queryFn: async () => {
       const qs = new URLSearchParams({ scope });
       if (period) qs.set("period", period);
-      if (sector) qs.set("sector", sector);
       if (fund) qs.set("fund", fund);
-      return (await apiRequest("GET", `/api/rotation?${qs}`)).json();
+      const pending = apiRequest("GET", `/api/rotation?${qs}`).then((r) => r.json());
+      const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("The sector map did not respond in time.")), 8000));
+      return Promise.race([pending, timeout]);
     },
     placeholderData: (prev) => prev,
+  });
+  const detail = useQuery<RotationData>({
+    queryKey: ["/api/rotation", scope, period, fund, sector, "positions"],
+    enabled: !!sector,
+    queryFn: async () => {
+      const qs = new URLSearchParams({ scope, sector: sector! });
+      if (period) qs.set("period", period);
+      if (fund) qs.set("fund", fund);
+      const pending = apiRequest("GET", `/api/rotation?${qs}`).then((r) => r.json());
+      const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Positions did not respond in time.")), 8000));
+      return Promise.race([pending, timeout]);
+    },
   });
   const d = q.data;
   if (q.isError && !d) return <p className="chart-state" role="alert" data-testid="rotation-error">Couldn't load the Sector map. The filings on file are unchanged; try again.</p>;
@@ -63,7 +76,7 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
 
   return (
     <div className="page-stack" data-testid="rotation">
-      <RotationStory d={d} level={level} onLevel={setLevel} onPick={setSector} />
+      <RotationStory d={d} level={level} onLevel={setLevel} onPick={setSector} investorMap={investorMap} />
 
       {compared === 0 && d.notCompared.length === 0 ? (
         <section className="page-card" data-testid="rotation-empty">
@@ -148,14 +161,16 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
               </div>
               {sector === UNCLASSIFIED && <p className="page-fine">No SEC SIC code was found for these CUSIPs, or the issuer isn't an SEC registrant. They still count in every total. {exitsOnly ? "Showing full exits only." : ""}</p>}
               {sector === FUNDS && <p className="page-fine">ETFs and other funds are shown apart from sectors because their holdings are many industries at once.</p>}
-              {!d.constituents || d.constituents.sector !== sector ? (
+              {detail.isError ? (
+                <p className="chart-state" role="alert" data-testid="rotation-detail-error">Couldn't load the positions in this sector. The sector totals above are unchanged.</p>
+              ) : !detail.data?.constituents || detail.data.constituents.sector !== sector ? (
                 <div className="chart-state" role="status"><span className="sr-only">Loading positions</span><div className="skeleton-line" /><div className="skeleton-line" /></div>
-              ) : d.constituents.rows.length === 0 ? (
+              ) : detail.data.constituents.rows.length === 0 ? (
                 <p className="chart-state" data-testid="rotation-detail-empty">No share counts changed in this sector for this pair.</p>
               ) : (
                 <>
                   <ul className="rot-list" data-testid="rotation-constituents">
-                    {(exitsOnly && sector === UNCLASSIFIED ? d.constituents.rows.filter((c) => c.funds.some((f) => f.kind === "Full exit")) : d.constituents.rows).map((c) => (
+                    {(exitsOnly && sector === UNCLASSIFIED ? detail.data.constituents.rows.filter((c) => c.funds.some((f) => f.kind === "Full exit")) : detail.data.constituents.rows).map((c) => (
                       <li key={c.cusip} data-testid={`rot-row-${c.cusip}`}>
                         <div className="rot-main">
                           <button type="button" className="link-button" onClick={() => onOpenName(c.cusip)}>{c.company || c.cusip}</button>
@@ -179,7 +194,7 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
                       </li>
                     ))}
                   </ul>
-                  {d.constituents.more > 0 && <p className="page-fine" data-testid="rotation-more">{d.constituents.more} smaller changed positions in this sector aren't listed. They are included in the sector total.</p>}
+                  {detail.data.constituents.more > 0 && <p className="page-fine" data-testid="rotation-more">{detail.data.constituents.more} smaller changed positions in this sector aren't listed. They are included in the sector total.</p>}
                 </>
               )}
             </section>
@@ -256,20 +271,16 @@ function Heat({ d, onSelect }: { d: RotationData; onSelect: (s: string) => void 
   );
 }
 
-function RotationStory({ d, level, onLevel, onPick }: {
+function RotationStory({ d, level, onLevel, onPick, investorMap }: {
   d: RotationData; level: "story" | "chart" | "data"; onLevel: (level: "story" | "chart" | "data") => void; onPick: (id: string) => void;
+  investorMap: Record<string, Investor>;
 }) {
   const sectors = d.sectors.filter((s) => s.id !== UNCLASSIFIED && s.id !== FUNDS);
   const sold = [...sectors].filter((s) => s.flow < 0).sort((a, b) => a.flow - b.flow)[0];
   const bought = [...sectors].filter((s) => s.flow > 0).sort((a, b) => b.flow - a.flow)[0];
   const swing = [...sectors].sort((a, b) => Math.abs(b.flow) - Math.abs(a.flow))[0];
   const headline = sold && bought ? `Money left ${sold.name} and moved into ${bought.name}` : "Sector rotation";
-  const inside = useQuery<RotationData>({
-    queryKey: ["/api/rotation", d.scope, d.period, swing?.id, "inside"],
-    enabled: !!swing,
-    queryFn: async () => (await apiRequest("GET", `/api/rotation?scope=${d.scope}&period=${encodeURIComponent(d.period)}&sector=${swing!.id}`)).json(),
-  });
-  const drivers = (inside.data?.constituents?.rows || []).filter((r) => Math.abs(r.flow) >= 100_000_000).slice(0, 8);
+  const drivers = (swing && d.sectorFunds?.[swing.id] || []).filter((r) => Math.abs(r.flow) >= 100_000_000).sort((a, b) => Math.abs(b.flow) - Math.abs(a.flow)).slice(0, 8);
   return (
     <section className="rotation-story" data-testid="rotation-story">
       <h2>{headline}</h2>
@@ -277,7 +288,7 @@ function RotationStory({ d, level, onLevel, onPick }: {
       <div className="kpi-row">
         <KpiCard label="Net" value={`${d.totals.flow >= 0 ? "▲" : "▼"} ${signedUsd(d.totals.flow)}`} />
         <KpiCard label="Bought" value={`▲ ${signedUsd(d.totals.buys)}`} />
-        <KpiCard label="Sold" value={`▼ ${signedUsd(d.totals.sells)}`} />
+        <KpiCard label="Sold" value={`▼ ${signedUsd(-Math.abs(d.totals.sells))}`} />
         <KpiCard label="Classified" value={pct1(d.coverage.percent)} note={d.lowCoverage ? "Low coverage. The rest is Unclassified." : "The rest is Unclassified."} />
       </div>
       {level === "story" && swing && (
@@ -294,13 +305,13 @@ function RotationStory({ d, level, onLevel, onPick }: {
           </div>
           <div>
             <h3>Moves of $100M or more</h3>
-            {drivers.length ? (
-              <ul className="driver-list">
+            {d.sectorFunds && drivers.length ? (
+              <ul className="driver-list" data-testid="rotation-drivers">
                 {drivers.map((r) => (
-                  <li key={r.cusip}><button type="button" className="link-button" onClick={() => onPick(swing.id)}>{r.company}</button> <span className={`num ${r.flow >= 0 ? "buy" : "sell"}`}>{r.flow >= 0 ? "▲" : "▼"} {signedUsd(r.flow)}</span></li>
+                  <li key={r.investorId}><button type="button" className="link-button" onClick={() => onPick(swing.id)}>{nameOf(investorMap, r.investorId)}</button> <span className={`num ${r.flow >= 0 ? "buy" : "sell"}`}>{r.flow >= 0 ? "▲" : "▼"} {signedUsd(r.flow)}</span></li>
                 ))}
               </ul>
-            ) : <p>No single position in {swing.name} moved $100M or more, or that list is still loading.</p>}
+            ) : d.sectorFunds ? <p>No fund in {swing.name} moved $100 million or more.</p> : <p>Fund-level moves for {swing.name} are not on this payload yet.</p>}
           </div>
         </div>
       )}

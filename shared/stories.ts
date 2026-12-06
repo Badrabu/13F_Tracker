@@ -15,12 +15,14 @@ export function fundStory(name: string, turnover: number | undefined, changes: S
 
 export type StockHolder = { fund: string; flow: number | null; shares: number; previousShares: number };
 export function stockStory(name: string, fundCount: number, holders: StockHolder[]): string {
+  const holding = holders.filter((h) => h.shares > 0);
   const bought = holders.filter((h) => (h.flow || 0) > 0);
   const trimmed = holders.filter((h) => (h.flow || 0) < 0 && h.shares > 0);
   const exited = holders.filter((h) => h.previousShares > 0 && h.shares === 0 && (h.flow || 0) < 0);
   const reentered = holders.filter((h) => h.previousShares === 0 && h.shares > 0);
-  const lead = `${bought.length} of ${fundCount} holders bought ${name} this quarter`;
+  const lead = `${holding.length} of ${fundCount} funds hold ${name}`;
+  const boughtNote = bought.length === 0 ? "none bought" : bought.length === 1 ? `${bought[0]!.fund} bought` : `${bought.length} bought`;
   const trim = trimmed.length === 0 ? "no fund trimmed" : trimmed.length === 1 ? `only ${trimmed[0]!.fund} trimmed` : `${trimmed.map((h) => h.fund).join(", ")} trimmed`;
   const extra = exited.length ? ` ${exited.map((h) => h.fund).join(", ")} exited.` : reentered.length ? ` ${reentered.map((h) => h.fund).join(", ")} re-entered.` : "";
-  return `${lead}; ${trim}.${extra}`;
+  return `${lead}; ${boughtNote}; ${trim}.${extra}`;
 }

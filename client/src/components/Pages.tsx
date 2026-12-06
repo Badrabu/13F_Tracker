@@ -488,7 +488,8 @@ export function NameCheckView({ n, loading, failed, data, state, scopedMap, inve
       <Problem testId="name-empty" title="None of these funds report this CUSIP"
         text={`No fund in this view reports CUSIP ${n.cusip} in the retained quarters. Try The Floor, or check the CUSIP on SEC EDGAR.`} />
     );
-  const story = stockStory(n.company || "This security", Object.keys(scopedMap).length, rows.map((x) => ({ fund: x.who?.name || x.r.investorId, flow: x.r.flow, shares: x.r.shares, previousShares: x.r.previousShares })));
+  const fundsInScope = Object.values(scopedMap).filter((i) => i.category === "13F" && !i.removed).length;
+  const story = stockStory(n.company || "This security", fundsInScope, rows.map((x) => ({ fund: x.who?.name || x.r.investorId, flow: x.r.flow, shares: x.r.shares, previousShares: x.r.previousShares })));
   return (
     <div className="page-stack" data-testid="name-check">
       <p className="lede" data-testid="stock-story">{story}</p>
@@ -497,7 +498,7 @@ export function NameCheckView({ n, loading, failed, data, state, scopedMap, inve
           <div><dt>Issuer</dt><dd data-testid="name-company">{n.company || "—"}</dd></div>
           <div><dt>Class</dt><dd>{n.securityClass || "—"}</dd></div>
           <div><dt>CUSIP</dt><dd className="mono" data-testid="name-cusip">{n.cusip}</dd></div>
-          <div><dt>Holding now</dt><dd data-testid="name-holders">{holders} of {rows.length} funds · {quarter(n.period)}</dd></div>
+          <div><dt>Holding now</dt><dd data-testid="name-holders">{holders} of {fundsInScope} funds · {quarter(n.period)}</dd></div>
           <div><dt>Sector</dt><dd data-testid="name-sector">{n.sector.name}</dd></div>
         </dl>
         <p className="page-fine" data-testid="name-sector-source">{SECTOR_SOURCE_LINE} {n.sector.sic ? `SIC ${n.sector.sic}${n.sector.sicDescription ? `, ${n.sector.sicDescription}` : ""}, source ${n.sector.source}.` : (n.sector.note || "No SEC SIC found for this CUSIP.")}</p>

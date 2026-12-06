@@ -78,10 +78,13 @@ export type RotationData = {
   /** Net flow per sector for each retained quarter pair, same funds in view. */
   history: { period: string; previousPeriod: string; funds: number; sectors: Record<string, number> }[];
   constituents?: { sector: string; rows: RotationConstituent[]; more: number };
+  /** Fund-level sector flows from the same pass as the sector totals. Optional so older payloads still match. */
+  sectorFunds?: Record<string, { investorId: string; flow: number }[]>;
 };
 
 export function aggregateRotation(scope: "desk" | "floor", period: string, periods: string[], inputs: FilerInput[], names: Record<string, string>): Omit<RotationData, "history" | "constituents"> {
   const by = new Map<string, RotationSector>();
+  const sectorFunds: Record<string, { investorId: string; flow: number }[]> = {};
   const filers: RotationData["filers"] = [], notCompared: RotationData["notCompared"] = [];
   const totals = { flow: 0, buys: 0, sells: 0, valueBefore: 0, valueAfter: 0, valueChange: 0 };
   let classified = 0, classifiedBefore = 0, previousPeriod = "";
@@ -97,6 +100,7 @@ export function aggregateRotation(scope: "desk" | "floor", period: string, perio
       x.opened += a.opened || 0; x.exited += a.exited || 0; x.added += a.added || 0; x.trimmed += a.trimmed || 0;
       if (a.flow > 0) x.fundsBuying++; else if (a.flow < 0) x.fundsSelling++;
       by.set(id, x);
+      if (a.flow) (sectorFunds[id] ??= []).push({ investorId: f.investorId, flow: a.flow });
       totals.flow += a.flow; totals.buys += a.buys; totals.sells += a.sells; totals.valueBefore += a.valueBefore; totals.valueAfter += a.valueAfter; totals.valueChange += a.valueChange;
     }
   }
@@ -112,6 +116,7 @@ export function aggregateRotation(scope: "desk" | "floor", period: string, perio
     scope, period, previousPeriod, periods, filers, notCompared, sectors, totals,
     coverage: { percent, classified, total: totals.valueAfter, priorPercent, priorClassified: classifiedBefore, priorTotal: totals.valueBefore },
     lowCoverage: filers.length > 0 && percent < LOW_COVERAGE,
+    sectorFunds,
   };
 }
 

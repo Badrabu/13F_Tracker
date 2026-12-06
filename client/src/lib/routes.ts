@@ -3,7 +3,7 @@
 export const VIEW_SLUGS: Record<string, string> = {
   Home: "home",
   Changes: "moves",
-  "Cross-investor": "moves",
+  "Cross-investor": "crowd",
   Rotation: "rotation",
   Options: "moves",
   Watchlist: "watchlist",
@@ -55,12 +55,20 @@ export function parseRoute(hash: string): Route {
   const head = parts[0] || "";
 
   if (head === "home" || head === "") route.view = "Home";
-  else if (head === "moves") {
+  else if (head === "crowd") {
+    route.view = "Cross-investor";
+    route.tab = "crowd";
+  } else if (head === "moves") {
     const tab = params.get("tab");
     route.tab = tab === "crowd" || tab === "options" ? tab : "all";
     route.view = route.tab === "crowd" ? "Cross-investor" : route.tab === "options" ? "Options" : "Changes";
     const fund = params.get("fund");
     if (fund) route.filer = fund;
+    if (route.tab === "crowd") {
+      const next = new URLSearchParams(params);
+      next.delete("tab");
+      route.redirect = withQuery("#/crowd", next);
+    }
   } else if (head === "changes") {
     route.view = "Changes";
     route.redirect = withQuery("#/moves", params);
@@ -68,8 +76,8 @@ export function parseRoute(hash: string): Route {
     route.view = "Cross-investor";
     route.tab = "crowd";
     const next = new URLSearchParams(params);
-    next.set("tab", "crowd");
-    route.redirect = withQuery("#/moves", next);
+    next.delete("tab");
+    route.redirect = withQuery("#/crowd", next);
   } else if (head === "options") {
     route.view = "Options";
     route.tab = "options";
@@ -133,7 +141,7 @@ export function parseRoute(hash: string): Route {
 }
 
 export function routeHash(view: string, filer?: string, period?: string, scope?: Scope, target?: string, congress = false, extra?: RouteQuery): string {
-  const tab = extra?.tab || (view === "Cross-investor" ? "crowd" : view === "Options" ? "options" : undefined);
+  const tab = extra?.tab || (view === "Options" ? "options" : undefined);
   let base = "#/home";
   if (view === "Home") base = "#/home";
   else if (congress || view === "Congress") base = target ? `#/congress/${encodeURIComponent(target)}` : "#/congress";
@@ -143,7 +151,8 @@ export function routeHash(view: string, filer?: string, period?: string, scope?:
   else if (view === "Stocks") base = "#/stocks";
   else if (view === "Compare") base = "#/funds/compare";
   else if (view === "Dossiers") base = "#/funds";
-  else if (view === "Changes" || view === "Cross-investor" || view === "Options") base = "#/moves";
+  else if (view === "Cross-investor") base = "#/crowd";
+  else if (view === "Changes" || view === "Options") base = "#/moves";
   else if (VIEW_SLUGS[view]) base = `#/${VIEW_SLUGS[view]}`;
   const q = period && QUARTER_VIEWS.includes(view) ? periodToQuarter(period) : undefined;
   const params = [

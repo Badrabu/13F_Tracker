@@ -55,7 +55,7 @@ export function followCik(state: WorkspaceState, match: { cik: string; entity: s
   const existing = state.investors.find((i) => (builtin ? i.id === builtin.id : i.category === "13F" && cikFromUrl(i.url) === cik));
   if (existing) return followId(state, existing.id);
   if (builtin) return followId(state, builtin.id);
-  const id = `custom-${now}`;
+  const id = `cik-${cik.padStart(10, "0")}`;
   const inv: Investor = {
     id, name: (match.name?.trim() || niceName(match.entity)).slice(0, 100), firm: niceName(match.entity).slice(0, 130),
     category: "13F", url: secFilerUrl(cik), priority: false, paused: false, muted: false, removed: false,

@@ -16,7 +16,7 @@ import { versionLabel } from "@shared/version";
 import { APP_SHA } from "./lib/build";
 import { FLOW_RULE } from "@shared/delta";
 import { SECTOR_SOURCE_LINE } from "@shared/sectors";
-import { followStatus, followCik, followId, floorInvestors, isBuiltin, type FollowResult } from "@shared/follows";
+import { followStatus, followCik, followId, floorInvestors, isBuiltin, cikFromUrl, type FollowResult } from "@shared/follows";
 
 const badQuarterNote = (q: string) => `"${q}" isn't a quarter like 2026-Q2, so the latest comparison is shown.`;
 const SCOPE_KEY = "filing-watch-scope";
@@ -94,7 +94,6 @@ import type {
   NameCheckData,
 } from "@shared/schema";
 import {
-  SourceRefresh,
   ImportButton,
   BackupControls,
   CongressFeed,
@@ -116,14 +115,6 @@ import { ThemeToggle } from "./components/ThemeToggle";
 import { hotTape } from "@shared/tape";
 
 const num = (n: number) => n.toLocaleString("en-US");
-/** Quarter-end date for the comparison, plus the filed date when every filing for that quarter shares one. */
-function asOfChip(data: ResearchData): string {
-  const dates = [...new Set(data.coverage.flatMap((c) => c.filings.filter((f) => f.period === data.period).map((f) => f.filed)))].filter(Boolean).sort();
-  const asOf = `As of ${data.period}`;
-  if (dates.length === 1) return `${asOf} · Filed ${dates[0]}`;
-  if (dates.length > 1) return `${asOf} · Latest filing ${dates[dates.length - 1]}`;
-  return asOf;
-}
 const pct = (n: number) => `${n.toFixed(2)}%`;
 const quarter = (s: string) =>
   `Q${Math.ceil(Number(s.slice(5, 7)) / 3)} ${s.slice(0, 4)}`;
@@ -138,10 +129,13 @@ const initials = (s: string) =>
     .join("");
 const tone = (m: Move) =>
   ["Addition", "New position"].includes(m.kind) ? "up" : "down";
-const changeLabel = (m: Move) =>
-  m.change === null
-    ? "NEW"
-    : `${m.change > 0 ? "+" : ""}${m.change.toFixed(1)}%`;
+const changeLabel = (m: Move) => {
+  if (m.change == null || m.kind === "New position" || !m.previous) return "new";
+  if (m.previous > 0 && m.previous < 1_000 && Math.abs(m.change) > 999) return "from a small base";
+  if (m.change > 999) return ">+999%";
+  if (m.change < -99) return "−99%+";
+  return `${m.change > 0 ? "+" : m.change < 0 ? "−" : ""}${Math.abs(m.change).toFixed(1)}%`;
+};
 const prevQuarter = (p: string) => {
   const y = Number(p.slice(0, 4)), q = Math.ceil(Number(p.slice(5, 7)) / 3);
   return q === 1 ? `${y - 1}-12-31` : `${y}-${["03-31", "06-30", "09-30"][q - 2]}`;
@@ -728,6 +722,10 @@ function Dashboard() {
           </div>
           ))}
         </nav>}
+        <div className="sidebar-foot">
+          <button type="button" className="link-button" onClick={() => navigate("Preferences")}>Preferences</button>
+          <span className="private-label"><ShieldCheck size={14} /> Private preview</span>
+        </div>
       </aside>
       {mobileNav && <MobileNav current={view === "Congress" || (view === "Changes" && category === "Congress") ? "Congress" : view === "Dossier" ? "Dossiers" : view === "Name Check" || view === "Stocks" ? "Stocks" : view}
         onGo={key => {
@@ -743,10 +741,6 @@ function Dashboard() {
         }} />}
       <div className="workspace">
         <header className="topbar">
-          <div className="breadcrumb">
-            Research <ChevronRight size={14} />
-            <strong>{view === "Changes" && category === "Congress" ? CONGRESS_NAME : view === "Compare" ? "Compare" : view === "Dossier" ? "Dossier" : view === "Name Check" ? "Name Check" : viewLabel(view)}</strong>
-          </div>
           <FindFiler
             state={state}
             statusOf={statusOf}
@@ -757,17 +751,9 @@ function Dashboard() {
             onOpen={openFiler}
           />
           <div className="top-meta">
-            <span className="as-of-chip" data-testid="as-of-chip">{asOfChip(data)}</span>
-            <span className="tiny-divider" />
             <StatusPill period={data.period} filed={data.coverage.flatMap((c) => c.filings.map((f) => f.filed)).sort().at(-1)} checkedAt={data.observedAt} check={data.filingCheck} fundCount={floor.filter((i) => i.category === "13F").length} />
             <DetailToggle />
             <ThemeToggle />
-            <button type="button" className="theme-toggle" aria-label="Preferences" onClick={() => navigate("Preferences")}>Preferences</button>
-            <span className="tiny-divider" />
-            <span className="private-label">
-              <ShieldCheck size={15} />
-              Private preview
-            </span>
           </div>
         </header>
         <main id="main" tabIndex={-1}>
@@ -888,7 +874,6 @@ function Dashboard() {
             ) : null}
             </div>
           </div>
-          {!["Home", "Dossiers", "Dossier", "Rotation", "Name Check", "Cross-investor", "Stocks"].includes(view) && <SourceRefresh observedAt={data?.observedAt} />}
           {view === "Home" && <HomeView period={period} scope={scope} onScope={(sc) => {
             setScope(sc);
             if (sc === "desk" && investorFilter !== "all" && !investors.some((i) => i.id === investorFilter)) setInvestorFilter("all");
@@ -1417,7 +1402,7 @@ function Dashboard() {
                             data-testid={`coverage-tag-${i.id}`}
                             aria-live="polite"
                           >
-                            {fs==="Loading"&&!c?<><Loader2 size={12} className="spin" aria-hidden="true"/>Loading filings from SEC…</>:fs==="Failed"?"Import failed · use ↻ to retry":c?.status==="Awaiting filing"?`${awaitingLabel(data.period)} · compared through ${quarter(c.comparedThrough!)}`:c?.status==="Not retained"?"Not retained · older quarter on EDGAR":c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?data.congress.trades.some(t=>t.investorId===i.id)?"Transactions + review":"Reports need review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
+                            {fs==="Loading"&&!c&&!isBuiltin(i.id)?"Queued for next data refresh":fs==="Loading"&&!c?<><Loader2 size={12} className="spin" aria-hidden="true"/>Loading filings from SEC…</>:fs==="Failed"?"Import failed · use ↻ to retry":c?.status==="Awaiting filing"?`${awaitingLabel(data.period)} · compared through ${quarter(c.comparedThrough!)}`:c?.status==="Not retained"?"Not retained · older quarter on EDGAR":c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?data.congress.trades.some(t=>t.investorId===i.id)?"Transactions + review":"Reports need review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
                           </span>
                           {i.paused && (
                             <span className="tag neutral">Paused</span>
@@ -1586,13 +1571,14 @@ function Dashboard() {
                             {shortName(investorMap[m.investorId].name)}
                             <small>{m.kind}</small>
                           </span>
-                          <strong className={tone(m)}>{changeLabel(m)}</strong>
+                          <strong className={tone(m)} title={moveTag(m).detail || (m.previous != null && m.current != null ? `Shares ${m.previous.toLocaleString("en-US")} → ${m.current.toLocaleString("en-US")}` : undefined)}>{changeLabel(m)}</strong>
                           <ChevronRight size={15} />
                         </button>
                       ))}
                     </section>
                   ))}
               </div>
+              <p className="page-fine">Share changes above 999% show as &gt;+999%. The exact percent and the share counts are on the row.</p>
               {!groups.some(
                 (g) =>
                   (overlapMode === "All patterns" || g.label === overlapMode) &&
@@ -2025,10 +2011,9 @@ function Dashboard() {
         existing={state.investors}
         busy={mutation.isPending}
         onAdd={(i) => {
-          mutation.mutate(
-            { ...state, investors: [...state.investors, i] },
-            { onSuccess: () => setAddOpen(false) },
-          );
+          const cik = i.category === "13F" ? cikFromUrl(i.url) : "";
+          const next = cik ? followCik(state, { cik, entity: i.firm, name: i.name }).state : { ...state, investors: [...state.investors, i] };
+          mutation.mutate(next, { onSuccess: () => setAddOpen(false) });
         }}
       />
       <Dialog open={!!removeId} onOpenChange={(o) => !o && setRemoveId(null)}>
@@ -2101,7 +2086,7 @@ function InvestorForm({
   }, [open]);
   useEffect(() => {
     const q = query.trim();
-    if (mode !== "sec" || picked || (q.length < 3 && !/^\d{1,10}$/.test(q))) { if(!picked){setResults([]);setSearched("");} return; }
+    if (mode !== "sec" || picked || (q.length < 2 && !/\d/.test(q))) { if(!picked){setResults([]);setSearched("");} return; }
     let live = true;
     const t = setTimeout(async () => {
       setSearching(true); setError("");
@@ -2111,7 +2096,12 @@ function InvestorForm({
         const all: SecMatch[] = j.results || [], filers = all.filter(r => r.latest13F);
         if (live) { setResults(filers.length ? filers : all); setSearched(q); }
       } catch (e) {
-        if (live) setError((e as Error).message.replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, "") || "SEC search failed. Try again.");
+        if (live) {
+          const raw = (e as Error).message.replace(/^\d+:\s*/, "");
+          let text = "We couldn't reach SEC EDGAR just now. Try again in a minute, or paste the CIK.";
+          try { const j = JSON.parse(raw); text = j.error?.message || j.message || text; } catch { if (raw && !/^\d/.test(raw)) text = raw; }
+          setError(text);
+        }
       } finally { if (live) setSearching(false); }
     }, 550);
     return () => { live = false; clearTimeout(t); };
