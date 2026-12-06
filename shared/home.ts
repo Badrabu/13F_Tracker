@@ -120,3 +120,114 @@ export function homeCards(input: HomeInput): HomeCard[] {
   }
   return cards.slice(0, 5);
 }
+
+export type SectorFund = { id: string; name: string; flow: number; valueBefore: number; valueAfter: number };
+export type SectorDetail = {
+  id: string; name: string; flow: number; funds: number;
+  opened: number; added: number; trimmed: number; exited: number;
+  previous?: number;
+  byFund: SectorFund[];
+};
+export type HomeMove = { cusip: string; company: string; flow: number; up: number; down: number };
+export type HomeFundRow = { id: string; name: string; turnover: number; priorTurnover?: number; net: number; positions: number; suspect: boolean };
+export type ValueNote = { id: string; name: string; periods: string[]; median: number };
+export type HomeDeskInput = HomeInput & {
+  sectorsDetail: SectorDetail[];
+  books: { period: string; value: number }[];
+  boughtTotal: number;
+  soldTotal: number;
+  moves: HomeMove[];
+  fundRows: HomeFundRow[];
+  notes: ValueNote[];
+};
+export type HomeDesk = {
+  eyebrow: string;
+  headline: string;
+  sentence: string;
+  hero: {
+    sectorId: string; sector: string; flow: number; funds: number;
+    concentration?: { fundId: string; fund: string; share: number; bookBefore: number; bookAfter: number; without: number };
+    bars: { id: string; name: string; flow: number; previous?: number }[];
+  } | null;
+  inflow: { sectorId: string; sector: string; flow: number; funds: number; top: { id: string; name: string; flow: number }[] } | null;
+  totals: { bought: number; sold: number; net: number; books: { period: string; value: number }[] };
+  bought: { cusip: string; company: string; flow: number } | null;
+  sold: { cusip: string; company: string; flow: number } | null;
+  active: { id: string; name: string; turnover: number; priorTurnover?: number; runnerUp?: { name: string; turnover: number } } | null;
+  crowd: {
+    added: { cusip: string; company: string; count: number; flow: number };
+    cut: { cusip: string; company: string; count: number; flow: number };
+    others: { cusip: string; company: string; count: number; side: "added" | "cut" }[];
+  } | null;
+  moves: HomeMove[];
+  funds: HomeFundRow[];
+  notes: ValueNote[];
+};
+
+const tradable = (s: { id: string }) => s.id !== "unclassified" && s.id !== "funds";
+
+/** The home page model. Every figure is taken from the input; nothing is filled in. */
+export function homeDesk(input: HomeDeskInput): HomeDesk {
+  const sectors = input.sectorsDetail.filter(tradable);
+  const soldSector = [...sectors].filter((s) => s.flow < 0).sort((a, b) => a.flow - b.flow)[0];
+  const boughtSector = [...sectors].filter((s) => s.flow > 0).sort((a, b) => b.flow - a.flow)[0];
+  const headline = soldSector && boughtSector
+    ? `Funds sold ${soldSector.name} and bought ${boughtSector.name}`
+    : soldSector ? `Funds sold ${soldSector.name}`
+    : boughtSector ? `Funds bought ${boughtSector.name}`
+    : input.period;
+  const swing = [...sectors].sort((a, b) => Math.abs(b.flow) - Math.abs(a.flow))[0];
+  let hero: HomeDesk["hero"] = null;
+  if (swing) {
+    const sameSign = swing.byFund.filter((f) => swing.flow === 0 || f.flow / swing.flow > 0);
+    const lead = [...sameSign].sort((a, b) => Math.abs(b.flow) - Math.abs(a.flow))[0];
+    const share = lead && swing.flow ? lead.flow / swing.flow : 0;
+    hero = {
+      sectorId: swing.id, sector: swing.name, flow: swing.flow, funds: swing.funds,
+      concentration: lead && share >= 0.5 ? {
+        fundId: lead.id, fund: lead.name, share, bookBefore: lead.valueBefore, bookAfter: lead.valueAfter, without: swing.flow - lead.flow,
+      } : undefined,
+      bars: [...input.sectorsDetail].filter((s) => s.id !== "unclassified").sort((a, b) => Math.abs(b.flow) - Math.abs(a.flow)).slice(0, 7)
+        .map((s) => ({ id: s.id, name: s.name, flow: s.flow, previous: s.previous })),
+    };
+  }
+  const inflowSector = boughtSector;
+  const inflow = inflowSector ? {
+    sectorId: inflowSector.id, sector: inflowSector.name, flow: inflowSector.flow, funds: inflowSector.funds,
+    top: [...inflowSector.byFund].filter((f) => f.flow > 0).sort((a, b) => b.flow - a.flow).slice(0, 2).map((f) => ({ id: f.id, name: f.name, flow: f.flow })),
+  } : null;
+  const bought = [...input.names].filter((n) => n.flow > 0).sort((a, b) => b.flow - a.flow)[0];
+  const sold = [...input.names].filter((n) => n.flow < 0).sort((a, b) => a.flow - b.flow)[0];
+  const ranked = [...input.fundRows].filter((f) => f.positions >= 10).sort((a, b) => b.turnover - a.turnover);
+  const active = ranked[0] ? {
+    id: ranked[0].id, name: ranked[0].name, turnover: ranked[0].turnover, priorTurnover: ranked[0].priorTurnover,
+    runnerUp: ranked[1] ? { name: ranked[1].name, turnover: ranked[1].turnover } : undefined,
+  } : null;
+  const addCount = (n: HomeName) => n.opened + n.added;
+  const cutCount = (n: HomeName) => n.cut + n.exited;
+  const adds = [...input.names].filter((n) => addCount(n) > 0).sort((a, b) => addCount(b) - addCount(a) || b.flow - a.flow);
+  const cuts = [...input.names].filter((n) => cutCount(n) > 0).sort((a, b) => cutCount(b) - cutCount(a) || a.flow - b.flow);
+  const crowdAdd = adds[0];
+  const crowdCut = cuts[0];
+  const crowd = crowdAdd && crowdCut ? {
+    added: { cusip: crowdAdd.cusip, company: crowdAdd.company, count: addCount(crowdAdd), flow: crowdAdd.flow },
+    cut: { cusip: crowdCut.cusip, company: crowdCut.company, count: cutCount(crowdCut), flow: crowdCut.flow },
+    others: [
+      ...adds.filter((n) => n.cusip !== crowdAdd.cusip && addCount(n) === addCount(crowdAdd)).map((n) => ({ cusip: n.cusip, company: n.company, count: addCount(n), side: "added" as const })),
+      ...cuts.filter((n) => n.cusip !== crowdCut.cusip && cutCount(n) === cutCount(crowdCut)).map((n) => ({ cusip: n.cusip, company: n.company, count: cutCount(n), side: "cut" as const })),
+    ].slice(0, 4),
+  } : null;
+  return {
+    eyebrow: homeTitle(input.period),
+    headline,
+    sentence: homeSentence(input),
+    hero, inflow,
+    totals: { bought: input.boughtTotal, sold: input.soldTotal, net: input.boughtTotal - input.soldTotal, books: input.books },
+    bought: bought ? { cusip: bought.cusip, company: bought.company, flow: bought.flow } : null,
+    sold: sold ? { cusip: sold.cusip, company: sold.company, flow: sold.flow } : null,
+    active, crowd,
+    moves: [...input.moves].sort((a, b) => Math.abs(b.flow) - Math.abs(a.flow)).slice(0, 9),
+    funds: [...input.fundRows].sort((a, b) => b.turnover - a.turnover),
+    notes: input.notes,
+  };
+}

@@ -160,6 +160,13 @@ export default {
         const fundParam = url.searchParams.get("fund") || "";
         const fund = /^[a-zA-Z0-9_-]{1,80}$/.test(fundParam) ? fundParam : undefined;
         const ids = rotationIds(scope, (await store.getWorkspace()).investors, fund);
+        if (scope === "floor" && !fund && !sector) {
+          const baked = await cfJson<RotationData>(env, request, `/cf/rotation-floor-${period}.json`);
+          if (baked) {
+            headers.set("cache-control", "public, max-age=300");
+            return json(baked, 200, headers);
+          }
+        }
         const builtIds = ids.filter((i) => built.filers.includes(i));
         const outside: FilerInput[] = ids.filter((i) => !built.filers.includes(i)).map((investorId) => ({ investorId, reason: "This Cloudflare copy serves the built-in filings only. Imported filers stay on the Node server." }));
         const load = async (p: string) => Promise.all(builtIds.map(async (fid) => {

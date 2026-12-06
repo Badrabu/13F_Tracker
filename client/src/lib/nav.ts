@@ -1,3 +1,3 @@
-// Phone bar: Home, Moves, Sectors, Funds, and More.
-export const MOBILE_PRIMARY = ["Home", "Changes", "Rotation", "Dossiers"] as const;
-export const MOBILE_MORE = ["Stocks", "Congress", "Watchlist", "Sources", "Preferences"] as const;
+// Phone bar: Home, Sectors, Funds, Stocks, and More.
+export const MOBILE_PRIMARY = ["Home", "Rotation", "Dossiers", "Stocks"] as const;
+export const MOBILE_MORE = ["Changes", "Cross-investor", "Options", "Congress", "Watchlist", "Sources", "Preferences"] as const;

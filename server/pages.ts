@@ -8,6 +8,7 @@ import { loadSets, prepareBooks, selectPeriod, type Prepared } from "./research"
 import { labelIssuer } from "./issuers";
 import { deltaFor } from "./delta";
 import { sectors } from "./sectors";
+import { looksLikeThousands } from "@shared/valueScale";
 
 type Opts = { period?: string; active?: string[]; custom?: { id: string; cik: string }[] };
 const cache = new Map<string, { at: number; prepared: Prepared[] }>();
@@ -65,6 +66,7 @@ export function dossier(visitor: string | undefined, id: string, dataDir = "data
     filed: current.base.filed, url: current.base.url, positions: current.holdings.size, totalValue: current.total, top,
     quarters: x.books!.map((q) => ({ period: q.period, filed: q.base.filed, url: q.base.url, positions: q.holdings.size, totalValue: q.total, optionLines: q.optionLines, amended: q.docs.length > 1 })),
     concentration: conc, history,
+    valueNote: looksLikeThousands(holdings.map((h) => ({ shares: h.shares, value: h.value }))),
     positionsBefore: previous?.holdings.size, valueBefore: previous?.total,
     book: holdings.map((h) => ({ cusip: h.cusip, company: labelIssuer(h.name, h.cusip, h.class, dataDir), weight: weight(h.value, current.total) })),
   };
