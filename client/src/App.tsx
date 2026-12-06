@@ -17,6 +17,11 @@ import { APP_SHA } from "./lib/build";
 import { FLOW_RULE } from "@shared/delta";
 import { SECTOR_SOURCE_LINE } from "@shared/sectors";
 import { followStatus, followCik, followId, floorInvestors, isBuiltin, cikFromUrl, type FollowResult } from "@shared/follows";
+import { QUEUED, SCHEDULED, QUEUED_HELP, FAIL_LOAD } from "@shared/copy";
+import type { TrackedView } from "@shared/tracked";
+import { pendingFollows } from "@shared/pending";
+import { PendingFunds, FundNotLoaded } from "./components/PendingFunds";
+import { trackedId } from "@shared/ids";
 
 const badQuarterNote = (q: string) => `"${q}" isn't a quarter like 2026-Q2, so the latest comparison is shown.`;
 const SCOPE_KEY = "filing-watch-scope";
@@ -85,7 +90,6 @@ import { useForm } from "react-hook-form";
 import type {
   Investor,
   Move,
-  RefreshState,
   ResearchData,
   RowCounts,
   Settings,
@@ -278,7 +282,7 @@ function Dashboard() {
   const [period, setPeriod] = useState(initialRoute.period || "");
   useLayoutEffect(() => { setSelected(null); }, [view, target, period, scope, investorFilter, category]);
   // Same cache entry SourceRefresh polls; read here for the Follow button's Loading / Failed states.
-  const refreshStatus = useQuery<RefreshState>({ queryKey: ["/api/refresh"] });
+  const trackedQuery = useQuery<{ filers: TrackedView[] }>({ queryKey: ["/api/tracked"], staleTime: 60_000 });
   const research = useQuery<ResearchData>({
     queryKey: ["/api/research", period],
     queryFn: async () => (await apiRequest("GET", `/api/research${period ? `?period=${period}` : ""}`)).json(),
@@ -545,7 +549,8 @@ function Dashboard() {
   function statusOf(id: string | undefined, pendingKey?: string) {
     if (followPending && (followPending === id || followPending === pendingKey)) return "Loading" as const;
     const inv = id ? state?.investors.find((i) => i.id === id) : undefined;
-    return followStatus(inv, { coverage: data?.coverage.find((c) => c.investorId === id), refresh: refreshStatus.data });
+    const tracked = id ? trackedQuery.data?.filers.find((t) => t.id === id) : undefined;
+    return followStatus(inv, { coverage: data?.coverage.find((c) => c.investorId === id), tracked });
   }
   function applyFollow(r: FollowResult, key: string) {
     if (r.action === "already") return;
@@ -556,10 +561,9 @@ function Dashboard() {
       onSuccess: () => {
         setNotice(
           inv.category === "13F" && !isBuiltin(inv.id)
-            ? `Following ${inv.name}. Loading its filings from SEC; existing results stay available meanwhile.`
+            ? `Following ${inv.name}. ${QUEUED_HELP}`
             : `Following ${inv.name}. Their moves are now on My Desk.`,
         );
-        queryClient.invalidateQueries({ queryKey: ["/api/refresh"] });
         queryClient.invalidateQueries({ queryKey: ["/api/research"] });
       },
       onSettled: () => setFollowPending(null),
@@ -567,13 +571,10 @@ function Dashboard() {
   }
   const followById = (id: string) => state && applyFollow(followId(state, id), id);
   const followByCik = (m: { cik: string; entity: string }) => state && applyFollow(followCik(state, m), `cik:${m.cik}`);
-  async function retryImport(id: string) {
-    try {
-      queryClient.setQueryData(["/api/refresh"], await (await apiRequest("POST", "/api/refresh", { investorId: id })).json());
-    } catch (e) {
-      setNotice(`Couldn't start the import: ${(e as Error).message.replace(/^\d+:\s*/, "")}`);
-    }
-  }
+  const openPending = () => {
+    navigate("Watchlist");
+    requestAnimationFrame(() => document.getElementById("pending-funds")?.scrollIntoView({ block: "start" }));
+  };
   const isPage = !!PAGE_SLUGS[view] && !!target;
   const pageQuery = useQuery<DossierData | NameCheckData>({
     queryKey: ["/api/page", view, target, data?.period],
@@ -618,7 +619,7 @@ function Dashboard() {
       compact={compact}
       onFollow={() => followById(id)}
       onUnfollow={() => setRemoveId(id)}
-      onRetry={() => retryImport(id)}
+      onInfo={openPending}
     />
   );
   if (workspace.isLoading || research.isLoading)
@@ -747,7 +748,7 @@ function Dashboard() {
             onFollowId={followById}
             onFollowCik={followByCik}
             onUnfollow={(id) => setRemoveId(id)}
-            onRetry={retryImport}
+            onInfo={openPending}
             onOpen={openFiler}
           />
           <div className="top-meta">
@@ -1316,6 +1317,7 @@ function Dashboard() {
           )}
           {view === "Watchlist" && (
             <>
+              <PendingFunds rows={pendingFollows(state.investors, trackedQuery.data?.filers || [], new Set(data.coverage.map((c) => c.investorId)))} />
               <div className="watchlist-toolbar">
                 <label className="searchbox">
                   <Search size={17} />
@@ -1338,8 +1340,7 @@ function Dashboard() {
                     setNotice("");
                     mutation.mutate(r.state, {
                       onSuccess: () => {
-                        setNotice(`Followed ${r.added.length + r.restored.length} names from the list.${r.skipped.length ? ` ${r.skipped.length} skipped.` : ""} New 13F filers load from SEC in the background.`);
-                        queryClient.invalidateQueries({ queryKey: ["/api/refresh"] });
+                        setNotice(`Followed ${r.added.length + r.restored.length} names from the list.${r.skipped.length ? ` ${r.skipped.length} skipped.` : ""} ${QUEUED_HELP}`);
                         queryClient.invalidateQueries({ queryKey: ["/api/research"] });
                       },
                     });
@@ -1402,7 +1403,7 @@ function Dashboard() {
                             data-testid={`coverage-tag-${i.id}`}
                             aria-live="polite"
                           >
-                            {fs==="Loading"&&!c&&!isBuiltin(i.id)?"Queued for next data refresh":fs==="Loading"&&!c?<><Loader2 size={12} className="spin" aria-hidden="true"/>Loading filings from SEC…</>:fs==="Failed"?"Import failed · use ↻ to retry":c?.status==="Awaiting filing"?`${awaitingLabel(data.period)} · compared through ${quarter(c.comparedThrough!)}`:c?.status==="Not retained"?"Not retained · older quarter on EDGAR":c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?data.congress.trades.some(t=>t.investorId===i.id)?"Transactions + review":"Reports need review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
+                            {fs==="Queued"?QUEUED:fs==="Scheduled"?SCHEDULED:fs==="Failed"?(trackedQuery.data?.filers.find((t)=>t.id===i.id)?.reason||FAIL_LOAD):fs==="Loading"?"Saving…":c?.status==="Awaiting filing"?`${awaitingLabel(data.period)} · compared through ${quarter(c.comparedThrough!)}`:c?.status==="Not retained"?"Not retained · older quarter on EDGAR":c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?data.congress.trades.some(t=>t.investorId===i.id)?"Transactions + review":"Reports need review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
                           </span>
                           {i.paused && (
                             <span className="tag neutral">Paused</span>
@@ -1635,9 +1636,12 @@ function Dashboard() {
               <span>{quarter(data.previousPeriod)} → {quarter(data.period)}</span>
               <QuarterPicker data={data} value={period} onChange={setPeriod} busy={pageQuery.isFetching} />
             </div>
+            {target && !pageQuery.data && (statusOf(target) === "Queued" || statusOf(target) === "Scheduled" || statusOf(target) === "Failed") ? (
+              <FundNotLoaded status={statusOf(target) as "Queued" | "Scheduled" | "Failed"} name={investorMap[target]?.name || target} reason={trackedQuery.data?.filers.find((t) => t.id === target)?.reason || ""} onPending={openPending} />
+            ) : (
             <DossierView
               d={pageQuery.data as DossierData | undefined}
-              loading={pageQuery.isLoading || (!pageQuery.data && statusOf(target) === "Loading")}
+              loading={pageQuery.isLoading}
               failed={target ? pageError : "Open a Dossier from a filer's name."}
               data={data}
               state={state}
@@ -1649,6 +1653,7 @@ function Dashboard() {
               onMoves={() => openFiler(target)}
               onOptions={() => navigate("Options")}
             />
+            )}
             </>
           )}
           {view === "Name Check" && !deskEmpty && (
@@ -2115,7 +2120,7 @@ function InvestorForm({
     const name = (display.trim() || niceName(picked.entity)).slice(0, 100);
     if (existing.some(i => !i.removed && i.name.toLowerCase() === name.toLowerCase())) { setError("That display name is already used. Choose a different one."); return; }
     onAdd({
-      id: `custom-${Date.now()}`, name, firm: niceName(picked.entity).slice(0, 130), category: "13F",
+      id: trackedId(picked.cik), name, firm: niceName(picked.entity).slice(0, 130), category: "13F",
       url: `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${picked.cik}&type=13F-HR`,
       priority: false, paused: false, muted: false, removed: false,
     });
@@ -2126,7 +2131,7 @@ function InvestorForm({
         <DialogTitle>Add an investor</DialogTitle>
         <DialogDescription>
           {mode === "sec"
-            ? "Search SEC EDGAR by fund, manager or SEC ID (CIK). Filings import automatically after you add."
+            ? "Search SEC EDGAR by fund, manager or SEC ID (CIK). Filings are not in the site until the next data refresh. After you add, open Watchlist, Pending funds."
             : "Congressional and commentary sources are tracked from the link you provide and stay source-only unless supported."}
         </DialogDescription>
         <div className="add-mode" role="tablist" aria-label="Source type">
