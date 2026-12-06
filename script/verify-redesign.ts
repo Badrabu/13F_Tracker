@@ -58,7 +58,10 @@ close(story.opened[2]!.valueAfter, 343e6, "nvidia position");
 close(story.exits[0]!.flow, -533e6, "warner");
 close(story.exits[1]!.flow, -417e6, "amazon exit");
 
-const nvidia = (period: string) => nameCheck(undefined, "67066G104", "data", { period });
+const nvidia = (period: string) => {
+  const page = nameCheck(undefined, "67066G104", "data", { period });
+  return { ...page, rows: page.rows.filter((r) => ids.includes(r.investorId)) };
+};
 const now = nvidia("2026-09-30");
 const june = nvidia("2026-06-30");
 const march = nvidia("2026-03-31");

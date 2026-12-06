@@ -13,14 +13,17 @@ const { tradingFlow } = await import("../shared/delta");
 const { loadResearch } = await import("../server/research");
 const { nameStatus, moveId, qualifies } = await import("../shared/pages");
 const { initialState } = await import("../shared/seed");
+const { floorInvestors } = await import("../shared/follows");
 const settings = initialState.settings;
 const research = loadResearch(undefined);
 const moveFor = (id: string, cusip: string) => research.moves.find((m) => m.id === moveId(id, cusip, research.period));
+const starter = new Set(floorInvestors().filter((i) => i.category === "13F").map((i) => i.id));
 
-// Microsoft: a mix of statuses across six funds.
-const n = nameCheck(undefined, "594918104");
-assert.equal(n.company, "Microsoft Corp");
-assert.equal(n.securityClass, "COM");
+// Microsoft: a mix of statuses across the six starter funds. Added funds may hold it too.
+const all = nameCheck(undefined, "594918104");
+assert.equal(all.company, "Microsoft Corp");
+assert.equal(all.securityClass, "COM");
+const n = { ...all, rows: all.rows.filter((r) => starter.has(r.investorId)) };
 assert.deepEqual(n.rows.map((r) => r.investorId).sort(), ["ackman", "cohen", "griffin", "loeb", "tepper", "wood"]);
 for (let i = 1; i < n.rows.length; i++) assert.ok(Math.max(n.rows[i - 1].value, n.rows[i - 1].previousValue) >= Math.max(n.rows[i].value, n.rows[i].previousValue), "rows sorted by size");
 const status = Object.fromEntries(n.rows.map((r) => [r.investorId, nameStatus(r, moveFor(r.investorId, n.cusip), settings)]));
