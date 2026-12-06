@@ -11,6 +11,7 @@ import { FUNDS, LOW_COVERAGE, UNCLASSIFIED } from "@shared/sectors";
 import { chartCsv, divergingTable, formatMoneyTriplet, heatTable, pairLabel, pct1, quarterLabel, signedUsd, toneOf, toneWord, usd, type DivergingDatum } from "@shared/charts";
 import { parseRoute, routeHash } from "@/lib/routes";
 import { ChartFrame, DivergingBars, FlowLegend, HeatGrid } from "./charts";
+import { Footnotes, KpiCard, Segmented, Waterfall } from "./ui/desk";
 
 export const ROTATION_SUBTITLE = "Estimated trading flow among funds you follow, from quarter-end share-count changes. Sectors are SIC-derived (SEC), not GICS. 13F is not a trade feed.";
 const nameOf = (m: Record<string, Investor>, id: string) => m[id]?.name || id;
@@ -23,6 +24,7 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
   const [sector, setSector] = useState<string | undefined>(initial.sector);
   const [showPartial, setShowPartial] = useState(false);
   const [mode, setMode] = useState<"bars" | "heat" | "quad">(initial.rotationView || "bars");
+  const [level, setLevel] = useState<"story" | "chart" | "data">("story");
   const [exitsOnly, setExitsOnly] = useState(false);
   const [fund, setFund] = useState(initial.fund || "");
   const q = useQuery<RotationData>({
@@ -61,7 +63,7 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
 
   return (
     <div className="page-stack" data-testid="rotation">
-      <p className="rotation-lines" data-testid="rotation-lines"><Info size={15} aria-hidden="true" /> Sectors come from each company's SEC industry code (SIC), not GICS. Estimated flow is shares added or sold times the implied 13F price. Weights are share-book, not AUM.</p>
+      <RotationStory d={d} level={level} onLevel={setLevel} onPick={setSector} />
 
       {compared === 0 && d.notCompared.length === 0 ? (
         <section className="page-card" data-testid="rotation-empty">
@@ -251,6 +253,59 @@ function Heat({ d, onSelect }: { d: RotationData; onSelect: (s: string) => void 
       note="Each column compares a quarter with the one before it. A fund appears only in columns where both quarters are on file." testId="rotation-heat">
       <HeatGrid rows={rows} cols={cols} cells={cells} onSelect={onSelect} testId="rotation-heat-grid" />
     </ChartFrame>
+  );
+}
+
+function RotationStory({ d, level, onLevel, onPick }: {
+  d: RotationData; level: "story" | "chart" | "data"; onLevel: (level: "story" | "chart" | "data") => void; onPick: (id: string) => void;
+}) {
+  const sectors = d.sectors.filter((s) => s.id !== UNCLASSIFIED && s.id !== FUNDS);
+  const sold = [...sectors].filter((s) => s.flow < 0).sort((a, b) => a.flow - b.flow)[0];
+  const bought = [...sectors].filter((s) => s.flow > 0).sort((a, b) => b.flow - a.flow)[0];
+  const swing = [...sectors].sort((a, b) => Math.abs(b.flow) - Math.abs(a.flow))[0];
+  const headline = sold && bought ? `Money left ${sold.name} and moved into ${bought.name}` : "Sector rotation";
+  const inside = useQuery<RotationData>({
+    queryKey: ["/api/rotation", d.scope, d.period, swing?.id, "inside"],
+    enabled: !!swing,
+    queryFn: async () => (await apiRequest("GET", `/api/rotation?scope=${d.scope}&period=${encodeURIComponent(d.period)}&sector=${swing!.id}`)).json(),
+  });
+  const drivers = (inside.data?.constituents?.rows || []).filter((r) => Math.abs(r.flow) >= 100_000_000).slice(0, 8);
+  return (
+    <section className="rotation-story" data-testid="rotation-story">
+      <h2>{headline}</h2>
+      <Segmented label="How to read the sector map" value={level} onChange={(id) => onLevel(id as "story" | "chart" | "data")} options={[{ id: "story", label: "Story" }, { id: "chart", label: "Chart" }, { id: "data", label: "Data" }]} />
+      <div className="kpi-row">
+        <KpiCard label="Net" value={`${d.totals.flow >= 0 ? "▲" : "▼"} ${signedUsd(d.totals.flow)}`} />
+        <KpiCard label="Bought" value={`▲ ${signedUsd(d.totals.buys)}`} />
+        <KpiCard label="Sold" value={`▼ ${signedUsd(d.totals.sells)}`} />
+        <KpiCard label="Classified" value={pct1(d.coverage.percent)} note={d.lowCoverage ? "Low coverage. The rest is Unclassified." : "The rest is Unclassified."} />
+      </div>
+      {level === "story" && swing && (
+        <div className="home-hero-grid">
+          <div>
+            <h3>Inside {swing.name}</h3>
+            <Waterfall parts={[
+              { label: "New", value: swing.opened },
+              { label: "Added", value: swing.added },
+              { label: "Trimmed", value: swing.trimmed },
+              { label: "Exits", value: swing.exited },
+              { label: "Net", value: swing.flow },
+            ]} />
+          </div>
+          <div>
+            <h3>Moves of $100M or more</h3>
+            {drivers.length ? (
+              <ul className="driver-list">
+                {drivers.map((r) => (
+                  <li key={r.cusip}><button type="button" className="link-button" onClick={() => onPick(swing.id)}>{r.company}</button> <span className={`num ${r.flow >= 0 ? "buy" : "sell"}`}>{r.flow >= 0 ? "▲" : "▼"} {signedUsd(r.flow)}</span></li>
+                ))}
+              </ul>
+            ) : <p>No single position in {swing.name} moved $100M or more, or that list is still loading.</p>}
+          </div>
+        </div>
+      )}
+      <Footnotes items={["Sectors are the issuer's SEC SIC code, not GICS.", FLOW_RULE, "The previous quarter is the dashed comparison on the chart when that pair is on file."]} />
+    </section>
   );
 }
 

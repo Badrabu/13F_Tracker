@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import { signedUsd } from "@shared/charts";
+import { pct1, signedUsd, usd } from "@shared/charts";
 import type { HomeCard } from "@shared/home";
+import type { HomeDesk } from "@shared/home";
+import { DebugGallery, DivergingBars, Footnotes, FundAvatar, HeroInsight, KpiCard, moneyOrBlank, Segmented, StockChip } from "./ui/desk";
 
 export type HomePayload = {
   period: string;
@@ -10,35 +12,123 @@ export type HomePayload = {
   sentence: string;
   fundCount: number;
   cards: HomeCard[];
+  desk?: HomeDesk;
+  notes?: HomeDesk["notes"];
 };
 
-export function HomeView({ period, scope }: { period: string; scope: string }) {
+const FLOW = "Estimated flow is the share-count change times the implied 13F price. A new position counts its current reported value. A full exit counts the prior reported value, as a negative. Continuing positions use the current implied price.";
+
+export function HomeView({ period, scope, onScope }: { period: string; scope: string; onScope?: (scope: "desk" | "floor") => void }) {
   const home = useQuery<HomePayload>({
     queryKey: ["/api/home", period, scope],
     queryFn: async () => (await apiRequest("GET", `/api/home?scope=${scope}${period ? `&period=${encodeURIComponent(period)}` : ""}`)).json(),
   });
+  const debug = import.meta.env.DEV && typeof window !== "undefined" && window.location.hash.includes("debug=ui");
   if (home.isLoading) return <p data-testid="home-loading">Reading the stored filings…</p>;
   if (home.isError || !home.data) return <p>This quarter's summary is not available. The filings pages are unchanged.</p>;
   const data = home.data;
+  const desk = data.desk;
+  const notes = desk?.notes || [];
   return (
-    <section className="home-view" data-testid="home-view">
-      <div className="eyebrow">This quarter in 30 seconds</div>
-      <h1>{data.title}</h1>
-      <p>{data.sentence}</p>
-      <div className="home-cards">
-        {data.cards.map((card) => (
-          <article key={card.id} className="home-card" data-testid={`home-${card.id}`}>
-            <p>{card.sentence}</p>
-            <strong>{signedUsd(card.value)}</strong>
-            <svg className="spark" viewBox="0 0 80 24" aria-hidden="true">
-              <path d={spark(card.value)} fill="none" stroke="currentColor" strokeWidth="2" />
-            </svg>
-            <a href={card.href}>See the chart</a>
-            <a href={card.filingsHref}>See the filings</a>
-            {card.note && <p className="fine">{card.note}</p>}
-          </article>
-        ))}
-      </div>
+    <section className="home-desk" data-testid="home-view">
+      {debug && <DebugGallery />}
+      <p className="eyebrow">{desk?.eyebrow || data.title}</p>
+      <h1>{desk?.headline || data.title}</h1>
+      <p className="lede">{desk?.sentence || data.sentence}</p>
+      {onScope && (
+        <Segmented label="Whose filings to summarize" value={scope} onChange={(id) => onScope(id as "desk" | "floor")} options={[{ id: "desk", label: "My Desk" }, { id: "floor", label: "The Floor" }]} />
+      )}
+      {desk?.hero ? (
+        <div className="home-hero-grid">
+          <HeroInsight
+            eyebrow={`Biggest swing · ${desk.hero.funds} funds`}
+            value={`${desk.hero.flow >= 0 ? "▲" : "▼"} ${signedUsd(desk.hero.flow)}`}
+            text={concentrationText(desk, data.fundCount)}
+            actions={
+              <>
+                <a href={`#/rotation?sector=${encodeURIComponent(desk.hero.sectorId)}`}>See sector rotation →</a>
+                <a href={`#/rotation?sector=${encodeURIComponent(desk.hero.sectorId)}`}>Who sold {desk.hero.sector}</a>
+              </>
+            }
+          >
+            <DivergingBars rows={desk.hero.bars.map((b) => ({ id: b.id, label: b.name, value: b.flow, previous: b.previous }))} />
+          </HeroInsight>
+          <div className="home-side">
+            {desk.inflow && (
+              <article className="kpi-card">
+                <span>Biggest inflow</span>
+                <strong>{desk.inflow.sector}</strong>
+                <p className="num buy">▲ {signedUsd(desk.inflow.flow)}</p>
+                <small>{desk.inflow.funds} of {data.fundCount} funds traded it</small>
+                <small>{desk.inflow.top.map((f) => f.name).join(" · ") || "Contributing funds are not listed for this sector."}</small>
+              </article>
+            )}
+            <article className="kpi-card">
+              <span>All funds, net</span>
+              <strong className={`num ${desk.totals.net >= 0 ? "buy" : "sell"}`}>{desk.totals.net >= 0 ? "▲" : "▼"} {signedUsd(desk.totals.net)}</strong>
+              <small>Bought {usd(desk.totals.bought)} · sold {usd(desk.totals.sold)}</small>
+              {desk.totals.books.length >= 2 && <span className="fine">Share book across stored quarters</span>}
+            </article>
+          </div>
+        </div>
+      ) : (
+        <div className="home-cards">
+          {data.cards.map((card) => (
+            <article key={card.id} className="home-card" data-testid={`home-${card.id}`}>
+              <p>{card.sentence}</p>
+              <strong className="num">{signedUsd(card.value)}</strong>
+              <a href={card.href}>See the chart</a>
+              <a href={card.filingsHref}>See the filings</a>
+            </article>
+          ))}
+        </div>
+      )}
+      {desk && (
+        <div className="kpi-row">
+          <KpiCard testId="home-bought" label="Most bought" value={desk.bought ? `▲ ${signedUsd(desk.bought.flow)}` : "Not available"} note={desk.bought?.company} />
+          <KpiCard testId="home-sold" label="Most sold" value={desk.sold ? `▼ ${signedUsd(desk.sold.flow)}` : "Not available"} note={desk.sold?.company} />
+          <KpiCard testId="home-fund" label="Most active" value={desk.active ? `${(desk.active.turnover * 100).toFixed(0)}%` : "Not available"} note={desk.active ? `${desk.active.name}${desk.active.priorTurnover != null ? ` · prior pair ${(desk.active.priorTurnover * 100).toFixed(0)}%` : ""}${desk.active.runnerUp ? ` · next ${desk.active.runnerUp.name} ${(desk.active.runnerUp.turnover * 100).toFixed(0)}%` : ""}` : "Needs at least 10 positions"} />
+          <KpiCard testId="home-crowd" label="Crowd move" value={desk.crowd ? `${desk.crowd.added.count} of ${data.fundCount}` : "Not available"} note={desk.crowd ? `added ${desk.crowd.added.company}. ${desk.crowd.cut.count} of ${data.fundCount} cut ${desk.crowd.cut.company}.` : undefined} />
+        </div>
+      )}
+      {desk && (
+        <div className="home-lower">
+          <section>
+            <h2>Biggest moves</h2>
+            <ol className="move-board">
+              {desk.moves.map((m) => (
+                <li key={m.cusip}>
+                  <StockChip name={m.company} cusip={m.cusip} href={`#/names/${m.cusip}`} />
+                  <span className="avatar-stack" aria-label={`${m.up} funds up, ${m.down} funds down`}>▲ {m.up} · ▼ {m.down}</span>
+                  <span className={`num ${m.flow >= 0 ? "buy" : "sell"}`}>{m.flow >= 0 ? "▲" : "▼"} {signedUsd(m.flow)}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+          <section>
+            <h2>Funds this quarter</h2>
+            <ol className="fund-board">
+              {desk.funds.map((f) => (
+                <li key={f.id}>
+                  <FundAvatar name={f.name} />
+                  <a href={`#/funds/${f.id}`}>{f.name}</a>
+                  {f.suspect && <span className="k-chip">$K?</span>}
+                  <span className="num">{(f.turnover * 100).toFixed(0)}%</span>
+                  <span className={`num ${f.net >= 0 ? "buy" : "sell"}`}>{moneyOrBlank(f.net, f.suspect)}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+      )}
+      <Footnotes items={[
+        FLOW,
+        "The biggest swing excludes Unclassified. If one fund is at least half of that sector's flow, the line says so and shows the sector without that fund.",
+        "Most active is one-way turnover among funds with at least 10 positions. The prior figure is the previous quarter pair.",
+        "Crowd ties use the larger dollar flow. Other names with the same count are listed beside the card when they exist.",
+        notes.length ? `${notes.map((n) => n.name).join(" and ")} report values whose median implied price is under $1. Their dollar figures are blank and marked $K?. The stored filings were not rescaled.` : "No fund on file has a median implied price under $1.",
+        "Share-book sparklines are drawn only when at least two stored quarters exist.",
+      ]} />
       <div className="home-explore">
         <a href="#/rotation">Sectors</a>
         <a href="#/stocks">Stocks</a>
@@ -48,7 +138,10 @@ export function HomeView({ period, scope }: { period: string; scope: string }) {
   );
 }
 
-function spark(value: number): string {
-  const end = value >= 0 ? 6 : 18;
-  return `M2 12 L28 12 L52 ${end} L78 ${end}`;
+function concentrationText(desk: HomeDesk, fundCount: number): string {
+  const hero = desk.hero!;
+  const base = `${hero.sector} net ${hero.flow >= 0 ? "buying" : "selling"} of ${signedUsd(hero.flow)} across ${hero.funds} of ${fundCount} funds.`;
+  const c = hero.concentration;
+  if (!c) return base;
+  return `${base} ${c.fund} was ${pct1(c.share * 100)} of it, share book ${usd(c.bookBefore)} → ${usd(c.bookAfter)}. Without it, ${hero.sector} was ${signedUsd(c.without)}.`;
 }

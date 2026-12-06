@@ -116,6 +116,8 @@ export type DossierData = {
   book?: { cusip: string; company: string; weight: number }[];
   sectors?: DossierSectorMix[];
   sectorCoverage?: { percent: number; classified: number; total: number };
+  /** Shown quarter's median implied price is under $1. Dollar figures stay stored and are blanked in the UI. */
+  valueNote?: boolean;
 };
 export type NameCheckRow = { investorId: string; compared: boolean; period: string; previousPeriod?: string; shares: number; previousShares: number; value: number; previousValue: number; weight: number; previousWeight: number; rank?: number; calls: number; previousCalls: number; puts: number; previousPuts: number; callValue: number; putValue: number; history: { period: string; shares: number; value: number }[]; /** Implied-13F-price flow for this pair. Null when the filer isn't compared this quarter. */ flow: number | null; /** Reported value change. Null when not compared. Includes price movement. */ valueChange: number | null; filed: string; url: string };
 export type NameSector = { id: string; name: string; source: "fund-vehicle" | "override" | "sic" | "unclassified"; sic?: string; sicDescription?: string; note?: string };

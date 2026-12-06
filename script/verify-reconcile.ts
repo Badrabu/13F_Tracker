@@ -139,8 +139,11 @@ const close = (a: number, b: number) => Math.abs(a - b) < 1e-6 * Math.max(1, Mat
   assert.ok(rot.includes("SIC-derived") && rot.includes("not GICS"));
   const labels = fs.readFileSync("shared/labels.ts", "utf8");
   assert.ok(labels.includes("SNAPSHOT_LINE") && labels.includes("LAG_LINE") && labels.includes("FOOTER_LINE"));
-  assert.ok(!/avatar|manager photo|illustrated face/i.test(fs.readFileSync("client/src/components/Pages.tsx", "utf8")));
-  assert.ok(!/avatar|manager photo/i.test(rot));
+  // Initials marks (FundAvatar) are allowed. Photos and drawn faces of managers are not.
+  const pagesSrc = fs.readFileSync("client/src/components/Pages.tsx", "utf8");
+  const desk = fs.readFileSync("client/src/components/ui/desk.tsx", "utf8");
+  assert.ok(!/manager photo|illustrated face|photo of/i.test(pagesSrc + rot + desk));
+  assert.ok(desk.includes("initials"), "fund marks are initials, not pictures");
   assert.ok(fs.readFileSync("package.json", "utf8").includes("verify-reconcile.ts"));
   // verify-* scripts stay offline: no fetch to EDGAR or OpenFIGI (comments may name the path).
   for (const script of fs.readdirSync("script").filter((n) => n.startsWith("verify-"))) {

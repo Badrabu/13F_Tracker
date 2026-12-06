@@ -1,7 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import { SNAPSHOT_LINE } from "@shared/labels";
+import { FLOW_RULE } from "@shared/delta";
 import { nextRun } from "@shared/schedule";
 import type { FilingCheck } from "@shared/schema";
+import type { ValueNote } from "@shared/home";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 function shortDate(iso: string | undefined): string {
@@ -20,32 +24,51 @@ function quarterName(period: string): string {
   return `Q${Math.ceil(Number(period.slice(5, 7)) / 3)} ${period.slice(0, 4)}`;
 }
 
-export function StatusPill({ period, filed, checkedAt, check }: { period?: string; filed?: string; checkedAt?: string; check?: FilingCheck }) {
+export function StatusPill({ period, filed, checkedAt, check, fundCount, notes = [] }: {
+  period?: string; filed?: string; checkedAt?: string; check?: FilingCheck; fundCount?: number; notes?: ValueNote[];
+}) {
   const [open, setOpen] = useState(false);
+  const noteQuery = useQuery<{ notes?: ValueNote[] }>({
+    queryKey: ["/api/home", period || "", "floor"],
+    enabled: !!period,
+    staleTime: 120_000,
+    queryFn: async () => (await apiRequest("GET", `/api/home?scope=floor${period ? `&period=${encodeURIComponent(period)}` : ""}`)).json(),
+  });
+  const shown = noteQuery.data?.notes || notes;
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem("seen13f")) setOpen(true);
+    } catch { /* ignore */ }
+  }, []);
+  function close() {
+    setOpen(false);
+    try { localStorage.setItem("seen13f", "1"); } catch { /* ignore */ }
+  }
   if (!period || !checkedAt) {
     return <span className="status-pill" data-testid="status-pill">Update status not available</span>;
   }
   const mismatch = (check?.rowMismatch || 0) + (check?.valueMismatch || 0) > 0;
-  const checked = new Date(checkedAt);
-  const ageDays = Number.isFinite(checked.getTime()) ? (Date.now() - checked.getTime()) / 86400000 : 0;
-  const month = new Date().getUTCMonth() + 1;
-  const inSeason = [2, 5, 8, 11].includes(month);
-  const overdue = !inSeason && ageDays > 14;
-  const tone = mismatch || overdue ? "warn" : "ok";
-  const label = mismatch ? "Check the data" : overdue ? "Data check overdue" : `${quarterName(period)} · updated ${shortDate(filed)} · checked ${shortDate(checkedAt)}`;
+  const tone = mismatch || shown.length ? "warn" : "ok";
+  const count = fundCount ? ` · ${fundCount} funds` : "";
+  const label = `${quarterName(period)} · filed by ${shortDate(filed) || "a date that is not available"}${count}`;
   const next = nextRun(new Date());
   const nextLabel = next.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
   return (
     <span className="status-pill-wrap">
-      <button type="button" className={`status-pill ${tone}`} data-testid="status-pill" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <button type="button" className={`status-pill ${tone}`} data-testid="status-pill" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))}>
+        <span className={`status-dot ${tone}`} aria-hidden="true" />
         {label}
       </button>
+      <button type="button" className="link-button" onClick={() => setOpen(true)}>What is a 13F?</button>
       {open && (
-        <span className="status-popover" role="dialog" data-testid="status-popover">
-          <span>As of {period}. Latest filing {filed || "not available"}. Checked {longDate(checkedAt)}. Next scheduled {nextLabel}.</span>
+        <span className="status-popover" role="dialog" data-testid="status-popover" aria-label="About this data">
           <span>{SNAPSHOT_LINE}</span>
-          <span>{check ? `${check.rowMatch} filings match their row count. ${check.valueNotReported} filings do not have a stored cover total.` : "Row check is not available."}</span>
+          <span>{FLOW_RULE}</span>
+          <span>As of {period}. Latest filing {filed || "not available"}. Checked {longDate(checkedAt)}. Next scheduled {nextLabel}.</span>
+          <span>{check ? `${check.rowMatch} filings match their row count. ${check.rowMismatch} do not. ${check.valueMatch} match a stored cover total. ${check.valueMismatch} do not match. ${check.valueNotReported} do not have a stored cover total.` : "Row check is not available."}</span>
+          {shown.length ? <span>{shown.map((n) => `${n.name} (${n.periods.join(", ")})`).join("; ")} report a median implied price under $1. Dollar figures for those funds are blank. The filings were not rescaled.</span> : <span>No stored filing has a median implied price under $1.</span>}
           <a href="#/sources">About the data</a>
+          <button type="button" onClick={close}>Close</button>
         </span>
       )}
     </span>

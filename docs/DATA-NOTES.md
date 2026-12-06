@@ -34,6 +34,10 @@ Each stored filing records whether `reportedCount` equals `parsedCount`. The dat
 
 Congress disclosures and commentary are separate from 13F. `loadResearch` reads `runtime/congress.json` first and `data/congress.json` when the runtime file is absent. This copy has no stored House reports yet, so the Congress page says no PTR reports are stored and does not invent trades. Ackman's Q1 versus Q2 pair is skipped because the reporting scope differs.
 
+## Values that look like thousands
+
+Duquesne (`druckenmiller`) and Baupost (`klarman`) report share values whose median implied price is under $1 in each stored 2026 filing. Example from the note in the redesign brief: a large share count beside a small reported value. The app does not set `valueScale`. Those funds are marked `$K?`, their dollar figures are left blank on the home leaderboard, and the status sheet names them. A scale of 1000 is not written until the filings are confirmed.
+
 ## Refresh
 
 `.github/workflows/refresh.yml` is the scheduled check. It was not run from this workspace. The first run is a manual workflow dispatch with dry run on. Raw EDGAR text is not committed to `main`. Manifests, when a refresh writes them, live in `data/manifests/`. `data/meta.json` records the check time already stored on the filing files (`observed_at`), not a new SEC request.

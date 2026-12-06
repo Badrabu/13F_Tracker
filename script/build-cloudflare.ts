@@ -178,6 +178,10 @@ for (const period of periodsAvailable) {
     });
     assert.deepEqual(drilled.constituents, aggregateConstituents(top.id, lists), `rotation constituents ${period}`);
   }
+  const { constituents: _drop, ...floorPage } = live;
+  fs.writeFileSync(path.join(outDir, `rotation-floor-${period}.json`), JSON.stringify(floorPage));
+  const sectorSum = live.sectors.reduce((sum, s) => sum + s.flow, 0);
+  assert.ok(Math.abs(sectorSum - live.totals.flow) < 1, `sector flows must sum to the fund total for ${period}`);
   console.log(`cloudflare ${period}: sector map ${live.sectors.length} sectors, ${live.coverage.percent.toFixed(1)}% of share-book value classified`);
 }
 

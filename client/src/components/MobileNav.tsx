@@ -11,8 +11,8 @@ const subscribe = (fn: () => void) => {
 };
 export const useMobileNavigation = () => useSyncExternalStore(subscribe, () => mobile.matches);
 const primary = [
-  [MOBILE_PRIMARY[0], "Home", House], [MOBILE_PRIMARY[1], "Moves", Activity],
-  [MOBILE_PRIMARY[2], "Sectors", LayoutGrid], [MOBILE_PRIMARY[3], "Funds", FolderOpen],
+  [MOBILE_PRIMARY[0], "Home", House], [MOBILE_PRIMARY[1], "Sectors", LayoutGrid],
+  [MOBILE_PRIMARY[2], "Funds", FolderOpen], [MOBILE_PRIMARY[3], "Stocks", Activity],
 ] as const;
 export function MobileNav({ current, onGo }: { current: string; onGo: (key: string) => void }) {
   const moreCurrent = [...MOBILE_MORE, "Dossier", "Name Check"].includes(current);

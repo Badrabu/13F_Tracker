@@ -10,6 +10,7 @@ import { parseRoute, routeHash, QUARTER_VIEWS, SCOPE_VIEWS, PAGE_SLUGS, type Sco
 import { FollowButton, EmptyDesk, FollowListTools, FindFiler } from "./components/Follow";
 import { HomeView } from "./components/HomeView";
 import { StatusPill } from "./components/StatusPill";
+import { DetailToggle } from "./components/ui/desk";
 import { APP_TAGLINE, viewLabel, navLabel, CONGRESS_NAME, SNAPSHOT_LINE, FOOTER_LINE, awaitingLabel, moveTag, outlierChips } from "@shared/labels";
 import { versionLabel } from "@shared/version";
 import { APP_SHA } from "./lib/build";
@@ -685,17 +686,15 @@ function Dashboard() {
         </div>
         {!mobileNav && <nav aria-label="Primary">
           {([
-            ["Research", ["Home", "Changes", "Rotation", "Stocks", "Dossiers"]],
-            ["Disclosures", ["Congress"]],
-            ["Yours", ["Watchlist"]],
-            ["About", ["Sources"]],
+            ["Explore", ["Home", "Rotation", "Dossiers", "Stocks", "Cross-investor"]],
+            ["More", ["Options", "Congress", "Watchlist", "Sources"]],
           ] as const).map(([group, keys]) => (
           <div key={group}>
           <div className="nav-label">{group}</div>
           {keys.map((label) => {
             const Icon = tabs.find((t) => t[0] === label)?.[1] || FileText;
             const congressDesk = view === "Congress" || (view === "Changes" && category === "Congress" && investorFilter === "all");
-            const selected = label === "Congress" ? congressDesk : label === "Changes" ? (view === "Changes" || view === "Cross-investor" || view === "Options") && !congressDesk : view === label;
+            const selected = label === "Congress" ? congressDesk : label === "Cross-investor" ? view === "Cross-investor" : label === "Options" ? view === "Options" : label === "Home" ? view === "Home" : view === label;
             return (
             <button
               data-testid={`nav-${label}`}
@@ -714,7 +713,7 @@ function Dashboard() {
                   window.scrollTo(0, 0);
                   return;
                 }
-                if (label === "Changes" || label === "Home") setCategory("All sources");
+                if (label === "Home" || label === "Cross-investor" || label === "Options") setCategory("All sources");
                 navigate(label);
               }}
             >
@@ -729,46 +728,8 @@ function Dashboard() {
           </div>
           ))}
         </nav>}
-        <div className="priority-nav">
-          <div className="nav-label">PRIORITY NAMES</div>
-          {investors
-            .filter((i) => i.priority)
-            .slice(0, 6)
-            .map((i) => (
-              <button
-                key={i.id}
-                data-testid={`priority-${i.id}`}
-                onClick={() => {
-                  navigate("Changes");
-                  setInvestorFilter(i.id);
-                  setCategory(i.category === "13F" ? "All sources" : i.category);
-                }}
-              >
-                <span className="initial">{initials(i.name)}</span>
-                <span>{shortName(i.name)}</span>
-              </button>
-            ))}
-        </div>
-        <div className="sidebar-bottom">
-          <div className="snapshot-status">
-            <span className="status-dot" />
-            Research snapshot
-          </div>
-          <p>
-            Data checked {data.observedAt.slice(0,10)}
-            <br />
-            Not a trade feed
-          </p>
-          <button
-            data-testid="view-coverage"
-            onClick={() => navigate("Sources")}
-          >
-            View data coverage
-            <ArrowUpRight size={16} />
-          </button>
-        </div>
       </aside>
-      {mobileNav && <MobileNav current={view === "Congress" || (view === "Changes" && category === "Congress") ? "Congress" : view === "Dossier" ? "Dossiers" : view === "Name Check" || view === "Stocks" ? "Stocks" : view === "Cross-investor" || view === "Options" ? "Changes" : view}
+      {mobileNav && <MobileNav current={view === "Congress" || (view === "Changes" && category === "Congress") ? "Congress" : view === "Dossier" ? "Dossiers" : view === "Name Check" || view === "Stocks" ? "Stocks" : view}
         onGo={key => {
           if (key === "Dossiers") window.scrollTo(0, 0);
           setPendingFiler(undefined);
@@ -798,7 +759,8 @@ function Dashboard() {
           <div className="top-meta">
             <span className="as-of-chip" data-testid="as-of-chip">{asOfChip(data)}</span>
             <span className="tiny-divider" />
-            <StatusPill period={data.period} filed={data.coverage.flatMap((c) => c.filings.map((f) => f.filed)).sort().at(-1)} checkedAt={data.observedAt} check={data.filingCheck} />
+            <StatusPill period={data.period} filed={data.coverage.flatMap((c) => c.filings.map((f) => f.filed)).sort().at(-1)} checkedAt={data.observedAt} check={data.filingCheck} fundCount={floor.filter((i) => i.category === "13F").length} />
+            <DetailToggle />
             <ThemeToggle />
             <button type="button" className="theme-toggle" aria-label="Preferences" onClick={() => navigate("Preferences")}>Preferences</button>
             <span className="tiny-divider" />
@@ -831,7 +793,7 @@ function Dashboard() {
               </div>
               <h1>
                 {view === "Dossier"
-                  ? investorMap[target]?.name || (pageQuery.data as DossierData | undefined)?.name || "Dossier"
+                  ? (pageQuery.data as DossierData | undefined)?.name || investorMap[target]?.firm || investorMap[target]?.name || "Dossier"
                   : view === "Name Check"
                   ? (pageQuery.data as NameCheckData | undefined)?.company || "Name Check"
                   : view === "Home"
@@ -841,7 +803,7 @@ function Dashboard() {
                   : view === "Changes"
                   ? "Moves"
                   : view === "Cross-investor"
-                    ? "Crowd Check"
+                    ? "Crowd"
                     : view === "Rotation"
                     ? "Sector map"
                     : view === "Options"
@@ -926,23 +888,12 @@ function Dashboard() {
             ) : null}
             </div>
           </div>
-          <details id="how-to" className="how-to">
-            <summary>How to read this</summary>
-            <ul>
-              <li>A row is one reported change between two quarter-end filings.</li>
-              <li><Term id="estimated-flow">Estimated flow</Term> multiplies the share change by the implied 13F price.</li>
-              <li><Term id="13f">13F</Term> is not a trade feed: no shorts, no non-US holdings, and no trades inside the quarter.</li>
-              <li><Term id="weight">Weight</Term> is the position's share of that fund's share book.</li>
-            </ul>
-          </details>
-          {onFloor && view!=="Dossiers" && view!=="Rotation" && (
-            <p className="floor-note" data-testid="floor-note">
-              <Info size={15} aria-hidden="true" />
-              The Floor shows the {floor.length} starter names for everyone, whether or not you follow them. Your thresholds and muted securities still apply.
-            </p>
-          )}
-          {view !== "Dossiers" && view !== "Home" && <SourceRefresh observedAt={data?.observedAt} />}
-          {view === "Home" && <HomeView period={period} scope={scope} />}
+          {!["Home", "Dossiers", "Dossier", "Rotation", "Name Check", "Cross-investor", "Stocks"].includes(view) && <SourceRefresh observedAt={data?.observedAt} />}
+          {view === "Home" && <HomeView period={period} scope={scope} onScope={(sc) => {
+            setScope(sc);
+            if (sc === "desk" && investorFilter !== "all" && !investors.some((i) => i.id === investorFilter)) setInvestorFilter("all");
+            if (sc === "floor" && investorFilter !== "all" && !floor.some((i) => i.id === investorFilter)) setInvestorFilter("all");
+          }} />}
           {view === "Congress" && <CongressFeed data={data.congress} readouts={data.readouts} investors={scoped} search={search} filter={target || "all"} />}
           {notice && (
             <div
@@ -1676,8 +1627,7 @@ function Dashboard() {
           {view === "Rotation" && !deskEmpty && (
             <>
               <div className="scope-line">
-                <Info size={16} />
-                <span>{onFloor ? `The ${floor.filter((i) => i.category === "13F").length} starter 13F filers, whether or not you follow them.` : "13F funds you follow, not paused or muted."} Thresholds don't filter this map; every share-count change counts.</span>
+                <span>{quarter(data.previousPeriod)} → {quarter(data.period)}</span>
                 <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData} />
               </div>
               <RotationView scope={onFloor ? "floor" : "desk"} period={data.period} investorMap={investorMap} onOpenName={openName} onOpenDossier={openDossier}
@@ -1692,13 +1642,11 @@ function Dashboard() {
               <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData}/></div>
             <DossiersIndex investors={scoped} coverage={data.coverage} scope={scope} period={period} onFloor={()=>setScope("floor")}
               onOpen={openDossier} follow={id=>followButtonFor(id,`directory-follow-${id}`,true)}/>
-            <SourceRefresh />
           </>}
           {view === "Dossier" && (
             <>
             <div className="scope-line">
-              <Info size={16} />
-              <span>{quarter(data.previousPeriod)} → {quarter(data.period)} · Values as of quarter-end · Shares only; options kept separate</span>
+              <span>{quarter(data.previousPeriod)} → {quarter(data.period)}</span>
               <QuarterPicker data={data} value={period} onChange={setPeriod} busy={pageQuery.isFetching} />
             </div>
             <DossierView

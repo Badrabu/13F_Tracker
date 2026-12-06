@@ -12,6 +12,8 @@ import { SECTOR_SOURCE_LINE } from "@shared/sectors";
 import { pairLabel, pct1, quarterLabel, seriesTable, signedUsd, usd as chartUsd, type SeriesRow } from "@shared/charts";
 import { moveId, nameStatus, qualifies } from "@shared/pages";
 import { ChartFrame, ColumnSeries, DivergingBars, FlowLegend, LineSeries } from "./charts";
+import { fundStory, stockStory } from "@shared/stories";
+import { FundAvatar, KpiCard } from "./ui/desk";
 
 const num = (n: number) => n.toLocaleString("en-US");
 const pct = (n: number) => `${n.toFixed(2)}%`;
@@ -75,9 +77,29 @@ export function DossierView({ d, loading, failed, data, state, investor, coverag
     const m = moveByCusip.get(c.cusip);
     return !!m && !!state && qualifies(m, state.settings) && !state.mutedSecurities.includes(c.cusip);
   });
+  const story = fundStory(d.name, d.turnover?.oneWay, (d.changes || []).map((c) => ({ company: c.company, cusip: c.cusip, kind: c.kind, valueAfter: c.valueAfter, flow: c.flow })));
+  const hideDollars = !!d.valueNote;
+  const money = (n: number) => (hideDollars ? "—" : usd(n));
+  const signed = (n: number) => (hideDollars ? "—" : signedUsd(n));
   return (
     <div className="page-grid" data-testid="dossier">
       <div className="page-main">
+        <section className="fund-story" data-testid="fund-story">
+          <FundAvatar name={d.name} size={56} />
+          {hideDollars && <span className="k-chip" data-testid="value-note">$K?</span>}
+          <p>{story.headline}.</p>
+          {hideDollars && <p>Dollar figures are blank. This filing's median implied price is under $1, so the reported values may be in thousands. The stored numbers were not rescaled.</p>}
+          {story.opened.length > 0 && <p>Largest new positions: {story.opened.map((c) => `${c.company} ${money(c.valueAfter)}`).join(", ")}.</p>}
+          {story.exits.length > 0 && <p>Largest exits: {story.exits.map((c) => `${c.company} ${signed(c.flow)}`).join(", ")}.</p>}
+          {d.turnover && (
+            <div className="kpi-row">
+              <KpiCard label="Share book" value={money(d.totalValue)} series={hideDollars ? undefined : (d.quarters || []).map((q) => q.totalValue).reverse()} />
+              <KpiCard label="Positions" value={String(d.positions)} note={`${(d.changes || []).filter((c) => c.kind === "New position").length} new · ${(d.changes || []).filter((c) => c.kind === "Full exit").length} exits`} />
+              <KpiCard label="Turnover" value={`${((d.turnover.oneWay) * 100).toFixed(0)}%`} />
+              <KpiCard label="Net flow" value={hideDollars ? "—" : `${d.turnover.buys - d.turnover.sells >= 0 ? "▲" : "▼"} ${signedUsd(d.pair?.flow || 0)}`} note={hideDollars ? "Dollar figures blank" : `Bought ${usd(d.turnover.buys)} · sold ${usd(d.turnover.sells)}`} />
+            </div>
+          )}
+        </section>
         <section className="page-card dossier-facts" aria-label="Filer details">
           <dl>
             <div><dt>Reporting entity</dt><dd data-testid="dossier-entity">{d.name}</dd></div>
@@ -85,13 +107,13 @@ export function DossierView({ d, loading, failed, data, state, investor, coverag
             <div><dt>CIK</dt><dd className="mono" data-testid="dossier-cik">{d.cik}</dd></div>
             <div><dt>Latest 13F filed</dt><dd>{d.quarters[0] ? `${d.quarters[0].filed} (${quarter(d.quarters[0].period)})` : "—"}</dd></div>
             <div><dt>Showing</dt><dd data-testid="dossier-showing">{d.shownPeriod ? `${quarter(d.shownPeriod)}${d.previousPeriod ? ` vs ${quarter(d.previousPeriod)}` : ""}` : "—"}</dd></div>
-            <div><dt>Share book</dt><dd>{d.positions ? `${num(d.positions)} positions · ${usd(d.totalValue)}` : "—"}</dd></div>
+            <div><dt>Share book</dt><dd>{d.positions ? `${num(d.positions)} positions · ${money(d.totalValue)}` : "—"}</dd></div>
           </dl>
           <div className="page-links">
             <Out url={edgar(d.cik)} testId="dossier-edgar">EDGAR filings</Out>
             {d.url && <Out url={d.url} testId="dossier-filing">{d.shownPeriod ? `${quarter(d.shownPeriod)} 13F filing` : "13F filing"}</Out>}
           </div>
-          <DossierSummary d={d} />
+          {!hideDollars && <DossierSummary d={d} />}
           {statusNote && <p className="page-note" data-testid="dossier-status"><Info size={14} aria-hidden="true" /> {statusNote}</p>}
           {!d.compared && !statusNote && d.shownPeriod && (
             <p className="page-note" data-testid="dossier-status"><Info size={14} aria-hidden="true" /> {`Awaiting ${quarter(data.period)} filing. Showing the latest quarter on file.`}</p>
@@ -119,7 +141,7 @@ export function DossierView({ d, loading, failed, data, state, investor, coverag
                   <div className="top-nums">
                     <strong>{pct(t.weight)}</strong>
                     {d.previousPeriod && <small>{t.previousShares ? `was ${pct(t.previousWeight)}` : "new this quarter"}</small>}
-                    <small>{num(t.shares)} sh · {usd(t.value)}</small>
+                    <small>{num(t.shares)} sh · {money(t.value)}</small>
                   </div>
                 </li>
               ))}
@@ -141,7 +163,12 @@ export function DossierView({ d, loading, failed, data, state, investor, coverag
           </section>
         )}
 
-        <DossierFlow d={d} />
+        {hideDollars ? (
+          <section className="page-card" data-testid="dossier-flow-chart" aria-label="Buys vs sells">
+            <h2>Buys vs sells</h2>
+            <p>Dollar charts are hidden for this fund until the value scale is confirmed.</p>
+          </section>
+        ) : <DossierFlow d={d} />}
 
         <section className="page-card" aria-labelledby="dmoves-h">
           <div className="page-card-head">
@@ -159,14 +186,14 @@ export function DossierView({ d, loading, failed, data, state, investor, coverag
               </div>
               {listed.length ? (
                 <ul className="dossier-changes" data-testid="dossier-changes">
-                  {listed.map((c) => <ChangeRow key={c.cusip} c={c} move={moveByCusip.get(c.cusip)} onOpenName={onOpenName} onOpenMove={onOpenMove} filing={d.url} />)}
+                  {listed.map((c) => <ChangeRow key={c.cusip} c={c} move={moveByCusip.get(c.cusip)} onOpenName={onOpenName} onOpenMove={onOpenMove} filing={d.url} hideDollars={hideDollars} />)}
                 </ul>
               ) : <p className="page-empty">{allChanges ? "No share counts changed this pair." : "No changes meet your thresholds for this filer."}</p>}
               {!!d.held?.length && (
                 <details className="dossier-held" data-testid="dossier-held">
                   <summary>Held, unchanged shares ({d.held.length})</summary>
                   <ul className="dossier-changes">
-                    {d.held.map((c) => <ChangeRow key={c.cusip} c={c} onOpenName={onOpenName} filing={d.url} held />)}
+                    {d.held.map((c) => <ChangeRow key={c.cusip} c={c} onOpenName={onOpenName} filing={d.url} held hideDollars={hideDollars} />)}
                   </ul>
                 </details>
               )}
@@ -203,8 +230,8 @@ export function DossierView({ d, loading, failed, data, state, investor, coverag
               {d.sectors.map((s) => (
                 <li key={s.id}>
                   <strong>{s.name}</strong>
-                  <span>{pct1(s.weight)} · {usd(s.value)} · {num(s.positions)} positions</span>
-                  <span className={`flow-${s.flow > 0 ? "pos" : s.flow < 0 ? "neg" : "zero"}`}>{signedUsd(s.flow)}</span>
+                  <span>{pct1(s.weight)} · {money(s.value)} · {num(s.positions)} positions</span>
+                  <span className={`flow-${s.flow > 0 ? "pos" : s.flow < 0 ? "neg" : "zero"}`}>{signed(s.flow)}</span>
                 </li>
               ))}
             </ul>
@@ -218,7 +245,7 @@ export function DossierView({ d, loading, failed, data, state, investor, coverag
           <h2 id="dopt-h">Options</h2>
           {book ? (
             <p data-testid="dossier-options">
-              {quarter(book.period)}: {book.lines} option line{book.lines === 1 ? "" : "s"} · calls {usd(book.callValue)} · puts {usd(book.putValue)}. {book.moves.length} option change{book.moves.length === 1 ? "" : "s"} vs {quarter(book.previousPeriod)}.
+              {quarter(book.period)}: {book.lines} option line{book.lines === 1 ? "" : "s"} · calls {money(book.callValue)} · puts {money(book.putValue)}. {book.moves.length} option change{book.moves.length === 1 ? "" : "s"} vs {quarter(book.previousPeriod)}.
             </p>
           ) : <p data-testid="dossier-options">No call or put lines reported in the compared quarters.</p>}
           <p className="fine">Kept apart from shares: closing calls or buying puts isn't the same as selling the stock.</p>
@@ -230,7 +257,7 @@ export function DossierView({ d, loading, failed, data, state, investor, coverag
             {d.quarters.map((q) => (
               <li key={q.period}>
                 <Out url={q.url}>{quarter(q.period)} · filed {q.filed}</Out>
-                <small>{num(q.positions)} positions · {usd(q.totalValue)} · {q.optionLines} option rows{q.amended ? " · amended" : ""}</small>
+                <small>{num(q.positions)} positions · {money(q.totalValue)} · {q.optionLines} option rows{q.amended ? " · amended" : ""}</small>
               </li>
             ))}
           </ul>
@@ -241,8 +268,8 @@ export function DossierView({ d, loading, failed, data, state, investor, coverag
   );
 }
 
-function ChangeRow({ c, move, onOpenName, onOpenMove, filing, held }: {
-  c: DossierChange; move?: Move; filing?: string; held?: boolean;
+function ChangeRow({ c, move, onOpenName, onOpenMove, filing, held, hideDollars }: {
+  c: DossierChange; move?: Move; filing?: string; held?: boolean; hideDollars?: boolean;
   onOpenName: (cusip: string) => void; onOpenMove?: (m: Move, el: HTMLElement) => void;
 }) {
   return (
@@ -255,8 +282,8 @@ function ChangeRow({ c, move, onOpenName, onOpenMove, filing, held }: {
       <div className="dchange-nums">
         <span>Shares <strong>{num(c.sharesBefore)} → {num(c.sharesAfter)}</strong></span>
         <span>Weight <strong>{pct(c.weightBefore)} → {pct(c.weightAfter)}</strong></span>
-        <span>Value <strong>{usd(c.valueBefore)} → {usd(c.valueAfter)}</strong></span>
-        <span>Implied 13F price flow <strong className={`flow-${c.flow > 0 ? "pos" : c.flow < 0 ? "neg" : "zero"}`}>{signedUsd(c.flow)}</strong></span>
+        <span>Value <strong>{hideDollars ? "—" : `${usd(c.valueBefore)} → ${usd(c.valueAfter)}`}</strong></span>
+        <span>Implied 13F price flow <strong className={`flow-${c.flow > 0 ? "pos" : c.flow < 0 ? "neg" : "zero"}`}>{hideDollars ? "—" : signedUsd(c.flow)}</strong></span>
       </div>
       <div className="dchange-links">
         {filing && <Out url={filing}>13F filing</Out>}
@@ -461,8 +488,10 @@ export function NameCheckView({ n, loading, failed, data, state, scopedMap, inve
       <Problem testId="name-empty" title="None of these funds report this CUSIP"
         text={`No fund in this view reports CUSIP ${n.cusip} in the retained quarters. Try The Floor, or check the CUSIP on SEC EDGAR.`} />
     );
+  const story = stockStory(n.company || "This security", Object.keys(scopedMap).length, rows.map((x) => ({ fund: x.who?.name || x.r.investorId, flow: x.r.flow, shares: x.r.shares, previousShares: x.r.previousShares })));
   return (
     <div className="page-stack" data-testid="name-check">
+      <p className="lede" data-testid="stock-story">{story}</p>
       <section className="page-card name-summary">
         <dl>
           <div><dt>Issuer</dt><dd data-testid="name-company">{n.company || "—"}</dd></div>
