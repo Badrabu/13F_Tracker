@@ -95,10 +95,14 @@ Filing Watch has no accounts. Each workspace (watchlist, thresholds, bookmarks, 
 ## Source refresh
 
 - The Refresh sources button checks enabled names. It retains last-good source data on failed imports, reports errors and recovers interrupted status after a server restart.
-- Adding (following) a valid SEC CIK starts an import, unless a shared copy already exists (see below). Each viewer has their own refresh lock, so different viewers can refresh at the same time.
+- Adding (following) a valid SEC CIK saves it on the watchlist. On the Cloudflare site the filings are not fetched in the browser. See Adding funds. Each viewer has their own refresh lock, so different viewers can refresh at the same time.
 - All imports, for every viewer, go through one queue in `server/importQueue.ts`. At most 2 run at once, and a second request for the same CIK joins the import already running. SEC requests are paced globally at least 600 ms apart, with the same User-Agent as before.
 - `npx tsx script/refresh.ts '<visitor-id>'` uses the running server's refresh lock and that visitor's current watchlist. It defaults to the QA workspace, not the owner's workspace.
-- **Data refresh is scheduled in GitHub Actions**, not inside the Worker. `.github/workflows/refresh.yml` runs Monday at 16:00 UTC and daily at 16:00 UTC from the 14th through the 28th of February, May, August and November. It opens a pull request on `data/refresh-YYYYMMDD`. Merging that pull request publishes through the existing Cloudflare Workers build. `script/refresh.ts` remains the local button helper and does not run on GitHub.
+- **Data refresh is scheduled in GitHub Actions**, not inside the Worker. `.github/workflows/refresh.yml` runs Monday at 16:00 UTC and daily at 16:00 UTC from the 14th through the 28th of February, May, August and November. A scheduled run refreshes 3 quarters. It opens a pull request on `data/refresh-<UTC date>-<hhmm>-<run id>`. Merging that pull request publishes through the existing Cloudflare Workers build. `script/refresh.ts` remains the local button helper and does not run on GitHub.
+
+## Adding funds
+
+Follow a fund in the app. Watchlist shows Pending funds and the button says Queued. It does not spin. Copy the CIKs, or download the requests file, and run Actions → Data refresh with those CIKs (`add_ciks`, or a `data/requests/*.json` file). The workflow fetches the last 4 quarters from SEC, checks the value unit and the cover total, and opens a data pull request. After you merge it, the fund shows as Following. A fund that cannot be loaded shows Failed and the reason. The Floor stays the starter funds. Details are in `docs/DATA-NOTES.md`.
 - Separately from the app, the owner has Perplexity reminders: a Monday check that looks for new 13F/House PTR filings and notifies only when something is new, and a quarterly review after the 13F deadline. Neither changes app data.
 
 ## Interpretation and coverage
