@@ -25,7 +25,11 @@ export async function buildRotation(
   const inputs: FilerInput[] = ids.map((id) => byId.get(id) || { investorId: id, reason: "Not loaded yet. See Watchlist > Pending funds." });
   const comparable = inputs.some((i) => i.summary) ? built.periods : [];
   const base = aggregateRotation(scope, period, comparable, inputs, built.sectorNames);
-  const history = (await Promise.all(comparable.map(async (p) => historyColumn(p, p === period ? inputs : ids.map((id) => new Map((await bundle(p)).map((i) => [i.investorId, i])).get(id) || { investorId: id, reason: "Not compared for this quarter." }))))).filter((h): h is NonNullable<typeof h> => !!h);
+  const history = (await Promise.all(comparable.map(async (p) => {
+    const rows = p === period ? inputs : await bundle(p);
+    const known = new Map(rows.map((i) => [i.investorId, i]));
+    return historyColumn(p, ids.map((id) => known.get(id) || { investorId: id, reason: "Not compared for this quarter." }));
+  }))).filter((h): h is NonNullable<typeof h> => !!h);
   let constituents: RotationData["constituents"];
   if (sector) {
     const lists = (await getJson(`/cf/rotation-sector-${period}-${sector}.json`)) as { investorId: string; rows: ConstituentRow[] }[] | null;

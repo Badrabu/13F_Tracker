@@ -1414,6 +1414,7 @@ function Dashboard() {
                         </div>
                         <div className="investor-footer">
                           <LinkOut url={i.id==="burry"?"https://michaeljburry.substack.com/":i.url}>Source</LinkOut>
+                          {(fs === "Queued" || fs === "Scheduled" || fs === "Failed") && followButtonFor(i.id, `follow-${i.id}`, true)}
                           <div className="actions">
                             <ImportButton id={i.id}/>
                             <button

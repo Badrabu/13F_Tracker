@@ -114,7 +114,7 @@ async function fetchDoc(cik: string, doc: { accession: string; period: string; f
   return parsed;
 }
 
-async function refreshOne(file: string, opts: Flags, now: string): Promise<{ id: string; status: string; message: string }> {
+export async function refreshOne(file: string, opts: Flags, now: string): Promise<{ id: string; status: string; message: string }> {
   const previous = readJson<FilingSet | null>(file, null);
   if (!previous) return { id: file, status: "Error", message: "No last-good file" };
   const check = validateStoredFilingSet(previous);
