@@ -76,7 +76,20 @@ jobs:
           if [ "${{ inputs.rederive_totals }}" = "true" ]; then ARGS+=(--rederive-totals); fi
           if [ "${{ inputs.force_refetch }}" = "true" ]; then ARGS+=(--force-refetch); fi
           if [ "${{ inputs.dry_run }}" = "true" ]; then ARGS+=(--dry-run); fi
+          set +e
           npx tsx script/refresh-cli.ts "${ARGS[@]}"
+          code=$?
+          set -e
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" -eq 0 ]; then
+            exit 0
+          fi
+          if [ "$code" -eq 1 ]; then
+            echo "Some sources failed. Last-good files for those sources were kept. Filings that did update will still be committed."
+            exit 0
+          fi
+          echo "Stopped. Exit $code leaves the last-good files in place and does not open a pull request."
+          exit "$code"
       - name: Check
         if: ${{ inputs.dry_run != true }}
         run: npm run check && npm run build && npm run verify
