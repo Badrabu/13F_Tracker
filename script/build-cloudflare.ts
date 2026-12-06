@@ -156,6 +156,9 @@ for (const period of periodsAvailable) {
 // Sector map: one small summary per filer and period, plus its changed positions per sector for the drill-down.
 const ctx = sectors("data");
 const floorIds = floorInvestors().filter((i) => i.category === "13F").map((i) => i.id);
+// A quarter only a newly added fund can compare must not be published as a Floor page.
+// The Floor funds have no Q1 2026 pair, so asking for that quarter falls back to September and the check disagrees.
+const floorPeriods = selectPeriod(prepared.filter((x) => floorIds.includes(x.s.id))).periodsAvailable;
 for (const x of prepared) {
   for (const period of periodsAvailable) {
     const { rows, ...input } = filerInput(x, period, ctx);
@@ -182,7 +185,7 @@ const readInput = (id: string, period: string) => {
   const file = path.join(outDir, "rotation", id, `${period}.json`);
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { investorId: id, reason: "No filings on file for this fund." };
 };
-for (const period of periodsAvailable) {
+for (const period of floorPeriods) {
   const live = roundTrip(rotation(undefined, "data", { period, scope: "floor", ids: floorIds }));
   const inputs = floorIds.map((id) => readInput(id, period));
   const built = roundTrip(aggregateRotation("floor", live.period, live.periods, inputs, sectorNames(ctx)));
@@ -206,7 +209,7 @@ for (const period of periodsAvailable) {
   console.log(`cloudflare ${period}: sector map ${live.sectors.length} sectors, ${live.coverage.percent.toFixed(1)}% of share-book value classified`);
 }
 
-for (const period of periodsAvailable) {
+for (const period of floorPeriods) {
   const home = buildHome(period, "floor");
   const body = JSON.stringify(home);
   fs.writeFileSync(path.join(outDir, `home-${period}.json`), body);
