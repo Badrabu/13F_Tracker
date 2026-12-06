@@ -1,6 +1,7 @@
 // Follow-list logic shared by the client and the tests (v1.9). Pure functions: no I/O, no SEC calls.
-import { investorSchema, type Coverage, type Investor, type RefreshState, type WorkspaceState } from "./schema";
+import { investorSchema, type Coverage, type Investor, type WorkspaceState } from "./schema";
 import { initialInvestors } from "./seed";
+import type { TrackedView } from "./tracked";
 
 /** SEC CIK from an official SEC URL, or null. */
 export function cikFromUrl(input: string): string | null {
@@ -28,23 +29,26 @@ const SUFFIX = new Set(["LLC", "LP", "L.P.", "LTD", "LTD.", "INC", "INC.", "CO",
 export const niceName = (s: string) =>
   s.split(/\s+/).map((w) => (SUFFIX.has(w.toUpperCase().replace(/,$/, "")) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())).join(" ");
 
-export type FollowStatus = "Follow" | "Following" | "Loading" | "Failed";
+export type FollowStatus = "Follow" | "Following" | "Loading" | "Failed" | "Queued" | "Scheduled";
 /**
  * Button state for one filer.
- * Loading: a save is in flight, or a followed 13F filer has no data yet (its SEC import is queued or running).
- * Failed: the latest import for a followed filer failed and nothing usable is stored.
+ * Loading: only while a save is in flight.
+ * Queued: followed, and not in the tracked list or the built filings.
+ * Scheduled: in the tracked list, waiting for the next refresh.
+ * Failed: the tracked fund failed or came back with too few quarters, or the stored import failed.
  */
-export function followStatus(inv: Investor | undefined, opts: { coverage?: Coverage; refresh?: RefreshState; pending?: boolean } = {}): FollowStatus {
+export function followStatus(inv: Investor | undefined, opts: { coverage?: Coverage; tracked?: TrackedView; pending?: boolean } = {}): FollowStatus {
   if (opts.pending) return "Loading";
   if (!inv || inv.removed) return "Follow";
   if (inv.category !== "13F") return "Following";
   const c = opts.coverage;
   if (c?.status === "Import failed") return "Failed";
   if (c) return "Following";
-  const r = opts.refresh;
-  if (r?.running) return "Loading";
-  if (r?.results.some((x) => x.id === inv.id && x.status === "Error")) return "Failed";
-  return "Loading";
+  const t = opts.tracked;
+  if (t?.state === "failed" || t?.state === "insufficient") return "Failed";
+  if (t?.state === "ready") return "Following";
+  if (t) return "Scheduled";
+  return "Queued";
 }
 
 export type FollowResult = { state: WorkspaceState; id: string; action: "added" | "restored" | "already" };

@@ -1,5 +1,7 @@
 import type { Express, Request } from "express";
 import type { Server } from "node:http";
+import fs from "node:fs";
+import path from "node:path";
 import { storage } from "./storage";
 import { workspaceStateSchema } from "@shared/schema";
 import { loadResearch } from "./research";
@@ -13,6 +15,7 @@ import {dossier,nameCheck,clearPageCache,CUSIP_RE} from "./pages";
 import {rotation} from "./rotation";
 import {buildHome} from "./home";
 import {rotationIds} from "@shared/rotation";
+import {readStatus,readTracked} from "./tracked";
 export async function registerRoutes(httpServer:Server,app:Express):Promise<Server>{
  app.use("/api",(_req,res,next)=>{res.setHeader("Cache-Control","private, no-store");next();});
  recoverInterruptedRefreshes();
@@ -81,6 +84,18 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
    const ids=rotationIds(scope,ws.investors,fund);
    const sector=typeof req.query.sector==="string"&&/^[a-z-]{1,40}$/.test(req.query.sector)?req.query.sector:undefined;
    res.json(rotation(id,"data",{period:opts.period,scope,ids,custom:opts.custom,sector}));
+ });
+ app.get("/api/tracked",(_req,res)=>{
+   const file=path.resolve("dist/public/cf/tracked.json");
+   res.set("Cache-Control","public, max-age=60");
+   if(fs.existsSync(file))return res.json(JSON.parse(fs.readFileSync(file,"utf8")));
+   const status=new Map(readStatus().filers.map(s=>[s.cik,s]));
+   const filers=readTracked().filers.map(t=>{
+     const s=status.get(t.cik);
+     const state=s?.state==="failed"||s?.state==="insufficient"?s.state:s?.state==="ready"?"ready":"scheduled";
+     return {id:t.id,cik:t.cik,name:t.name,state,reason:s?.reason||""};
+   });
+   res.json({filers});
  });
  app.get("/api/refresh",async(req,res)=>res.json(refreshState(await requestVisitor(req))));
  app.post("/api/refresh",async(req,res)=>{
