@@ -11,7 +11,7 @@ import { mergeObserved } from "@shared/refreshMerge";
 import { fetchStats, getPublic, importCommentary, importCongress, parseFiling, readJson, setRps, writeJson } from "../server/ingest";
 import { RETAINED_QUARTERS } from "../server/config";
 import { decideUnit, peerUnit, selfUnit } from "../shared/valueUnit";
-import { FILERS_FILE, STATUS_FILE, mergeTracked, parseCikList, readRequests, readStatus, readTracked, writeIfChanged } from "../server/tracked";
+import { filersFile, mergeTracked, parseCikList, readRequests, readStatus, readTracked, statusFile, writeIfChanged } from "../server/tracked";
 import type { TrackedEntry } from "../shared/tracked";
 
 type Flags = {
@@ -249,13 +249,13 @@ export function writeTrackedState(tracked: { filers: TrackedEntry[] }) {
     const same = !!old && old.state === next.state && old.reason === next.reason && old.quarters === next.quarters && old.unit === next.unit;
     return [{ cik: t.cik, ...next, since: same ? old!.since : day }];
   });
-  writeIfChanged(STATUS_FILE, { schemaVersion: 1, filers });
+  writeIfChanged(statusFile(), { schemaVersion: 1, filers });
   const names = tracked.filers.map((t) => {
     const f = path.join("data", `${t.id}.json`);
     const n = fs.existsSync(f) ? (JSON.parse(fs.readFileSync(f, "utf8")) as FilingSet).name : t.name;
     return { ...t, name: (n || t.name).slice(0, 130) };
   });
-  writeIfChanged(FILERS_FILE, { schemaVersion: 1, filers: names });
+  writeIfChanged(filersFile(), { schemaVersion: 1, filers: names });
 }
 
 export function writeMeta(dir = "data"): void {
@@ -318,7 +318,7 @@ async function main() {
   let tracked = readTracked();
   try {
     tracked = mergeTracked([...parseCikList(opts.addCiks), ...readRequests(opts.requestsDir)], `refresh-${new Date().toISOString().slice(0, 10)}`);
-    writeIfChanged(FILERS_FILE, tracked);
+    writeIfChanged(filersFile(), tracked);
   } catch (e) { console.error((e as Error).message); process.exit(2); }
   const trackedIds = new Set(tracked.filers.map((t) => t.id));
   const wanted = (id: string) => ["starter", "all"].includes(opts.filers) || (opts.filers === "tracked" ? trackedIds.has(id) : opts.filers.split(",").includes(id));

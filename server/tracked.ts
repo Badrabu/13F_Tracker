@@ -3,9 +3,10 @@ import path from "node:path";
 import { padCik, trackedId } from "../shared/ids";
 import { trackedFileSchema, requestsFileSchema, statusFileSchema, MAX_TRACKED, type TrackedEntry } from "../shared/tracked";
 
-export const FILERS_FILE = path.resolve("data/tracked/filers.json");
-export const STATUS_FILE = path.resolve("data/tracked/status.json");
-export const REQUESTS_DIR = path.resolve("data/requests");
+// Resolved on use so a test can chdir into a temp folder and leave the repo's data/ untouched.
+export const filersFile = () => path.resolve("data/tracked/filers.json");
+export const statusFile = () => path.resolve("data/tracked/status.json");
+export const requestsDir = () => path.resolve("data/requests");
 const today = () => new Date().toISOString().slice(0, 10);
 const stable = (v: unknown) => JSON.stringify(v, null, 2) + "\n";
 
@@ -20,14 +21,16 @@ export function writeIfChanged(file: string, value: unknown): boolean {
 }
 
 export function readTracked(): { schemaVersion: 1; filers: TrackedEntry[] } {
-  if (!fs.existsSync(FILERS_FILE)) return { schemaVersion: 1, filers: [] };
-  const p = trackedFileSchema.safeParse(JSON.parse(fs.readFileSync(FILERS_FILE, "utf8")));
+  const file = filersFile();
+  if (!fs.existsSync(file)) return { schemaVersion: 1, filers: [] };
+  const p = trackedFileSchema.safeParse(JSON.parse(fs.readFileSync(file, "utf8")));
   if (!p.success) throw new Error(`data/tracked/filers.json failed schema: ${p.error.issues[0]?.message}`);
   return p.data;
 }
 export function readStatus() {
-  if (!fs.existsSync(STATUS_FILE)) return { schemaVersion: 1 as const, filers: [] };
-  const p = statusFileSchema.safeParse(JSON.parse(fs.readFileSync(STATUS_FILE, "utf8")));
+  const file = statusFile();
+  if (!fs.existsSync(file)) return { schemaVersion: 1 as const, filers: [] };
+  const p = statusFileSchema.safeParse(JSON.parse(fs.readFileSync(file, "utf8")));
   if (!p.success) throw new Error(`data/tracked/status.json failed schema: ${p.error.issues[0]?.message}`);
   return p.data;
 }
@@ -38,7 +41,7 @@ export function parseCikList(text: string): string[] {
   for (const p of parts) if (!/^(?:CIK)?0*\d{1,10}$/i.test(p)) throw new Error(`"${p}" is not an SEC CIK (1 to 10 digits).`);
   return parts.map((p) => padCik(p.replace(/^CIK/i, "")));
 }
-export function readRequests(dir = REQUESTS_DIR): string[] {
+export function readRequests(dir = requestsDir()): string[] {
   if (!fs.existsSync(dir)) return [];
   const out: string[] = [];
   for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".json")).sort()) {
