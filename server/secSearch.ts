@@ -1,46 +1,88 @@
-// EDGAR lookup for the "Add investor" search. Separate request lane (~6/s) keeps
-// total SEC traffic under the 10 requests/second fair-access limit even during refresh.
-const UA="FilingWatch research contact badrdeen.mail@gmail.com";
-const hosts=new Set(["efts.sec.gov","data.sec.gov"]);
-let last=0;
-async function secJson(url:string):Promise<any>{
- const u=new URL(url);if(u.protocol!=="https:"||!hosts.has(u.hostname))throw Error("Unsupported source host");
- const wait=Math.max(0,160-(Date.now()-last));last=Date.now()+wait;if(wait)await new Promise(r=>setTimeout(r,wait));
- const r=await fetch(url,{redirect:"error",headers:{"User-Agent":UA,Accept:"application/json"},signal:AbortSignal.timeout(15000)});
- if(r.status===404)return null;
- if(!r.ok)throw Object.assign(Error(`SEC search is unavailable right now (HTTP ${r.status}). Try again shortly.`),{status:502});
- return r.json();
+// EDGAR lookup for "Add investor". SEC calls go through shared/secFetch (redirect: "manual").
+import { SEC_UNAVAILABLE, SEARCH_TOO_LONG, noMatch, not13f, cikMissing } from "@shared/copy";
+import { parseCik, resolveLocal, type Candidate } from "@shared/filerResolve";
+import { SecError, secFetch } from "@shared/secFetch";
+
+export type SecMatch = { cik: string; entity: string; latest13F: { period: string; filed: string; form: string } | null };
+export type SecSearchBody = { query: string; kind: "cik" | "text"; results: Candidate[]; notes: string[] };
+
+const hosts = new Set(["efts.sec.gov", "data.sec.gov", "www.sec.gov"]);
+async function secJson(url: string): Promise<any> {
+  const u = new URL(url);
+  if (u.protocol !== "https:" || !hosts.has(u.hostname)) throw new SecError("upstream", "Unsupported source host");
+  const r = await secFetch(url);
+  return r.json();
 }
-export type SecMatch={cik:string;entity:string;latest13F:{period:string;filed:string;form:string}|null};
-async function describe(cik:string,fallback=""):Promise<SecMatch|null>{
- const s=await secJson(`https://data.sec.gov/submissions/CIK${cik.padStart(10,"0")}.json`);
- if(!s)return null;
- const r=s.filings?.recent||{};let latest:SecMatch["latest13F"]=null;
- (r.form||[]).forEach((f:string,i:number)=>{if(/^13F-HR(\/A)?$/.test(f)&&(!latest||r.filingDate[i]>latest.filed))latest={form:f,period:r.reportDate[i],filed:r.filingDate[i]};});
- return {cik:String(Number(cik)),entity:String(s.name||fallback),latest13F:latest};
+
+function asMatch(c: Candidate): SecMatch {
+  return {
+    cik: String(Number(c.cik)),
+    entity: c.name,
+    latest13F: c.latest13F?.filed ? { period: c.latest13F.period || "", filed: c.latest13F.filed, form: "13F-HR" } : null,
+  };
 }
-const cache=new Map<string,{at:number;value:SecMatch[]}>();
-export async function searchSec(raw:string):Promise<SecMatch[]>{
- const q=raw.trim().replace(/\s+/g," ").slice(0,80);
- const direct=q.match(/^\d{1,10}$/)?.[0]||q.match(/CIK=?0*(\d{1,10})/i)?.[1]||q.match(/\/edgar\/data\/(\d{1,10})\//)?.[1];
- if(!direct&&q.length<3)return [];
- const key=(direct||q).toLowerCase(),hit=cache.get(key);
- if(hit&&Date.now()-hit.at<6*3600e3)return hit.value;
- let out:SecMatch[];
- if(direct){const m=await describe(direct);out=m?[m]:[];}
- else{
-  // 1) Recent 13F-HR filings whose filer name contains every query word (precise for active filers).
-  const words=q.toLowerCase().split(" ").filter(w=>w.length>1);
-  const start=new Date(Date.now()-730*864e5).toISOString().slice(0,10),end=new Date().toISOString().slice(0,10);
-  const fts=await secJson(`https://efts.sec.gov/LATEST/search-index?q=${encodeURIComponent(`"${q}"`)}&forms=13F-HR&dateRange=custom&startdt=${start}&enddt=${end}`).catch(()=>null);
-  const ciks:string[]=[],names=new Map<string,string>();
-  for(const h of fts?.hits?.hits||[]){const src=h._source||{};(src.ciks||[]).forEach((c:string,i:number)=>{const n=String(src.display_names?.[i]||"").replace(/\s*\(CIK \d+\)\s*$/,"");const id=String(Number(c));if(/^\d{1,10}$/.test(id)&&!names.has(id)&&words.every(w=>n.toLowerCase().includes(w))){names.set(id,n);ciks.push(id);}});}
-  // 2) EDGAR entity-name suggestions (covers managers filing under a personal name and older filers).
-  const res=await secJson(`https://efts.sec.gov/LATEST/search-index?keysTyped=${encodeURIComponent(q)}`);
-  for(const h of (res?.hits?.hits||[]).slice(0,10)){const id=String(Number(h._id));if(/^\d{1,10}$/.test(id)&&!names.has(id)){names.set(id,String(h._source?.entity||""));ciks.push(id);}}
-  out=[];for(const c of ciks.slice(0,8)){const m=await describe(c,names.get(c));if(m)out.push(m);}
-  out.sort((a,b)=>(b.latest13F?.filed||"").localeCompare(a.latest13F?.filed||""));
- }
- if(cache.size>300)cache.clear();cache.set(key,{at:Date.now(),value:out});
- return out;
+
+async function describe(cik: string): Promise<Candidate | "missing" | "not13f"> {
+  try {
+    const s = await secJson(`https://data.sec.gov/submissions/CIK${cik}.json`);
+    const recent = s?.filings?.recent || {};
+    let latest: Candidate["latest13F"];
+    (recent.form || []).forEach((f: string, i: number) => {
+      if (/^13F-HR(\/A)?$/.test(f) && (!latest || recent.filingDate[i] > latest.filed)) latest = { form: f, period: recent.reportDate[i], filed: recent.filingDate[i] } as Candidate["latest13F"];
+    });
+    if (!latest) return "not13f";
+    return { cik, name: String(s.name || `CIK ${cik}`), matchedOn: "cik", state: "ok", latest13F: latest };
+  } catch (e) {
+    if (e instanceof SecError && e.code === "not_found") return "missing";
+    throw e;
+  }
+}
+
+const cache = new Map<string, { at: number; value: SecSearchBody }>();
+
+export async function searchFilers(raw: string): Promise<SecSearchBody> {
+  const q = raw.trim().replace(/\s+/g, " ");
+  if (q.length > 120) return { query: q, kind: "text", results: [], notes: [SEARCH_TOO_LONG] };
+  const cik = parseCik(q);
+  const key = (cik || q).toLowerCase();
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < 6 * 3600e3) return hit.value;
+  const notes: string[] = [];
+  let results = resolveLocal(q);
+  if (cik && !results.some((r) => r.latest13F)) {
+    const checked = await describe(cik);
+    if (checked === "missing") notes.push(cikMissing(cik));
+    else if (checked === "not13f") notes.push(not13f(`CIK ${cik}`, cik));
+    else results = [checked, ...results.filter((r) => r.cik !== checked.cik)];
+  } else if (!cik && results.length < 3 && q.length >= 2) {
+    try {
+      const res = await secJson(`https://efts.sec.gov/LATEST/search-index?keysTyped=${encodeURIComponent(q)}`);
+      const hits = (res?.hits?.hits || []).slice(0, 5);
+      for (const h of hits) {
+        const id = String(h._id || "").replace(/\D/g, "").padStart(10, "0");
+        if (!/^\d{10}$/.test(id) || results.some((r) => r.cik === id)) continue;
+        const checked = await describe(id);
+        if (checked !== "missing" && checked !== "not13f") results.push({ ...checked, matchedOn: "edgar" });
+      }
+    } catch (e) {
+      if (results.length === 0) throw e;
+      notes.push(SEC_UNAVAILABLE);
+    }
+  }
+  if (!results.length && !notes.length) notes.push(noMatch(q));
+  const body: SecSearchBody = { query: q, kind: cik ? "cik" : "text", results: results.slice(0, 8), notes };
+  if (cache.size > 300) cache.clear();
+  cache.set(key, { at: Date.now(), value: body });
+  return body;
+}
+
+/** Older callers expect { results: SecMatch[] }. */
+export async function searchSec(raw: string): Promise<SecMatch[]> {
+  const body = await searchFilers(raw);
+  return body.results.filter((r) => r.state === "ok").map(asMatch);
+}
+
+export function secSearchError(e: unknown): { status: number; body: { error: { code: string; message: string } } } {
+  const message = e instanceof SecError ? SEC_UNAVAILABLE : SEC_UNAVAILABLE;
+  return { status: 503, body: { error: { code: "sec_unavailable", message } } };
 }

@@ -6,14 +6,15 @@ import { workspaceStateSchema, type RefreshState, type WorkspaceState } from "..
 import { cikFromUrl, isBuiltin } from "../shared/follows";
 import { aggregateConstituents, aggregateRotation, historyColumn, rotationIds, type ConstituentRow, type FilerInput, type RotationData } from "../shared/rotation";
 import { initialState } from "../shared/seed";
-import { searchSec } from "../server/secSearch";
+import { searchFilers, secSearchError } from "../server/secSearch";
+import { FOLLOW_CAP } from "../shared/limits";
+import { overCap, SEARCH_TOO_FAST, SEARCH_TOO_LONG, QUEUED } from "../shared/copy";
 
 interface Env {
   ASSETS: Fetcher;
   WORKSPACE: DurableObjectNamespace<WorkspaceStore>;
 }
 
-const FOLLOW_CAP = 50;
 const IDLE: RefreshState = { running: false, current: "Idle", completed: 0, total: 0, results: [] };
 const PERIOD = /^\d{4}-\d{2}-\d{2}$/;
 const FILER = /^[a-zA-Z0-9_-]{1,80}$/;
@@ -41,7 +42,7 @@ const followCapError = (before: WorkspaceState, after: WorkspaceState) => {
   const count = (ws: WorkspaceState) => ws.investors.filter((i) => !i.removed).length;
   const n = count(after);
   if (n <= FOLLOW_CAP || n <= count(before)) return null;
-  return `You can follow up to ${FOLLOW_CAP} filers. You're at the limit, so remove one before adding another.`;
+  return overCap(FOLLOW_CAP);
 };
 
 const json = (body: unknown, status = 200, headers?: Headers) => {
@@ -189,16 +190,18 @@ export default {
       }
       if (request.method === "GET" && url.pathname === "/api/sec-search") {
         const q = url.searchParams.get("q") || "";
-        if (q.length > 120) return fail(400, "Search is too long.", headers);
+        if (q.length > 120) return json({ error: { code: "query_too_long", message: SEARCH_TOO_LONG } }, 400, headers);
         const now = Date.now();
-        if (now - (searchGate.get(id) || 0) < 500) return fail(429, "Searching too quickly. Pause a moment and try again.", headers);
+        if (now - (searchGate.get(id) || 0) < 500) return json({ error: { code: "rate_limited", message: SEARCH_TOO_FAST } }, 429, headers);
         searchGate.set(id, now);
         if (searchGate.size > 500) searchGate.clear();
         try {
-          return json({ results: await searchSec(q) }, 200, headers);
+          const body = await searchFilers(q);
+          const results = body.results.map((r) => ({ ...r, entity: r.name, latest13F: r.latest13F ? { period: r.latest13F.period || "", filed: r.latest13F.filed, form: "13F-HR" } : null }));
+          return json({ ...body, results }, 200, headers);
         } catch (e) {
-          const err = e as Error & { status?: number };
-          return fail(err.status || 502, err.message || "SEC search failed.", headers);
+          const err = secSearchError(e);
+          return json(err.body, err.status, headers);
         }
       }
       if (request.method === "POST" && url.pathname === "/api/refresh") {
@@ -217,7 +220,7 @@ export default {
           results: targets.map((i) => {
             if (i.category === "13F" && (isBuiltin(i.id) || built.filers.includes(i.id))) return { id: i.id, status: "Unchanged" as const, message: "Already in the shared starter set; no SEC request needed." };
             if (i.category !== "13F") return { id: i.id, status: "Unchanged" as const, message: "This Cloudflare copy serves the built-in 13F filings. Congress and commentary imports stay on the Node server." };
-            return { id: i.id, status: "Error" as const, message: "This Cloudflare copy serves the built-in filings. Importing another filer from EDGAR stays on the Node server." };
+            return { id: i.id, status: "Unchanged" as const, message: QUEUED };
           }),
         };
         return json(await store.putRefresh(state), 202, headers);

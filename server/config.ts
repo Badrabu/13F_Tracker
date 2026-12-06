@@ -8,7 +8,7 @@ export const runtimeDir = () => path.resolve(process.env.FILING_WATCH_RUNTIME ||
 /** Quarters kept per filer. Eight quarter pairs need nine quarter-ends on file. Cap stays 8. */
 export const RETAINED_QUARTERS = int(process.env.FILING_WATCH_RETAINED_QUARTERS, 8, 2, 8);
 /** Most filers one viewer can follow (built-in starter names count). */
-export const FOLLOW_CAP = int(process.env.FILING_WATCH_FOLLOW_CAP, 50, 1, 200);
+export const FOLLOW_CAP = int(process.env.FILING_WATCH_FOLLOW_CAP, 120, 1, 200);
 /** A shared filer with no followers for this many days is cleared from the cache ("cold"). */
 export const COLD_AFTER_DAYS = int(process.env.FILING_WATCH_COLD_AFTER_DAYS, 90, 1, 3650);
 /** Imports that may run at once across all viewers. SEC request pacing is global on top of this. */

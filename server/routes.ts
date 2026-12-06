@@ -7,7 +7,7 @@ import { gzipSync } from "node:zlib";
 import { refreshState,runRefresh,cikFromUrl,writeJson,stateFile,recoverInterruptedRefreshes } from "./ingest";
 import {managedStorage,durableGet,hydrateSources,hydratePublic} from "./durable";
 import {followedCustom,syncFollows,sweepCold,followCapError,isBuiltinId} from "./follows";
-import {searchSec} from "./secSearch";
+import {searchFilers,secSearchError} from "./secSearch";
 import {requestVisitor} from "./cursorVisitor";
 import {dossier,nameCheck,clearPageCache,CUSIP_RE} from "./pages";
 import {rotation} from "./rotation";
@@ -95,10 +95,10 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
  const searchGate=new Map<string,number>();
  app.get("/api/sec-search",async(req,res)=>{
    const id=await requestVisitor(req),q=String(req.query.q||"");
-   if(q.length>120)return res.status(400).json({message:"Search is too long."});
-   const now=Date.now();if(now-(searchGate.get(id)||0)<500)return res.status(429).json({message:"Searching too quickly. Pause a moment and try again."});
+   if(q.length>120)return res.status(400).json({error:{code:"query_too_long",message:"That search is too long. Use up to 120 characters."}});
+   const now=Date.now();if(now-(searchGate.get(id)||0)<500)return res.status(429).json({error:{code:"rate_limited",message:"Searching too quickly. Pause a moment and try again."}});
    searchGate.set(id,now);if(searchGate.size>500)searchGate.clear();
-   try{res.json({results:await searchSec(q)});}catch(e:any){res.status(e.status||502).json({message:e.message||"SEC search failed."});}
+   try{res.json(await searchFilers(q));}catch(e){const err=secSearchError(e);res.status(err.status).json(err.body);}
  });
  app.get("/api/storage",async(_req,res)=>{if(managedStorage)await durableGet("system","health");res.json({mode:managedStorage?"managed":"local"});});
  app.get("/api/workspace",async(req,res)=>res.json(await storage.getWorkspace(await requestVisitor(req))));

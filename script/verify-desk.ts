@@ -37,7 +37,7 @@ assert.equal(r.action, "restored"); assert.equal(r.id, "buffett");
 assert.equal(r.state.investors.length, base.investors.length, "no duplicate entry");
 assert.equal(followCik(base, { cik: "1067983", entity: "BERKSHIRE HATHAWAY INC" }).action, "already");
 r = followCik(base, { cik: "1549575", entity: "DALAL STREET, LLC" }, 1700000000000);
-assert.equal(r.action, "added"); assert.equal(r.id, "custom-1700000000000");
+assert.equal(r.action, "added"); assert.equal(r.id, "cik-0001549575");
 const added = r.state.investors.find((i) => i.id === r.id)!;
 assert.equal(cikFromUrl(added.url), "1549575"); assert.equal(added.name, "Dalal Street, LLC"); assert.equal(added.category, "13F");
 assert.ok(workspaceStateSchema.safeParse(r.state).success, "result passes the server's schema");

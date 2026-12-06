@@ -127,12 +127,12 @@ assert.equal(research(D, ws(custom("custom-d", "9999004"))).coverage.find((c) =>
 assert.ok(fs.existsSync(legacy));
 
 // 9. Follow cap: growing past FOLLOW_CAP is refused with a clear message; edits and removals at the cap are fine.
-assert.equal(FOLLOW_CAP, 50);
+assert.equal(FOLLOW_CAP, 120);
 const many = (n: number) => ws(...Array.from({ length: n - initialState.investors.length }, (_, i) => custom(`custom-${i}`, String(8000000 + i))));
-assert.equal(F.followCapError(many(49), many(50)), null);
-assert.match(F.followCapError(many(50), many(51)) || "", /up to 50 filers/);
-assert.equal(F.followCapError(many(51), many(51)), null, "editing at the cap is allowed");
-assert.equal(F.followCapError(many(51), many(50)), null, "removing is allowed");
+assert.equal(F.followCapError(many(119), many(120)), null);
+assert.match(F.followCapError(many(120), many(121)) || "", /up to 120 filers/);
+assert.equal(F.followCapError(many(121), many(121)), null, "editing at the cap is allowed");
+assert.equal(F.followCapError(many(121), many(120)), null, "removing is allowed");
 
 // 10. Refresh locks are per viewer: two viewers can refresh at once; one viewer can't start two.
 const ra = await runRefresh(A, [custom("custom-r", "9999005")]);

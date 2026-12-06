@@ -115,5 +115,5 @@ export function followCapError(before: WorkspaceState, after: WorkspaceState): s
   const count = (ws: WorkspaceState) => ws.investors.filter((i: Investor) => !i.removed).length;
   const n = count(after);
   if (n <= FOLLOW_CAP || n <= count(before)) return null;
-  return `You can follow up to ${FOLLOW_CAP} filers. You're at the limit, so remove one before adding another.`;
+  return `You can follow up to ${FOLLOW_CAP} filers and you're at the limit. Remove one to add another.`;
 }

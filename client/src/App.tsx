@@ -16,7 +16,7 @@ import { versionLabel } from "@shared/version";
 import { APP_SHA } from "./lib/build";
 import { FLOW_RULE } from "@shared/delta";
 import { SECTOR_SOURCE_LINE } from "@shared/sectors";
-import { followStatus, followCik, followId, floorInvestors, isBuiltin, type FollowResult } from "@shared/follows";
+import { followStatus, followCik, followId, floorInvestors, isBuiltin, cikFromUrl, type FollowResult } from "@shared/follows";
 
 const badQuarterNote = (q: string) => `"${q}" isn't a quarter like 2026-Q2, so the latest comparison is shown.`;
 const SCOPE_KEY = "filing-watch-scope";
@@ -1402,7 +1402,7 @@ function Dashboard() {
                             data-testid={`coverage-tag-${i.id}`}
                             aria-live="polite"
                           >
-                            {fs==="Loading"&&!c?<><Loader2 size={12} className="spin" aria-hidden="true"/>Loading filings from SEC…</>:fs==="Failed"?"Import failed · use ↻ to retry":c?.status==="Awaiting filing"?`${awaitingLabel(data.period)} · compared through ${quarter(c.comparedThrough!)}`:c?.status==="Not retained"?"Not retained · older quarter on EDGAR":c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?data.congress.trades.some(t=>t.investorId===i.id)?"Transactions + review":"Reports need review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
+                            {fs==="Loading"&&!c&&!isBuiltin(i.id)?"Queued for next data refresh":fs==="Loading"&&!c?<><Loader2 size={12} className="spin" aria-hidden="true"/>Loading filings from SEC…</>:fs==="Failed"?"Import failed · use ↻ to retry":c?.status==="Awaiting filing"?`${awaitingLabel(data.period)} · compared through ${quarter(c.comparedThrough!)}`:c?.status==="Not retained"?"Not retained · older quarter on EDGAR":c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?data.congress.trades.some(t=>t.investorId===i.id)?"Transactions + review":"Reports need review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
                           </span>
                           {i.paused && (
                             <span className="tag neutral">Paused</span>
@@ -2011,10 +2011,9 @@ function Dashboard() {
         existing={state.investors}
         busy={mutation.isPending}
         onAdd={(i) => {
-          mutation.mutate(
-            { ...state, investors: [...state.investors, i] },
-            { onSuccess: () => setAddOpen(false) },
-          );
+          const cik = i.category === "13F" ? cikFromUrl(i.url) : "";
+          const next = cik ? followCik(state, { cik, entity: i.firm, name: i.name }).state : { ...state, investors: [...state.investors, i] };
+          mutation.mutate(next, { onSuccess: () => setAddOpen(false) });
         }}
       />
       <Dialog open={!!removeId} onOpenChange={(o) => !o && setRemoveId(null)}>
@@ -2087,7 +2086,7 @@ function InvestorForm({
   }, [open]);
   useEffect(() => {
     const q = query.trim();
-    if (mode !== "sec" || picked || (q.length < 3 && !/^\d{1,10}$/.test(q))) { if(!picked){setResults([]);setSearched("");} return; }
+    if (mode !== "sec" || picked || (q.length < 2 && !/\d/.test(q))) { if(!picked){setResults([]);setSearched("");} return; }
     let live = true;
     const t = setTimeout(async () => {
       setSearching(true); setError("");
@@ -2097,7 +2096,12 @@ function InvestorForm({
         const all: SecMatch[] = j.results || [], filers = all.filter(r => r.latest13F);
         if (live) { setResults(filers.length ? filers : all); setSearched(q); }
       } catch (e) {
-        if (live) setError((e as Error).message.replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, "") || "SEC search failed. Try again.");
+        if (live) {
+          const raw = (e as Error).message.replace(/^\d+:\s*/, "");
+          let text = "We couldn't reach SEC EDGAR just now. Try again in a minute, or paste the CIK.";
+          try { const j = JSON.parse(raw); text = j.error?.message || j.message || text; } catch { if (raw && !/^\d/.test(raw)) text = raw; }
+          setError(text);
+        }
       } finally { if (live) setSearching(false); }
     }, 550);
     return () => { live = false; clearTimeout(t); };
