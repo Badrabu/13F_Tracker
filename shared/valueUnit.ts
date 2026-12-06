@@ -1,0 +1,37 @@
+export type Unit = "dollars" | "thousands" | "unverified";
+type R = { cusip: string; value: number; shares: number };
+
+function weightedMedian(items: { x: number; w: number }[]): number | null {
+  const s = items.filter((i) => Number.isFinite(i.x) && i.w > 0).sort((a, b) => a.x - b.x);
+  if (!s.length) return null;
+  const total = s.reduce((n, i) => n + i.w, 0);
+  let run = 0;
+  for (const i of s) { run += i.w; if (run >= total / 2) return i.x; }
+  return s[s.length - 1]!.x;
+}
+/** Value-weighted median of value/shares. Stocks trade at $1-$5,000, so whole dollars give >= 3 and thousands give < 0.6. Between is unverified. */
+export function selfUnit(rows: R[]): Unit {
+  const ok = rows.filter((r) => r.shares > 0 && r.value > 0);
+  if (ok.length < 5) return "unverified";
+  const m = weightedMedian(ok.map((r) => ({ x: r.value / r.shares, w: r.value })));
+  return m === null ? "unverified" : m >= 3 ? "dollars" : m <= 0.6 ? "thousands" : "unverified";
+}
+/** Compare with the median dollar price per CUSIP across the funds already stored. Needs >= 10 shared CUSIPs. */
+export function peerUnit(rows: R[], peerPrice: Map<string, number>): { unit: Unit; ratio?: number; shared: number } {
+  const ratios: number[] = [];
+  for (const r of rows) {
+    const p = peerPrice.get(r.cusip);
+    if (p && r.shares > 0 && r.value > 0) ratios.push(p / (r.value / r.shares));
+  }
+  if (ratios.length < 10) return { unit: "unverified", shared: ratios.length };
+  ratios.sort((a, b) => a - b);
+  const med = ratios[Math.floor(ratios.length / 2)]!;
+  if (Math.abs(med - 1) <= 0.02) return { unit: "dollars", ratio: med, shared: ratios.length };
+  if (Math.abs(med - 1000) <= 20) return { unit: "thousands", ratio: med, shared: ratios.length };
+  return { unit: "unverified", ratio: med, shared: ratios.length };
+}
+/** Both methods must agree when both are available. One clear method is enough. Otherwise reject. */
+export function decideUnit(self: Unit, peer: Unit): Unit {
+  if (self !== "unverified" && peer !== "unverified") return self === peer ? self : "unverified";
+  return peer !== "unverified" ? peer : self;
+}
