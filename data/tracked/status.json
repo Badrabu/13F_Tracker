@@ -1,4 +1,333 @@
 {
   "schemaVersion": 1,
-  "filers": []
+  "filers": [
+    {
+      "cik": "0000921669",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0000934639",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001020066",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001029160",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001035674",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001061165",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001103804",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001112520",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001135730",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001166559",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001167483",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001224962",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001263508",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001345471",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001346824",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001387322",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001418814",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001423686",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001503174",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001511881",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001517137",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001535472",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001537530",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001540358",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001541617",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001549575",
+      "state": "failed",
+      "reason": "The value unit of filing 0001549575-26-000002 could not be verified, so nothing was stored.",
+      "quarters": 0,
+      "unit": "n/a",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001559706",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001569049",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001582090",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001602189",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001647251",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001665012",
+      "state": "failed",
+      "reason": "The value unit of filing 0001172661-26-002311 could not be verified, so nothing was stored.",
+      "quarters": 0,
+      "unit": "n/a",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001697233",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001747057",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001762304",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001765681",
+      "state": "failed",
+      "reason": "The value unit of filing 0001012975-26-000149 could not be verified, so nothing was stored.",
+      "quarters": 0,
+      "unit": "n/a",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001777813",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001791786",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001798849",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001840735",
+      "state": "ready",
+      "reason": "",
+      "quarters": 4,
+      "unit": "dollars",
+      "since": "2026-12-07"
+    },
+    {
+      "cik": "0001998597",
+      "state": "failed",
+      "reason": "The value unit of filing 0000902664-26-002957 could not be verified, so nothing was stored.",
+      "quarters": 0,
+      "unit": "n/a",
+      "since": "2026-12-07"
+    }
+  ]
 }
