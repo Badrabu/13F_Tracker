@@ -1,0 +1,45 @@
+/* Layout refinements (design pass 1). Loaded after index.css, so these win at equal specificity.
+   Each block says what it fixes. Fold them into index.css when convenient. */
+
+/* Moves: the table gets the full content width. The context rail drops below it as a card row,
+   and only sits beside the table on very wide screens (it used to take ~300px at 1280px). */
+.feed-layout{grid-template-columns:minmax(0,1fr);gap:var(--space-5)}
+.context-rail{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--space-4);align-items:start;position:static}
+.context-rail .quiet-note{grid-column:1/-1}
+@media(min-width:1760px){
+  /* The content column is capped at 1208px. Beside a 320px rail that cap clips the table, so the moves page uses the shell width only when the rail sits beside it. */
+  main:has(.feed-layout){max-width:none}
+  .feed-layout{grid-template-columns:minmax(0,1fr) 320px}
+  .context-rail{display:block;position:sticky;top:var(--space-6)}
+}
+
+/* Moves table: compact rows, right-aligned numbers, chips that never wrap letter by letter. */
+.moves-table th,.moves-table td{padding:10px 8px;vertical-align:middle}
+.moves-table thead th{white-space:nowrap}
+.moves-table .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.moves-table .tag{display:inline-block;white-space:nowrap}
+.moves-table .tag+.tag{margin-left:6px}
+.moves-table th[scope="row"]{min-width:150px;max-width:260px}
+.moves-table .move-evidence{display:flex;flex-wrap:nowrap;gap:var(--space-2);align-items:center;min-width:0;white-space:nowrap}
+.moves-table .move-evidence .card-source,
+.moves-table .move-evidence button{min-height:0;height:32px;width:32px;padding:0;margin:0;display:inline-flex;align-items:center;justify-content:center;background:none;border:1px solid transparent;border-radius:6px;color:var(--blue);cursor:pointer}
+.moves-table .move-evidence .card-source:hover,
+.moves-table .move-evidence button:hover{background:var(--blue-light);border-color:var(--blue-line)}
+
+/* Home: Biggest moves card no longer stretches to the height of the fund list. */
+.home-lower{align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+@media(max-width:767px){.home-lower{grid-template-columns:1fr}}
+.move-board .side-count{font-size:var(--text-xs);color:var(--text-muted);white-space:nowrap}
+
+/* Home: "Funds this quarter". Four fixed columns; name + manager + chip share one cell. */
+.fund-board{gap:var(--space-3)}
+.fund-board li{grid-template-columns:32px minmax(0,1fr) 56px 84px;gap:var(--space-3);align-items:center}
+.fund-board .fund-id{min-width:0;display:grid;gap:2px}
+.fund-board .fund-id a{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fund-board .fund-id small{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0;font-size:var(--text-xs);color:var(--text-muted)}
+.fund-board .num{text-align:right;white-space:nowrap}
+.fund-board .board-head{font-size:var(--text-xs);color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em}
+
+/* Buy/sell colours: one pair everywhere (blue = buying, orange = selling), as tokens.css documents. */
+.tape-up{color:var(--buy-strong)}
+.tape-down{color:var(--sell-strong)}

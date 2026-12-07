@@ -48,7 +48,7 @@ export function StatusPill({ period, filed, checkedAt, check, fundCount, notes =
   const tone = mismatch || shown.length || stale ? "warn" : "ok";
   const count = fundCount ? ` · ${fundCount} funds` : "";
   const differ = (check?.valueMismatch || 0) > 0 ? ` · ${check!.valueMismatch} value checks differ · see filings` : "";
-  const label = `${quarterName(period)} · filed by ${shortDate(filed) || "a date that is not available"}${count}${differ}${stale ? ` · data checked ${shortDate(checkedAt)}` : ""}`;
+  const label = `${quarterName(period)}${shortDate(filed) ? ` · filed by ${shortDate(filed)}` : ""}${count}${differ}${stale ? ` · data checked ${shortDate(checkedAt)}` : ""}`;
   const next = nextRun(new Date());
   const nextLabel = next.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
   return (
