@@ -37,9 +37,10 @@ export function HomeView({ period, scope, onScope }: { period: string; scope: st
       <p className="eyebrow">{desk?.eyebrow || data.title}</p>
       <h1>{desk?.headline || data.title}</h1>
       <p className="lede">{desk?.sentence || data.sentence}</p>
-      {loaded > 0 && (
+      {scope === "floor" && loaded > 0 && (
         <p className="page-fine" data-testid="loaded-funds-note">
-          {loaded} more funds are loaded. These totals stay the original {data.fundCount}. <a href="#/funds">See them on Funds</a>.
+          {loaded} more funds are loaded. These Floor totals stay the original {data.fundCount}.{" "}
+          <button type="button" className="text-link" data-testid="show-on-desk" onClick={() => onScope?.("desk")}>Show them on My Desk</button>
         </p>
       )}
       {onScope && (
