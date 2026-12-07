@@ -3,7 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { followStatus } from "../shared/follows";
+import { followKnown, followStatus } from "../shared/follows";
+import { initialState } from "../shared/seed";
 import { pendingFollows, requestsJson } from "../shared/pending";
 import type { Investor } from "../shared/schema";
 import { requestsFileSchema, type TrackedView } from "../shared/tracked";
@@ -77,4 +78,13 @@ test("pending list copies only queued CIKs", () => {
   const cikLine = rows.filter((r) => r.state === "queued").map((r) => r.cik).join(",");
   assert.equal(cikLine, "0001541617,0001777813");
   assert.deepEqual(requestsJson(rows, "2026-12-06"), { ciks: ["0001541617", "0001777813"], requestedAt: "2026-12-06" });
+});
+
+test("a loaded fund can be followed even though it is not a starter", () => {
+  const tracked = { id: "cik-0001541617", cik: "0001541617", name: "Altimeter Capital Management, LP", state: "ready" as const, reason: "" };
+  const added = followKnown(initialState, tracked.id, tracked);
+  assert.equal(added.action, "added");
+  assert.equal(added.state.investors.find((i) => i.id === tracked.id)?.name, tracked.name);
+  assert.equal(followKnown(added.state, tracked.id, tracked).action, "already");
+  assert.throws(() => followKnown(initialState, tracked.id), /Unknown filer/);
 });

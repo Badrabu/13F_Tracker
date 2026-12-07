@@ -23,6 +23,8 @@ export function HomeView({ period, scope, onScope }: { period: string; scope: st
     queryKey: ["/api/home", period, scope],
     queryFn: async () => (await apiRequest("GET", `/api/home?scope=${scope}${period ? `&period=${encodeURIComponent(period)}` : ""}`)).json(),
   });
+  const tracked = useQuery<{ filers: { state: string }[] }>({ queryKey: ["/api/tracked"], staleTime: 60_000 });
+  const loaded = (tracked.data?.filers || []).filter((f) => f.state === "ready").length;
   const debug = import.meta.env.DEV && typeof window !== "undefined" && window.location.hash.includes("debug=ui");
   if (home.isLoading) return <p data-testid="home-loading">Reading the stored filings…</p>;
   if (home.isError || !home.data) return <p>This quarter's summary is not available. The filings pages are unchanged.</p>;
@@ -35,6 +37,11 @@ export function HomeView({ period, scope, onScope }: { period: string; scope: st
       <p className="eyebrow">{desk?.eyebrow || data.title}</p>
       <h1>{desk?.headline || data.title}</h1>
       <p className="lede">{desk?.sentence || data.sentence}</p>
+      {loaded > 0 && (
+        <p className="page-fine" data-testid="loaded-funds-note">
+          {loaded} more funds are loaded. These totals stay the original {data.fundCount}. <a href="#/funds">See them on Funds</a>.
+        </p>
+      )}
       {onScope && (
         <Segmented label="Whose filings to summarize" value={scope} onChange={(id) => onScope(id as "desk" | "floor")} options={[{ id: "desk", label: "My Desk" }, { id: "floor", label: "The Floor" }]} />
       )}

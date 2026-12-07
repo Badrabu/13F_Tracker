@@ -66,6 +66,22 @@ export function followCik(state: WorkspaceState, match: { cik: string; entity: s
   };
   return { state: { ...state, investors: [...state.investors, inv] }, id, action: "added" };
 }
+/** A tracked filer, shaped like a watchlist row, so Funds can list it before anyone follows it. */
+export function trackedAsInvestor(t: TrackedView): Investor {
+  const name = t.name.trim().slice(0, 100) || `CIK ${t.cik}`;
+  return {
+    id: t.id, name, firm: (t.name.trim() || name).slice(0, 130), category: "13F", url: secFilerUrl(t.cik),
+    priority: false, paused: false, muted: false, removed: false,
+  };
+}
+/**
+ * Follow a starter, a row already on the watchlist, or a loaded fund that is not followed yet.
+ * A loaded fund is not in the starter set, so followId would reject it.
+ */
+export function followKnown(state: WorkspaceState, id: string, tracked?: TrackedView): FollowResult {
+  if (state.investors.some((i) => i.id === id) || !tracked) return followId(state, id);
+  return followCik(state, { cik: tracked.cik, entity: tracked.name, name: tracked.name });
+}
 /** Follow a filer already known by id (a built-in or a removed entry). */
 export function followId(state: WorkspaceState, id: string): FollowResult {
   const existing = state.investors.find((i) => i.id === id);
