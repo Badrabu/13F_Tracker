@@ -107,8 +107,8 @@ export function homeCards(input: HomeInput): HomeCard[] {
       note: second ? `${second.name} is next, at ${(second.turnover * 100).toFixed(0)}% of its book. A very large book can lead this list because more positions changed.` : undefined,
     });
   }
-  const crowdAdd = [...input.names].sort((a, b) => (b.opened + b.added) - (a.opened + a.added))[0];
-  const crowdCut = [...input.names].sort((a, b) => (b.cut + b.exited) - (a.cut + a.exited))[0];
+  const crowdAdd = [...input.names].sort((a, b) => (b.opened + b.added) - (a.opened + a.added) || Math.abs(b.flow) - Math.abs(a.flow) || a.cusip.localeCompare(b.cusip))[0];
+  const crowdCut = [...input.names].sort((a, b) => (b.cut + b.exited) - (a.cut + a.exited) || Math.abs(b.flow) - Math.abs(a.flow) || a.cusip.localeCompare(b.cusip))[0];
   if (crowdAdd && crowdCut && (crowdAdd.opened + crowdAdd.added > 0 || crowdCut.cut + crowdCut.exited > 0)) {
     cards.push({
       id: "crowd",
@@ -129,7 +129,7 @@ export type SectorDetail = {
   byFund: SectorFund[];
 };
 export type HomeMove = { cusip: string; company: string; flow: number; up: number; down: number };
-export type HomeFundRow = { id: string; name: string; turnover: number; priorTurnover?: number; net: number; positions: number; suspect: boolean };
+export type HomeFundRow = { id: string; name: string; manager?: string; turnover: number; priorTurnover?: number; net: number; positions: number; suspect: boolean };
 export type ValueNote = { id: string; name: string; periods: string[]; median: number };
 export type HomeDeskInput = HomeInput & {
   sectorsDetail: SectorDetail[];
@@ -205,8 +205,8 @@ export function homeDesk(input: HomeDeskInput): HomeDesk {
   } : null;
   const addCount = (n: HomeName) => n.opened + n.added;
   const cutCount = (n: HomeName) => n.cut + n.exited;
-  const adds = [...input.names].filter((n) => addCount(n) > 0).sort((a, b) => addCount(b) - addCount(a) || b.flow - a.flow);
-  const cuts = [...input.names].filter((n) => cutCount(n) > 0).sort((a, b) => cutCount(b) - cutCount(a) || a.flow - b.flow);
+  const adds = [...input.names].filter((n) => addCount(n) > 0).sort((a, b) => addCount(b) - addCount(a) || Math.abs(b.flow) - Math.abs(a.flow) || a.cusip.localeCompare(b.cusip));
+  const cuts = [...input.names].filter((n) => cutCount(n) > 0).sort((a, b) => cutCount(b) - cutCount(a) || Math.abs(b.flow) - Math.abs(a.flow) || a.cusip.localeCompare(b.cusip));
   const crowdAdd = adds[0];
   const crowdCut = cuts[0];
   const crowd = crowdAdd && crowdCut ? {

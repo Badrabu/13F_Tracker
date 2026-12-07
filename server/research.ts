@@ -5,6 +5,7 @@ import { runtime, scopePath, readJson, valueScaleFor } from "./ingest";
 import { RETAINED_QUARTERS, COLD_AFTER_DAYS } from "./config";
 import { readRegistry, readShared } from "./follows";
 import { tradingFlow } from "@shared/delta";
+import { tallyFilings } from "@shared/filingCheck";
 import { labelIssuer } from "./issuers";
 export { RETAINED_QUARTERS };
 import type { FilingDoc, RowCounts } from "@shared/schema";
@@ -235,17 +236,7 @@ export function loadResearch(visitor?:string,dataDir="data",opts:LoadOpts={}):Re
  coverage.push(...extra);
  const imported=new Map(sets.map(x=>[x.id,x.observed_at]));
  for(const c of coverage){c.lastImport??=imported.get(c.investorId);const err=importErrors.get(c.investorId);if(err)c.importError=err;}
- const filingCheck = sets.reduce((n, s) => {
-   for (const d of s.docs) {
-     const rowOk = !d.error && d.reportedCount === d.parsedCount && d.parsedCount > 0;
-     if (rowOk) { n.match++; n.rowMatch++; }
-     else { n.mismatch++; n.rowMismatch++; }
-     if (d.valueCheck === "match") n.valueMatch++;
-     else if (d.valueCheck === "mismatch") n.valueMismatch++;
-     else n.valueNotReported++;
-   }
-   return n;
- }, { match: 0, mismatch: 0, rowMatch: 0, rowMismatch: 0, valueMatch: 0, valueMismatch: 0, valueNotReported: 0 });
+ const filingCheck = tallyFilings(sets).check;
  const readBaked = <T,>(name: string): T | undefined => {
    const runtimeFile = path.join(runtime, name);
    if (fs.existsSync(runtimeFile)) return readJson<T | undefined>(runtimeFile, undefined);

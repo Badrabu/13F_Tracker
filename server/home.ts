@@ -11,6 +11,7 @@ import { looksLikeThousands, medianImpliedPrice } from "@shared/valueScale";
 import type { Move } from "@shared/schema";
 
 const floorIds = () => floorInvestors().filter((i) => i.category === "13F").map((i) => i.id);
+const floorName = new Map(floorInvestors().map((i) => [i.id, i.name]));
 const SKIP = new Set(["issuer-names.json", "sec-tickers.json", "filing-index.json", "meta.json", "ticker-map.json", "commentary.json", "congress.json"]);
 
 function namesFrom(moves: Move[]): HomeName[] {
@@ -27,7 +28,7 @@ function namesFrom(moves: Move[]): HomeName[] {
   return [...by.values()];
 }
 
-type StoredDoc = { period: string; rows?: { shares: number; value: number }[] };
+type StoredDoc = { period: string; valueScale?: 1 | 1000; rows?: { shares: number; value: number }[] };
 type StoredSet = { id: string; name: string; docs?: StoredDoc[] };
 
 /** Funds whose filings report values that look like thousands. The stored numbers are not changed. */
@@ -41,7 +42,8 @@ export function valueNotes(dataDir = "data"): ValueNote[] {
     const periods: string[] = [];
     let median = Number.POSITIVE_INFINITY;
     for (const doc of set.docs) {
-      const rows = doc.rows || [];
+      const scale = doc.valueScale === 1000 ? 1000 : 1;
+      const rows = (doc.rows || []).map((r) => ({ ...r, value: r.value * scale }));
       if (!looksLikeThousands(rows)) continue;
       periods.push(doc.period);
       const m = medianImpliedPrice(rows);
@@ -88,12 +90,13 @@ export function buildHome(period: string | undefined, scope: "desk" | "floor", a
     return {
       id,
       name: page?.name || id,
+      manager: floorName.get(id) && floorName.get(id) !== (page?.name || id) ? floorName.get(id) : undefined,
       turnover: page?.turnover?.oneWay || 0,
       priorTurnover: priorPage?.turnover?.oneWay,
       net: page?.pair?.flow || 0,
       traded: page?.turnover?.flowAbs || 0,
       positions: page?.positions || 0,
-      suspect: suspect.has(id),
+      suspect: false,
     };
   });
   const moveByCusip = new Map<string, { cusip: string; company: string; flow: number; up: number; down: number }>();

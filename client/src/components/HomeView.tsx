@@ -3,7 +3,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { pct1, signedUsd, usd } from "@shared/charts";
 import type { HomeCard } from "@shared/home";
 import type { HomeDesk } from "@shared/home";
-import { DebugGallery, DivergingBars, Footnotes, FundAvatar, HeroInsight, KpiCard, moneyOrBlank, Segmented, StockChip } from "./ui/desk";
+import { DebugGallery, DivergingBars, Footnotes, FundAvatar, HeroInsight, KpiCard, Segmented, StockChip } from "./ui/desk";
 
 export type HomePayload = {
   period: string;
@@ -95,7 +95,7 @@ export function HomeView({ period, scope, onScope }: { period: string; scope: st
         <div className="kpi-row">
           <KpiCard testId="home-bought" label="Most bought" value={desk.bought ? `▲ ${signedUsd(desk.bought.flow)}` : "Not available"} note={desk.bought?.company} />
           <KpiCard testId="home-sold" label="Most sold" value={desk.sold ? `▼ ${signedUsd(desk.sold.flow)}` : "Not available"} note={desk.sold?.company} />
-          <KpiCard testId="home-fund" label="Most active" value={desk.active ? `${(desk.active.turnover * 100).toFixed(0)}%` : "Not available"} note={desk.active ? `${desk.active.name}${desk.active.priorTurnover != null ? ` · prior pair ${(desk.active.priorTurnover * 100).toFixed(0)}%` : ""}${desk.active.runnerUp ? ` · next ${desk.active.runnerUp.name} ${(desk.active.runnerUp.turnover * 100).toFixed(0)}%` : ""}` : "Needs at least 10 positions"} />
+          <KpiCard testId="home-fund" label="Most active" value={desk.active ? `${(desk.active.turnover * 100).toFixed(0)}%` : "Not available"} note={desk.active ? `${desk.active.name}${desk.active.priorTurnover != null ? ` · prior pair ${(desk.active.priorTurnover * 100).toFixed(0)}%` : ""}${desk.active.runnerUp ? ` · next ${desk.active.runnerUp.name} ${(desk.active.runnerUp.turnover * 100).toFixed(0)}%` : ""} · among funds with ≥10 positions` : "Needs at least 10 positions"} />
           <KpiCard testId="home-crowd" label="Crowd move" value={desk.crowd ? `${desk.crowd.added.count} of ${data.fundCount}` : "Not available"} note={desk.crowd ? `added ${desk.crowd.added.company}. ${desk.crowd.cut.count} of ${data.fundCount} cut ${desk.crowd.cut.company}.` : undefined} />
         </div>
       )}
@@ -120,9 +120,10 @@ export function HomeView({ period, scope, onScope }: { period: string; scope: st
                 <li key={f.id}>
                   <FundAvatar name={f.name} />
                   <a href={`#/funds/${f.id}`}>{f.name}</a>
-                  {f.suspect && <span className="k-chip">$K?</span>}
+                  {f.positions < 10 && <span className="k-chip">{f.positions} positions</span>}
                   <span className="num">{(f.turnover * 100).toFixed(0)}%</span>
-                  <span className={`num ${f.net >= 0 ? "buy" : "sell"}`}>{moneyOrBlank(f.net, f.suspect)}</span>
+                  <span className={`num ${f.net >= 0 ? "buy" : "sell"}`}>{signedUsd(f.net)}</span>
+                  {f.manager && f.manager !== f.name && <span className="page-fine">{f.manager}</span>}
                 </li>
               ))}
             </ol>
@@ -134,7 +135,7 @@ export function HomeView({ period, scope, onScope }: { period: string; scope: st
         "The biggest swing excludes Unclassified. If one fund is at least half of that sector's flow, the line says so and shows the sector without that fund.",
         "Most active is one-way turnover among funds with at least 10 positions. The prior figure is the previous quarter pair.",
         "Crowd ties use the larger dollar flow. Other names with the same count are listed beside the card when they exist.",
-        notes.length ? `${notes.map((n) => n.name).join(" and ")} report values whose median implied price is under $1. Their dollar figures are blank and marked $K?. The stored filings were not rescaled.` : "No fund on file has a median implied price under $1.",
+        notes.length ? `${notes.map((n) => n.name).join(" and ")} still have a median implied price under $1 after the value unit is applied.` : "Reported values are shown in dollars. A filing stored in thousands is scaled when it is read.",
         "Share-book sparklines are drawn only when at least two stored quarters exist.",
       ]} />
       <div className="home-explore">

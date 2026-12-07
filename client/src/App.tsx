@@ -136,6 +136,7 @@ const initials = (s: string) =>
 const tone = (m: Move) =>
   ["Addition", "New position"].includes(m.kind) ? "up" : "down";
 const changeLabel = (m: Move) => {
+  if (m.kind === "Full exit") return m.previous ? `Exited · ${num(m.previous)} sh` : "Exited";
   if (m.change == null || m.kind === "New position" || !m.previous) return "new";
   if (m.previous > 0 && m.previous < 1_000 && Math.abs(m.change) > 999) return "from a small base";
   if (m.change > 999) return ">+999%";
@@ -890,7 +891,7 @@ function Dashboard() {
             ) : null}
             </div>
           </div>
-          {view === "Stocks" && !deskEmpty && <StocksIndex moves={eligible} onOpen={openName} />}
+          {view === "Stocks" && !deskEmpty && <StocksIndex moves={data.moves.filter((m) => { const i = scopedMap[m.investorId]; return !!i && !i.removed && !i.paused && !i.muted; })} visible={eligible} holders={new Map()} inScope={Object.values(scopedMap).filter((i) => i.category === "13F" && !i.removed && !i.paused && !i.muted).length} minChange={state?.settings.minChange ?? 0} minWeight={state?.settings.minWeight ?? 0} onOpen={openName} />}
           {view === "Home" && <HomeView period={period} scope={scope} onScope={(sc) => {
             setScope(sc);
             if (sc === "desk" && investorFilter !== "all" && !investors.some((i) => i.id === investorFilter)) setInvestorFilter("all");
@@ -1419,7 +1420,7 @@ function Dashboard() {
                             data-testid={`coverage-tag-${i.id}`}
                             aria-live="polite"
                           >
-                            {fs==="Queued"?QUEUED:fs==="Scheduled"?SCHEDULED:fs==="Failed"?(trackedQuery.data?.filers.find((t)=>t.id===i.id)?.reason||FAIL_LOAD):fs==="Loading"?"Saving…":c?.status==="Awaiting filing"?`${awaitingLabel(data.period)} · compared through ${quarter(c.comparedThrough!)}`:c?.status==="Not retained"?"Not retained · older quarter on EDGAR":c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?data.congress.trades.some(t=>t.investorId===i.id)?"Transactions + review":"Reports need review":i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
+                            {fs==="Queued"?QUEUED:fs==="Scheduled"?SCHEDULED:fs==="Failed"?(trackedQuery.data?.filers.find((t)=>t.id===i.id)?.reason||FAIL_LOAD):fs==="Loading"?"Saving…":c?.status==="Awaiting filing"?`${awaitingLabel(data.period)} · compared through ${quarter(c.comparedThrough!)}`:c?.status==="Not retained"?"Not retained · older quarter on EDGAR":c?.status || (i.category==="Congress"&&data.congress?.reports.some(r=>r.investorId===i.id)?data.congress.trades.some(t=>t.investorId===i.id)?"Transactions + review":<a href={(data.congress?.reports.find(r=>r.investorId===i.id&&/review/i.test(r.status))||data.congress?.reports.find(r=>r.investorId===i.id))?.url||"#"} title={`${data.congress?.reports.filter(r=>/review/i.test(r.status)).length||0} House reports could not be parsed automatically. Open the PDF on the House site.`}>Reports need review</a>:i.id==="burry"&&data.commentary?"Articles linked":"Source only")}
                           </span>
                           {i.paused && (
                             <span className="tag neutral">Paused</span>
@@ -1509,9 +1510,8 @@ function Dashboard() {
               )}
               <div className="scope-line">
                 <Info size={16} />
-                <span>
-                  New institutional names start a SEC import automatically. Use
-                  the refresh icon to retry; existing results are retained if a source fails.
+                <span data-testid="watchlist-footer">
+                  New funds load with the next data refresh on GitHub. Until then they show &quot;Queued&quot;.
                 </span>
               </div>
             </>

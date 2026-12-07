@@ -31,7 +31,10 @@ export function assembleDeskHome(args: {
 }) {
   const idSet = new Set(args.ids);
   const current = args.current.filter((f) => idSet.has(f.investorId));
-  const nameOf = (id: string) => args.names[id] || id;
+  const managerOf = (id: string, entity: string) => {
+    const manager = args.names[id];
+    return manager && manager !== entity ? manager : undefined;
+  };
   const compared = current.filter((f) => f.summary);
   if (!compared.length) {
     return {
@@ -57,7 +60,7 @@ export function assembleDeskHome(args: {
     for (const [sector, a] of Object.entries(f.summary!.sectors)) {
       if (!a.flow && !a.valueBefore && !a.valueAfter) continue;
       const list = byFund.get(sector) || [];
-      list.push({ id: f.investorId, name: nameOf(f.investorId), flow: a.flow, valueBefore: a.valueBefore, valueAfter: a.valueAfter });
+      list.push({ id: f.investorId, name: f.name || managerOf(f.investorId, f.investorId) || f.investorId, flow: a.flow, valueBefore: a.valueBefore, valueAfter: a.valueAfter });
       byFund.set(sector, list);
     }
   }
@@ -96,13 +99,14 @@ export function assembleDeskHome(args: {
     const priorMetrics = priorInput ? metrics(priorInput) : undefined;
     return m ? [{
       id: f.investorId,
-      name: nameOf(f.investorId),
+      name: f.name || f.investorId,
+      manager: managerOf(f.investorId, f.name || f.investorId),
       turnover: m.turnover,
       priorTurnover: priorMetrics?.turnover,
       net: m.net,
       traded: m.traded,
       positions: m.positions,
-      suspect: (args.notes || []).some((n) => n.id === f.investorId),
+      suspect: false,
     }] : [];
   });
   const bookByPeriod = new Map<string, number>();

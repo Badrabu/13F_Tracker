@@ -3,6 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { floorInvestors } from "../shared/follows";
+import { buildHome } from "../server/home";
+import { dossier } from "../server/pages";
 
 test("the floor rotation and the home page stay on the starter funds", () => {
   const cf = "dist/public/cf";
@@ -17,4 +19,15 @@ test("the floor rotation and the home page stay on the starter funds", () => {
   assert.equal(built.fundCount, starter.size);
   assert.equal(built.sentence, "What 12 funds changed between June 30 and September 30, from their SEC 13F filings.");
   assert.equal(JSON.stringify(built).includes("cik-"), false);
+});
+
+test("floor dollars use the detected value scale", () => {
+  // D.1 valueScale applied
+  const home = buildHome("2026-09-30", "floor");
+  const near = (actual: number, expected: number) => Math.abs(actual - expected) / Math.abs(expected) < 0.001;
+  assert.ok(near(home.desk.totals.bought, 105_911_341_685), home.desk.totals.bought);
+  assert.ok(near(home.desk.totals.sold, 114_059_394_520), home.desk.totals.sold);
+  assert.ok(near(home.desk.totals.net, -8_148_052_835), home.desk.totals.net);
+  assert.equal(dossier(undefined, "druckenmiller", "data", { period: "2026-09-30" })?.totalValue, 4_148_873_000);
+  assert.equal(dossier(undefined, "klarman", "data", { period: "2026-09-30" })?.totalValue, 5_045_853_000);
 });

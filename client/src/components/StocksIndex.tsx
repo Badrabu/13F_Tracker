@@ -1,38 +1,48 @@
 import { useMemo, useState } from "react";
 import { signedUsd } from "@shared/charts";
+import { stockStats } from "@shared/stockStats";
 import type { Move } from "@shared/schema";
 
-/** Stocks changed by the funds in this view, largest estimated flow first. */
-export function StocksIndex({ moves, onOpen }: { moves: Move[]; onOpen: (cusip: string) => void }) {
+/** Stocks changed by the funds in this view. Counts are unfiltered; a second line appears only when thresholds hide funds. */
+export function StocksIndex({ moves, visible, holders, inScope, minChange, minWeight, onOpen }: {
+  moves: Move[];
+  visible: Move[];
+  holders: Map<string, number>;
+  inScope: number;
+  minChange: number;
+  minWeight: number;
+  onOpen: (cusip: string) => void;
+}) {
   const [limit, setLimit] = useState(40);
-  const rows = useMemo(() => {
-    const by = new Map<string, { cusip: string; company: string; flow: number; funds: number }>();
+  const rows = useMemo(() => stockStats(moves, holders, inScope), [moves, holders, inScope]);
+  const shownFunds = useMemo(() => {
+    const by = new Map<string, number>();
     const seen = new Set<string>();
-    for (const m of moves) {
+    for (const m of visible) {
       const key = `${m.investorId}|${m.cusip}`;
-      const row = by.get(m.cusip) || { cusip: m.cusip, company: m.company, flow: 0, funds: 0 };
-      row.flow += m.flow || 0;
-      if (!seen.has(key)) {
-        seen.add(key);
-        row.funds++;
-      }
-      by.set(m.cusip, row);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      by.set(m.cusip, (by.get(m.cusip) || 0) + 1);
     }
-    return [...by.values()].sort((a, b) => Math.abs(b.flow) - Math.abs(a.flow) || a.company.localeCompare(b.company));
-  }, [moves]);
+    return by;
+  }, [visible]);
   if (!rows.length) return <p data-testid="stocks-empty">No stock changes for the funds in this view.</p>;
   const shown = rows.slice(0, limit);
   return (
     <section className="page-card" data-testid="stocks-index" aria-label="Stocks">
       <p className="page-fine">{rows.length} stocks changed by the funds in this view.</p>
       <ol className="move-board">
-        {shown.map((row) => (
-          <li key={row.cusip}>
-            <button type="button" className="link-button" data-testid={`stock-${row.cusip}`} onClick={() => onOpen(row.cusip)}>{row.company}</button>
-            <span>{row.funds} {row.funds === 1 ? "fund" : "funds"}</span>
-            <span className={`num ${row.flow >= 0 ? "buy" : "sell"}`}>{row.flow >= 0 ? "▲" : "▼"} {signedUsd(row.flow)}</span>
-          </li>
-        ))}
+        {shown.map((row) => {
+          const k = shownFunds.get(row.cusip) || 0;
+          const filtered = k !== row.bought + row.sold;
+          return (
+            <li key={row.cusip}>
+              <button type="button" className="link-button" data-testid={`stock-${row.cusip}`} onClick={() => onOpen(row.cusip)}>{row.company}</button>
+              <span>{row.company} · {row.holders} of {row.inScope} hold · ▲{row.bought} ▼{row.sold} · {signedUsd(row.flow)}</span>
+              {filtered && <span className="page-fine">{k} shown with your filters (≥{minChange}% change, ≥{minWeight}% of book)</span>}
+            </li>
+          );
+        })}
       </ol>
       {shown.length < rows.length && (
         <button type="button" className="button" onClick={() => setLimit((n) => n + 40)}>Show 40 more ({rows.length - shown.length} remaining)</button>

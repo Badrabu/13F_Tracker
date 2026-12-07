@@ -12,6 +12,7 @@ import { filerInput, rotation, sectorNames } from "../server/rotation";
 import { sectors } from "../server/sectors";
 import { aggregateConstituents, aggregateRotation, historyColumn } from "../shared/rotation";
 import { buildHome } from "../server/home";
+import { tallyFilings } from "../shared/filingCheck";
 import { floorInvestors } from "../shared/follows";
 import { readStatus, readTracked } from "../server/tracked";
 
@@ -218,12 +219,15 @@ for (const period of floorPeriods) {
   console.log(`cloudflare ${period}: home ${home.cards.length} cards, ${body.length} bytes`);
 }
 const bakedMeta = fs.existsSync("data/meta.json") ? JSON.parse(fs.readFileSync("data/meta.json", "utf8")) : {};
+const filingTally = tallyFilings(prepared.map((x) => x.s));
 fs.writeFileSync(path.join(outDir, "meta.json"), JSON.stringify({
   defaultPeriod,
   periods: periodsAvailable,
   filers: prepared.map((x) => x.s.id),
   sectorNames: sectorNames(ctx),
   ...bakedMeta,
+  valueCheck: { valueMatch: filingTally.check.valueMatch, valueMismatch: filingTally.check.valueMismatch, valueNotReported: filingTally.check.valueNotReported },
+  valueMismatches: filingTally.valueMismatches,
 }));
 const files = walk(outDir);
 const largest = files.reduce((a, b) => (a.bytes > b.bytes ? a : b));

@@ -55,7 +55,8 @@ export function StatusPill({ period, filed, checkedAt, check, fundCount, notes =
   const stale = Date.now() - new Date(checkedAt).getTime() > 14 * 24 * 60 * 60 * 1000;
   const tone = mismatch || shown.length || stale ? "warn" : "ok";
   const count = fundCount ? ` · ${fundCount} funds` : "";
-  const label = `${quarterName(period)} · filed by ${shortDate(filed) || "a date that is not available"}${count}${stale ? ` · data checked ${shortDate(checkedAt)}` : ""}`;
+  const differ = (check?.valueMismatch || 0) > 0 ? ` · ${check!.valueMismatch} value checks differ · see filings` : "";
+  const label = `${quarterName(period)} · filed by ${shortDate(filed) || "a date that is not available"}${count}${differ}${stale ? ` · data checked ${shortDate(checkedAt)}` : ""}`;
   const next = nextRun(new Date());
   const nextLabel = next.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
   return (
@@ -70,7 +71,7 @@ export function StatusPill({ period, filed, checkedAt, check, fundCount, notes =
           <span>{FLOW_RULE}</span>
           <span>As of {period}. Latest filing {filed || "not available"}. Checked {longDate(checkedAt)}. Next scheduled {nextLabel}.</span>
           <span>{check ? `${check.rowMatch} filings match their row count. ${check.rowMismatch} do not. ${check.valueMatch} match a stored cover total. ${check.valueMismatch} do not match. ${check.valueNotReported} do not have a stored cover total.` : "Row check is not available."}</span>
-          {shown.length ? <span>{shown.map((n) => `${n.name} (${n.periods.join(", ")})`).join("; ")} report a median implied price under $1. Dollar figures for those funds are blank. The filings were not rescaled.</span> : <span>No stored filing has a median implied price under $1.</span>}
+          {(check?.valueMismatch || 0) > 0 && <span>{check!.valueMismatch} value checks differ · see filings</span>}
           <a href="#/sources">About the data</a>
           <button type="button" onClick={close}>Close</button>
         </span>
