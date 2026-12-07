@@ -16,11 +16,12 @@ import { versionLabel } from "@shared/version";
 import { APP_SHA } from "./lib/build";
 import { FLOW_RULE } from "@shared/delta";
 import { SECTOR_SOURCE_LINE } from "@shared/sectors";
-import { followStatus, followCik, followId, floorInvestors, isBuiltin, cikFromUrl, type FollowResult } from "@shared/follows";
+import { followStatus, followCik, followKnown, trackedAsInvestor, floorInvestors, isBuiltin, cikFromUrl, type FollowResult } from "@shared/follows";
 import { QUEUED, SCHEDULED, QUEUED_HELP, FAIL_LOAD } from "@shared/copy";
 import type { TrackedView } from "@shared/tracked";
 import { pendingFollows } from "@shared/pending";
 import { PendingFunds, FundNotLoaded } from "./components/PendingFunds";
+import { LoadedFunds } from "./components/LoadedFunds";
 import { trackedId } from "@shared/ids";
 
 const badQuarterNote = (q: string) => `"${q}" isn't a quarter like 2026-Q2, so the latest comparison is shown.`;
@@ -431,7 +432,7 @@ function Dashboard() {
   const scopedMap: Record<string, Investor> = Object.fromEntries(scoped.map((i) => [i.id, i]));
   // Name lookups: starter defaults, overridden by this viewer's entries (custom display names, removed names).
   const investorMap: Record<string, Investor> = Object.fromEntries(
-    [...floor, ...(state?.investors || [])].map((i) => [i.id, i]),
+    [...floor, ...(trackedQuery.data?.filers || []).map(trackedAsInvestor), ...(state?.investors || [])].map((i) => [i.id, i]),
   );
   const eligible = useMemo(
     () =>
@@ -559,8 +560,10 @@ function Dashboard() {
     setFollowPending(key);
     mutation.mutate(r.state, {
       onSuccess: () => {
+        const already = trackedQuery.data?.filers.some((t) => t.id === inv.id && t.state === "ready")
+          || research.data?.coverage.some((c) => c.investorId === inv.id);
         setNotice(
-          inv.category === "13F" && !isBuiltin(inv.id)
+          inv.category === "13F" && !isBuiltin(inv.id) && !already
             ? `Following ${inv.name}. ${QUEUED_HELP}`
             : `Following ${inv.name}. Their moves are now on My Desk.`,
         );
@@ -569,7 +572,7 @@ function Dashboard() {
       onSettled: () => setFollowPending(null),
     });
   }
-  const followById = (id: string) => state && applyFollow(followId(state, id), id);
+  const followById = (id: string) => state && applyFollow(followKnown(state, id, trackedQuery.data?.filers.find((t) => t.id === id)), id);
   const followByCik = (m: { cik: string; entity: string }) => state && applyFollow(followCik(state, m), `cik:${m.cik}`);
   const openPending = () => {
     navigate("Watchlist");
@@ -1628,6 +1631,7 @@ function Dashboard() {
           {view === "Dossiers" && <>
             <div className="scope-line"><span>{onFloor ? "Starter 13F filers, including funds you do not follow." : "13F filers you follow, including paused and muted funds."}</span>
               <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData}/></div>
+            <LoadedFunds filers={trackedQuery.data?.filers || []} period={period} onOpen={openDossier} follow={(id) => followButtonFor(id, `loaded-follow-${id}`, true)} />
             <DossiersIndex investors={scoped} coverage={data.coverage} scope={scope} period={period} onFloor={()=>setScope("floor")}
               onOpen={openDossier} follow={id=>followButtonFor(id,`directory-follow-${id}`,true)}/>
           </>}
