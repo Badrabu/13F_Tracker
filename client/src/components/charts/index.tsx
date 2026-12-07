@@ -137,7 +137,7 @@ function SeriesTooltip({ active, payload, label, format, context }: { active?: b
     </div>
   );
 }
-const SERIES_COLORS = ["var(--flow-pos)", "var(--gold)", "var(--flow-neg)", "var(--text-soft)", "var(--green)", "var(--bar)"];
+const SERIES_COLORS = ["var(--flow-pos)", "var(--warn)", "var(--flow-neg)", "var(--text-soft)", "var(--green)", "var(--bar)"];
 const DASHES = ["", "6 3", "2 3", "8 3 2 3", "", "4 4"];
 const colorFor = (s: Series, i: number) => (s.tone ? TONE_VAR[s.tone] : SERIES_COLORS[i % SERIES_COLORS.length]);
 const axis = { stroke: "var(--line)", tick: { fill: "var(--text-muted)", fontSize: 12 } };
