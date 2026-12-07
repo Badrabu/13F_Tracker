@@ -9,11 +9,12 @@ import { dossierSummary } from "@shared/dossierSummary";
 import { nameKpis, type NameHolderSeries } from "@shared/nameHistory";
 import { LARGE_BOOK } from "@shared/dossier-metrics";
 import { SECTOR_SOURCE_LINE } from "@shared/sectors";
-import { pairLabel, pct1, quarterArrow, quarterLabel, seriesTable, signedUsd, usd as chartUsd, type SeriesRow } from "@shared/charts";
+import { pairLabel, pct1, quarterLabel, seriesTable, signedUsd, usd as chartUsd, type SeriesRow } from "@shared/charts";
 import { moveId, nameStatus, qualifies } from "@shared/pages";
 import { ChartFrame, ColumnSeries, DivergingBars, FlowLegend, LineSeries } from "./charts";
 import { fundStory, stockStory } from "@shared/stories";
 import { FundAvatar, KpiCard } from "./ui/desk";
+import { quarterArrow } from "@shared/charts";
 const quarter = quarterLabel;
 
 const num = (n: number) => n.toLocaleString("en-US");

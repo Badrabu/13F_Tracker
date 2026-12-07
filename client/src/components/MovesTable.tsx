@@ -3,6 +3,7 @@ import { ArrowRight, Bookmark, ExternalLink } from "lucide-react";
 import { moveTag, outlierChips } from "@shared/labels";
 import { signedUsd } from "@shared/charts";
 import type { Investor, Move } from "@shared/schema";
+import { quarterLabel as quarter, quarterArrow } from "@shared/charts";
 
 const num = (n: number) => n.toLocaleString("en-US");
 const pct = (n: number) => `${n.toFixed(1)}%`;
