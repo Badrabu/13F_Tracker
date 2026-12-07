@@ -4,6 +4,7 @@ import "@fontsource-variable/geist-mono/wght.css";
 import App from "./App";
 import { TooltipProvider } from "./components/ui/tooltip";
 import "./index.css";
+import "./styles/refine.css";
 
 if (!window.location.hash) {
   window.location.hash = "#/";

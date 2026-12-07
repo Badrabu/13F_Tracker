@@ -36,7 +36,14 @@ export function axisUsd(n: number): string {
   }
   return sign + usd(a);
 }
-export const quarterLabel = (p: string) => `Q${Math.ceil(Number(p.slice(5, 7)) / 3)} ${p.slice(0, 4)}`;
+const PERIOD_RE = /^\d{4}-\d{2}/;
+/** "Q3 2026". Empty string for a missing or malformed period, never "Q0 undefined". */
+export const quarterLabel = (p?: string | null) => (p && PERIOD_RE.test(p) ? `Q${Math.ceil(Number(p.slice(5, 7)) / 3)} ${p.slice(0, 4)}` : "");
+/** "Q2 2026 → Q3 2026", or just the one quarter that exists. */
+export const quarterArrow = (prev?: string | null, cur?: string | null) => {
+  const a = quarterLabel(prev), b = quarterLabel(cur);
+  return a && b ? `${a} → ${b}` : b || a;
+};
 export const shortQuarter = (p: string) => `Q${Math.ceil(Number(p.slice(5, 7)) / 3)} ${p.slice(2, 4)}`;
 export const pairLabel = (period: string, previous?: string) => (previous ? `${quarterLabel(period)} vs ${quarterLabel(previous)}` : quarterLabel(period));
 

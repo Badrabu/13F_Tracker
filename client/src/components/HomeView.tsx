@@ -107,7 +107,7 @@ export function HomeView({ period, scope, onScope }: { period: string; scope: st
               {desk.moves.map((m) => (
                 <li key={m.cusip}>
                   <StockChip name={m.company} cusip={m.cusip} href={`#/names/${m.cusip}`} />
-                  <span className="avatar-stack" aria-label={`${m.up} funds up, ${m.down} funds down`}>▲ {m.up} · ▼ {m.down}</span>
+                  <span className="side-count" aria-label={`${m.up} funds up, ${m.down} funds down`}>{[m.up > 0 && `${m.up} buying`, m.down > 0 && `${m.down} selling`].filter(Boolean).join(" · ")}</span>
                   <span className={`num ${m.flow >= 0 ? "buy" : "sell"}`}>{m.flow >= 0 ? "▲" : "▼"} {signedUsd(m.flow)}</span>
                 </li>
               ))}
@@ -116,14 +116,21 @@ export function HomeView({ period, scope, onScope }: { period: string; scope: st
           <section>
             <h2>Funds this quarter</h2>
             <ol className="fund-board">
+              <li className="board-head" aria-hidden="true"><span /><span>Fund</span><span className="num">Turnover</span><span className="num">Net flow</span></li>
               {desk.funds.map((f) => (
                 <li key={f.id}>
                   <FundAvatar name={f.name} />
-                  <a href={`#/funds/${f.id}`}>{f.name}</a>
-                  {f.positions < 10 && <span className="k-chip">{f.positions} positions</span>}
-                  <span className="num">{(f.turnover * 100).toFixed(0)}%</span>
+                  <div className="fund-id">
+                    <a href={`#/funds/${f.id}`}>{f.name}</a>
+                    {((f.manager && f.manager !== f.name) || f.positions < 10) && (
+                      <small>
+                        {f.manager && f.manager !== f.name && <span>{f.manager}</span>}
+                        {f.positions < 10 && <span className="k-chip">{f.positions} positions</span>}
+                      </small>
+                    )}
+                  </div>
+                  <span className="num" title="One-way turnover">{(f.turnover * 100).toFixed(0)}%</span>
                   <span className={`num ${f.net >= 0 ? "buy" : "sell"}`}>{signedUsd(f.net)}</span>
-                  {f.manager && f.manager !== f.name && <span className="page-fine">{f.manager}</span>}
                 </li>
               ))}
             </ol>

@@ -120,13 +120,12 @@ import { EvidenceSurface, useDesktopEvidence } from "./components/EvidenceSurfac
 import { MobileNav, useMobileNavigation } from "./components/MobileNav";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { hotTape } from "@shared/tape";
+import { quarterLabel as quarter, quarterArrow, pairLabel } from "@shared/charts";
 
 const NEEDS_RESEARCH = new Set(["Changes", "Options", "Watchlist", "Compare"]);
 type MetaFile = { checkedAt?: string; defaultPeriod?: string; rowCheck?: { rowMatch: number; rowMismatch: number }; valueCheck?: { valueMatch: number; valueMismatch: number; valueNotReported: number } };
 const num = (n: number) => n.toLocaleString("en-US");
 const pct = (n: number) => `${n.toFixed(2)}%`;
-const quarter = (s: string) =>
-  `Q${Math.ceil(Number(s.slice(5, 7)) / 3)} ${s.slice(0, 4)}`;
 const shortName = (s: string) =>
   s === "Warren Buffett / Berkshire" ? "Buffett / Berkshire" : s;
 const initials = (s: string) =>
@@ -806,7 +805,7 @@ function Dashboard() {
                   : view === "Changes" && category === "Commentary"
                     ? "PUBLIC COMMENTARY · LINKED ARTICLES"
                   : view === "Changes"
-                  ? `13F SHARE CHANGES · ${quarter(data.previousPeriod)} → ${quarter(data.period)}`
+                  ? `13F SHARE CHANGES · ${quarterArrow(data.previousPeriod, data.period)}`
                   : view === "Cross-investor"
                     ? "CROWD CHECK · SAME SECURITY, SAME QUARTER"
                     : view === "Rotation"
@@ -976,8 +975,7 @@ function Dashboard() {
               <div className="scope-line">
                 <ShieldCheck size={16} />
                 <span>
-                  SEC-sourced snapshot · {quarter(data.previousPeriod)} →{" "}
-                  {quarter(data.period)} · Values as of quarter-end · Non-option shares only
+                  SEC-sourced snapshot · {quarterArrow(data.previousPeriod, data.period)} · Values as of quarter-end · Non-option shares only
                 </span>
                 <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData} />
                 <button
@@ -1002,7 +1000,7 @@ function Dashboard() {
               {showTape && (
                 <HotTape
                   items={tape}
-                  title={`Most moved on ${onFloor ? "The Floor" : "My Desk"} · ${quarter(data.period)} vs ${quarter(data.previousPeriod)}`}
+                  title={`Most moved on ${onFloor ? "The Floor" : "My Desk"} · ${pairLabel(data.period, data.previousPeriod)}`}
                   onOpen={openName}
                   onSeeAll={() => { setCrowdOnly(true); setSort("funds"); setCategory("All sources"); setKind("All moves"); setSavedOnly(false); }}
                 />
@@ -1239,7 +1237,7 @@ function Dashboard() {
                           {m.exposure && <ExposureLine exposure={m.exposure} compact />}
                           <div className="move-evidence">
                             <span>
-                              <Check size={13} /> {quarter(m.previousPeriod)} → {quarter(m.period)} · As of quarter-end {m.period} · Filed {m.filed}
+                              <Check size={13} /> {quarterArrow(m.previousPeriod, m.period)} · As of quarter-end {m.period} · Filed {m.filed}
                             </span>
                             {m.sources[0] && (
                               <a className="card-source" href={m.sources[0].url} target="_blank" rel="noopener noreferrer" data-testid={`source-${m.id}`}>
@@ -1546,7 +1544,7 @@ function Dashboard() {
               <div className="scope-line">
                 <Info size={16} />
                 <span>
-                  {quarter(data.previousPeriod)} → {quarter(data.period)} · Values as of quarter-end
+                  {quarterArrow(data.previousPeriod, data.period)} · Values as of quarter-end
                 </span>
                 <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData} />
               </div>
@@ -1557,7 +1555,7 @@ function Dashboard() {
           {view === "Rotation" && !deskEmpty && (
             <>
               <div className="scope-line">
-                <span>{quarter(data.previousPeriod)} → {quarter(data.period)}</span>
+                <span>{quarterArrow(data.previousPeriod, data.period)}</span>
                 <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData} />
               </div>
               <RotationView scope={onFloor ? "floor" : "desk"} period={data.period} investorMap={investorMap} onOpenName={openName} onOpenDossier={openDossier}
@@ -1577,7 +1575,7 @@ function Dashboard() {
           {view === "Dossier" && (
             <>
             <div className="scope-line">
-              <span>{quarter(data.previousPeriod)} → {quarter(data.period)}</span>
+              <span>{quarterArrow(data.previousPeriod, data.period)}</span>
               <QuarterPicker data={data} value={period} onChange={setPeriod} busy={pageQuery.isFetching} />
             </div>
             {target && !pageQuery.data && (statusOf(target) === "Queued" || statusOf(target) === "Scheduled" || statusOf(target) === "Failed") ? (
@@ -1604,7 +1602,7 @@ function Dashboard() {
             <>
               <div className="scope-line">
                 <Info size={16} />
-                <span>{quarter(data.previousPeriod)} → {quarter(data.period)} · Values as of quarter-end · Shares and options shown separately</span>
+                <span>{quarterArrow(data.previousPeriod, data.period)} · Values as of quarter-end · Shares and options shown separately</span>
                 <QuarterPicker data={data} value={period} onChange={setPeriod} busy={pageQuery.isFetching} />
               </div>
               <NameCheckView

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowRight, Bookmark, ExternalLink } from "lucide-react";
 import { moveTag, outlierChips } from "@shared/labels";
 import { signedUsd } from "@shared/charts";
 import type { Investor, Move } from "@shared/schema";
+import { quarterLabel as quarter, quarterArrow } from "@shared/charts";
 
 const num = (n: number) => n.toLocaleString("en-US");
 const pct = (n: number) => `${n.toFixed(1)}%`;
-const quarter = (p: string) => `Q${Math.ceil(Number(p.slice(5, 7)) / 3)} ${p.slice(0, 4)}`;
 
 export function movesCsv(rows: Move[], names: Record<string, string>): string {
   const esc = (c: string) => /[",\n]/.test(c) ? `"${c.replaceAll('"', '""')}"` : c;
@@ -54,12 +54,10 @@ export function MovesTable({ rows, investorMap, saved, onOpen, onToggleSaved, sh
             <th scope="col">Fund</th>
             <th scope="col">Security</th>
             <th scope="col">Action</th>
-            <th scope="col">Share change</th>
-            <th scope="col">Shares</th>
-            <th scope="col">Weight</th>
-            <th scope="col">Est. flow</th>
-            <th scope="col">Filed</th>
-            <th scope="col">Source</th>
+            <th scope="col" className="num">Shares</th>
+            <th scope="col" className="num">Weight</th>
+            <th scope="col" className="num">Est. flow</th>
+            <th scope="col">Evidence</th>
           </tr>
         </thead>
         <tbody>
@@ -74,16 +72,14 @@ export function MovesTable({ rows, investorMap, saved, onOpen, onToggleSaved, sh
                   </span>
                 </td>
                 <th scope="row" title={`CUSIP ${m.cusip}`}>{m.company}<small>{m.securityClass}</small></th>
-                <td><span className="tag" data-testid={`tag-${m.id}`}>{moveTag(m).text}</span>{outlierChips(m).map((c) => <span key={c} className="tag neutral">{c}</span>)}</td>
-                <td>{m.change == null ? "New or exit" : `${m.change > 0 ? "+" : ""}${m.change.toFixed(1)}%`}</td>
-                <td data-testid={`facts-${m.id}`}>{num(m.previous)} → {num(m.current)}</td>
-                <td>{pct(m.weightBefore)} → {pct(m.weightAfter)}</td>
-                <td>{m.flow == null ? "Not available" : signedUsd(m.flow)}</td>
-                <td>{m.filed}<small>{quarter(m.previousPeriod)} → {quarter(m.period)}</small></td>
+                <td><span className="tag" data-testid={`tag-${m.id}`}>{moveTag(m).text}</span>{outlierChips(m).map((c) => <span key={c} className="tag neutral" title={c}>{c.startsWith("Small position") ? "Small base" : c.startsWith("Concentrated") ? "Concentrated" : c}</span>)}</td>
+                <td className="num" data-testid={`facts-${m.id}`}>{num(m.previous)} → {num(m.current)}<small>{m.change == null ? "New or exit" : `${m.change > 0 ? "+" : ""}${m.change.toFixed(1)}%`}</small></td>
+                <td className="num">{pct(m.weightBefore)} → {pct(m.weightAfter)}</td>
+                <td className="num">{m.flow == null ? "Not available" : signedUsd(m.flow)}</td>
                 <td className="move-evidence">
-                  {m.sources[0] && <a className="card-source" href={m.sources[0].url} target="_blank" rel="noreferrer" data-testid={`source-${m.id}`} onClick={(e) => e.stopPropagation()}>SEC filing <ExternalLink size={13} /></a>}
-                  <button type="button" data-testid={`detail-${m.id}`} onClick={(e) => { e.stopPropagation(); onOpen(m, e.currentTarget); }}>View evidence <ArrowRight size={14} /></button>
-                  <button type="button" data-testid={`save-${m.id}`} aria-label={`${saved.includes(m.id) ? "Unsave" : "Save"} ${m.company}`} onClick={(e) => { e.stopPropagation(); onToggleSaved(m); }}>{saved.includes(m.id) ? "Saved" : "Save"}</button>
+                  {m.sources[0] && <a className="card-source" href={m.sources[0].url} target="_blank" rel="noreferrer" data-testid={`source-${m.id}`} title="Open the SEC filing" aria-label={`SEC filing for ${m.company}`} onClick={(e) => e.stopPropagation()}><ExternalLink size={15} /></a>}
+                  <button type="button" data-testid={`detail-${m.id}`} title="View evidence" aria-label={`View evidence for ${m.company}`} onClick={(e) => { e.stopPropagation(); onOpen(m, e.currentTarget); }}><ArrowRight size={15} /></button>
+                  <button type="button" data-testid={`save-${m.id}`} title={saved.includes(m.id) ? "Saved" : "Save"} aria-pressed={saved.includes(m.id)} aria-label={`${saved.includes(m.id) ? "Unsave" : "Save"} ${m.company}`} onClick={(e) => { e.stopPropagation(); onToggleSaved(m); }}><Bookmark size={15} fill={saved.includes(m.id) ? "currentColor" : "none"} /></button>
                 </td>
               </tr>
             );

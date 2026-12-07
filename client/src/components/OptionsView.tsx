@@ -2,11 +2,11 @@ import { optionTag } from "@shared/labels";
 import { useMemo, useState } from "react";
 import { ExternalLink, Info } from "lucide-react";
 import type { Exposure, Investor, OptionBook } from "@shared/schema";
+import { quarterLabel as quarter, quarterArrow } from "@shared/charts";
 
 const num = (n: number) => n.toLocaleString("en-US");
 const usd = (n: number) =>
   n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(0)}K` : `$${n}`;
-const quarter = (s: string) => `Q${Math.ceil(Number(s.slice(5, 7)) / 3)} ${s.slice(0, 4)}`;
 const tone = (label: string) =>
   /^Calls added|^Calls increased|^Puts closed|^Puts reduced/.test(label) ? "up" : /^Puts added|^Puts increased/.test(label) ? "neutral" : "down";
 
@@ -106,7 +106,7 @@ export function OptionsView({ books, investors, onOpenDossier }: { books: Option
           </div>
           <div className="move-evidence">
             <span>
-              {quarter(m.previousPeriod)} → {quarter(m.period)} · As of quarter-end {m.period} · Filed {m.filed}
+              {quarterArrow(m.previousPeriod, m.period)} · As of quarter-end {m.period} · Filed {m.filed}
             </span>
             <a href={m.url} target="_blank" rel="noopener noreferrer">
               13F filing <ExternalLink size={13} />

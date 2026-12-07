@@ -14,12 +14,13 @@ import { moveId, nameStatus, qualifies } from "@shared/pages";
 import { ChartFrame, ColumnSeries, DivergingBars, FlowLegend, LineSeries } from "./charts";
 import { fundStory, stockStory } from "@shared/stories";
 import { FundAvatar, KpiCard } from "./ui/desk";
+import { quarterArrow } from "@shared/charts";
+const quarter = quarterLabel;
 
 const num = (n: number) => n.toLocaleString("en-US");
 const pct = (n: number) => `${n.toFixed(2)}%`;
 const usd = (n: number) =>
   n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(0)}K` : `$${Math.round(n)}`;
-const quarter = (s: string) => `Q${Math.ceil(Number(s.slice(5, 7)) / 3)} ${s.slice(0, 4)}`;
 const edgar = (cik: string) => `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${cik}&type=13F-HR&dateb=&owner=include&count=40`;
 
 function Out({ url, children, testId }: { url: string; children: ReactNode; testId?: string }) {
@@ -528,7 +529,7 @@ export function NameCheckView({ n, loading, failed, data, state, scopedMap, inve
             <li key={r.investorId} data-testid={`evidence-${r.investorId}`}>
               <div className="ne-who">
                 <button type="button" className="link-button" onClick={() => onOpenDossier(r.investorId)}>{who?.name || r.investorId}</button>
-                <small>{r.previousPeriod ? `${quarter(r.previousPeriod)} → ${quarter(r.period)}` : quarter(r.period)} · filed {r.filed}</small>
+                <small>{r.previousPeriod ? `${quarterArrow(r.previousPeriod, r.period)}` : quarter(r.period)} · filed {r.filed}</small>
               </div>
               <div className="ne-nums">
                 <span>Shares <strong>{num(r.previousShares)} → {num(r.shares)}</strong></span>
