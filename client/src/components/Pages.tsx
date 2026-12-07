@@ -78,17 +78,15 @@ export function DossierView({ d, loading, failed, data, state, investor, coverag
     return !!m && !!state && qualifies(m, state.settings) && !state.mutedSecurities.includes(c.cusip);
   });
   const story = fundStory(d.name, d.turnover?.oneWay, (d.changes || []).map((c) => ({ company: c.company, cusip: c.cusip, kind: c.kind, valueAfter: c.valueAfter, flow: c.flow })));
-  const hideDollars = !!d.valueNote;
-  const money = (n: number) => (hideDollars ? "—" : usd(n));
-  const signed = (n: number) => (hideDollars ? "—" : signedUsd(n));
+  const hideDollars = false;
+  const money = (n: number) => usd(n);
+  const signed = (n: number) => signedUsd(n);
   return (
     <div className="page-grid" data-testid="dossier">
       <div className="page-main">
         <section className="fund-story" data-testid="fund-story">
           <FundAvatar name={d.name} size={56} />
-          {hideDollars && <span className="k-chip" data-testid="value-note">$K?</span>}
           <p>{story.headline}.</p>
-          {hideDollars && <p>Dollar figures are blank. This filing's median implied price is under $1, so the reported values may be in thousands. The stored numbers were not rescaled.</p>}
           {story.opened.length > 0 && <p>Largest new positions: {story.opened.map((c) => `${c.company} ${money(c.valueAfter)}`).join(", ")}.</p>}
           {story.exits.length > 0 && <p>Largest exits: {story.exits.map((c) => `${c.company} ${signed(c.flow)}`).join(", ")}.</p>}
           {d.turnover && (

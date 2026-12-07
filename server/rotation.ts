@@ -15,13 +15,14 @@ const ctxStamp = (ctx: SectorContext) => `${ctx.cache.updatedAt}|${Object.keys(c
 /** One filer in view for one period: its sector summary, or the reason it isn't compared (same wording as The Moves). */
 export function filerInput(x: Prepared, period: string, ctx: SectorContext, dataDir = "data"): FilerInput & { rows?: PairSummary["rows"] } {
   const investorId = x.s.id;
-  if (!x.books || !x.periods) return { investorId, reason: x.error || "No complete filings on file." };
+  const name = x.s.name;
+  if (!x.books || !x.periods) return { investorId, name, reason: x.error || "No complete filings on file." };
   const delta = deltaFor(x, dataDir);
   const pair = delta.pairs.find((p) => p.period === period);
-  if (pair?.skipped) return { investorId, reason: pair.skipped };
+  if (pair?.skipped) return { investorId, name, reason: pair.skipped };
   if (!pair) {
     const latest = x.periods[0]!;
-    return { investorId, reason: latest < period
+    return { investorId, name, reason: latest < period
       ? `Latest complete 13F covers ${q(latest)}. The ${q(period)} filing isn't in yet; 13Fs are due 45 days after quarter end.`
       : `Only the latest ${RETAINED_QUARTERS} quarters are kept. ${q(period)} for this filer is older than what's on disk.` };
   }
@@ -33,7 +34,7 @@ export function filerInput(x: Prepared, period: string, ctx: SectorContext, data
     memo.set(key, s);
   }
   const { rows, ...summary } = s;
-  return { investorId, summary, rows };
+  return { investorId, name, summary, rows };
 }
 export const sectorNames = (ctx: SectorContext) => Object.fromEntries(ctx.taxonomy.sectors.map((s) => [s.id, sectorName(ctx.taxonomy, s.id)]));
 

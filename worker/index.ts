@@ -12,6 +12,7 @@ import { overCap, SEARCH_TOO_FAST, SEARCH_TOO_LONG, QUEUED, SCHEDULED, FAIL_LOAD
 import type { TrackedView } from "../shared/tracked";
 import { buildRotation } from "./rotationRoute";
 import { buildDeskHome } from "./deskHomeRoute";
+import { builtCrowd, builtStocks } from "./stocksRoute";
 
 interface Env {
   ASSETS: Fetcher;
@@ -182,6 +183,21 @@ export default {
         }
         const page = await buildRotation(ids, built, period, scope, sector, (file) => cfJson(env, request, file));
         return json(page, 200, headers);
+      }
+      if (request.method === "GET" && (url.pathname === "/api/stocks" || url.pathname === "/api/crowd")) {
+        const period = periodOf(url, built);
+        const scope = url.searchParams.get("scope") === "floor" ? "floor" : "desk";
+        const ids = rotationIds(scope, (await store.getWorkspace()).investors);
+        const page = url.pathname === "/api/stocks"
+          ? await builtStocks(scope, ids, period, (file) => cfJson(env, request, file))
+          : await builtCrowd(scope, ids, period, (file) => cfJson(env, request, file));
+        headers.set("cache-control", scope === "floor" ? "public, max-age=300" : "private, max-age=60");
+        return json(page, 200, headers);
+      }
+      if (request.method === "GET" && url.pathname === "/api/meta") {
+        const page = await cfJson<unknown>(env, request, "/cf/meta.json");
+        headers.set("cache-control", "public, max-age=300");
+        return json(page || {}, 200, headers);
       }
       if (request.method === "GET" && url.pathname === "/api/tracked") {
         const body = await cfJson<{ filers: TrackedView[] }>(env, request, "/cf/tracked.json");

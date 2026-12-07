@@ -10,7 +10,8 @@ import { validateStoredFilingSet } from "@shared/filingSchema";
 import { mergeObserved } from "@shared/refreshMerge";
 import { fetchStats, getPublic, importCommentary, importCongress, parseFiling, readJson, setRps, writeJson } from "../server/ingest";
 import { RETAINED_QUARTERS } from "../server/config";
-import { decideUnit, peerUnit, selfUnit } from "../shared/valueUnit";
+import { filerUnit } from "../shared/valueUnit";
+import { tallyFilings } from "../shared/filingCheck";
 import { filersFile, mergeTracked, parseCikList, readRequests, readStatus, readTracked, statusFile, writeIfChanged } from "../server/tracked";
 import type { TrackedEntry } from "../shared/tracked";
 
@@ -207,14 +208,17 @@ export async function bootstrapOne(t: TrackedEntry, opts: Flags, now: string): P
       .sort((a: { filed: string; accession: string }, b: { filed: string; accession: string }) => a.filed.localeCompare(b.filed) || a.accession.localeCompare(b.accession));
     const docs: FilingDoc[] = [];
     for (const d of selected) docs.push(await fetchDoc(cik, d, opts));
+    const shareRows = (doc: FilingDoc) => doc.rows.filter((r) => !r.option && r.unit === "SH");
+    const decided = filerUnit(docs.map((d) => ({ accession: d.accession, period: d.period, rows: shareRows(d) })), (d) => peerPrices(d.period || ""));
+    if (decided.unit === "unverified") return stop("failed", `The value unit could not be verified, so nothing was stored. ${decided.reason}`);
     for (const doc of docs) {
-      const unit = decideUnit(selfUnit(doc.rows), peerUnit(doc.rows, peerPrices(doc.period)).unit);
-      if (unit === "unverified") return stop("failed", `The value unit of filing ${doc.accession} could not be verified, so nothing was stored.`);
-      doc.valueScale = unit === "thousands" ? 1000 : 1;
+      doc.valueScale = decided.unit === "thousands" ? 1000 : 1;
       const p = doc.parsedValue, reported = doc.reportedValueTotal;
       if (p && reported !== undefined && reported > 0) {
-        const sum = p.shares + p.options + p.other;
-        if (Math.abs(sum - reported) / reported > 0.005) return stop("failed", `Filing ${doc.accession}: rows add up to ${sum} but the cover says ${reported} (more than 0.5% apart). Nothing was stored.`);
+        const scale = doc.valueScale;
+        const sum = (p.shares + p.options + p.other) * scale;
+        const cover = reported * scale;
+        if (Math.abs(sum - cover) / cover > 0.005) return stop("failed", `Filing ${doc.accession}: rows add up to ${sum} but the cover says ${cover} (more than 0.5% apart). Nothing was stored.`);
       }
     }
     const set = mergeObserved(null, { id: t.id, cik, name: sub.name || t.name, observed_at: now, docs }, now);
@@ -263,6 +267,14 @@ export function writeMeta(dir = "data"): void {
   let latestFiled = "";
   let checkedAt = "";
   let docs = 0;
+  const skip = new Set(["filing-index.json", "issuer-names.json", "sec-tickers.json", "congress.json", "commentary.json", "meta.json", "ticker-map.json"]);
+  const sets: FilingSet[] = [];
+  for (const name of fs.readdirSync(dir)) {
+    if (!name.endsWith(".json") || skip.has(name) || name.startsWith("sector-")) continue;
+    const set = JSON.parse(fs.readFileSync(path.join(dir, name), "utf8")) as FilingSet;
+    if (!Array.isArray(set.docs)) continue;
+    sets.push(set);
+  }
   for (const file of starterFiles(dir)) {
     const set = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")) as FilingSet;
     const periods = new Set(set.docs.filter((d) => !d.amendmentType).map((d) => d.period));
@@ -271,10 +283,12 @@ export function writeMeta(dir = "data"): void {
     if (set.observed_at > checkedAt) checkedAt = set.observed_at;
     for (const d of set.docs) if (d.filed > latestFiled) latestFiled = d.filed;
   }
+  const tally = tallyFilings(sets);
   const meta = {
     checkedAt, dataUpdatedAt: latestFiled, latestFiled, quarters,
-    rowCheck: { rowMatch: docs, rowMismatch: 0 },
-    valueCheck: { valueMatch: 0, valueMismatch: 0, valueNotReported: docs },
+    rowCheck: { rowMatch: tally.check.rowMatch, rowMismatch: tally.check.rowMismatch },
+    valueCheck: { valueMatch: tally.check.valueMatch, valueMismatch: tally.check.valueMismatch, valueNotReported: tally.check.valueNotReported },
+    valueMismatches: tally.valueMismatches,
     counts: { filers: Object.keys(quarters).length, docs },
     congressCheckedAt: null as string | null,
   };

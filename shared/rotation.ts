@@ -32,7 +32,7 @@ export type PairSummary = {
   rows: Record<string, ConstituentRow[]>;
 };
 /** A filer in view for one period: compared (summary) or not, with the reason shown to the reader. */
-export type FilerInput = { investorId: string; summary?: Omit<PairSummary, "rows">; reason?: string };
+export type FilerInput = { investorId: string; name?: string; summary?: Omit<PairSummary, "rows">; reason?: string };
 
 const emptyAgg = (): SectorAgg => ({ flow: 0, buys: 0, sells: 0, valueBefore: 0, valueAfter: 0, valueChange: 0, positions: 0, opened: 0, exited: 0, added: 0, trimmed: 0 });
 export function addFlowPart(a: FlowParts, kind: DeltaKind, flow: number) {

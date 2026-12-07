@@ -1,25 +1,18 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import { signedUsd } from "@shared/charts";
-import type { Move } from "@shared/schema";
+import type { StockStat } from "@shared/stockStats";
 
-/** Stocks changed by the funds in this view, largest estimated flow first. */
-export function StocksIndex({ moves, onOpen }: { moves: Move[]; onOpen: (cusip: string) => void }) {
+/** Stocks for the funds in this view. The list is baked, so this page does not download the research file. */
+export function StocksIndex({ period, scope, onOpen }: { period: string; scope: string; onOpen: (cusip: string) => void }) {
   const [limit, setLimit] = useState(40);
-  const rows = useMemo(() => {
-    const by = new Map<string, { cusip: string; company: string; flow: number; funds: number }>();
-    const seen = new Set<string>();
-    for (const m of moves) {
-      const key = `${m.investorId}|${m.cusip}`;
-      const row = by.get(m.cusip) || { cusip: m.cusip, company: m.company, flow: 0, funds: 0 };
-      row.flow += m.flow || 0;
-      if (!seen.has(key)) {
-        seen.add(key);
-        row.funds++;
-      }
-      by.set(m.cusip, row);
-    }
-    return [...by.values()].sort((a, b) => Math.abs(b.flow) - Math.abs(a.flow) || a.company.localeCompare(b.company));
-  }, [moves]);
+  const q = useQuery<StockStat[]>({
+    queryKey: ["/api/stocks", period, scope],
+    queryFn: async () => (await apiRequest("GET", `/api/stocks?scope=${scope}${period ? `&period=${encodeURIComponent(period)}` : ""}`)).json(),
+  });
+  if (q.isLoading) return <p data-testid="stocks-loading">Reading the stored filings…</p>;
+  const rows = q.data || [];
   if (!rows.length) return <p data-testid="stocks-empty">No stock changes for the funds in this view.</p>;
   const shown = rows.slice(0, limit);
   return (
@@ -29,8 +22,7 @@ export function StocksIndex({ moves, onOpen }: { moves: Move[]; onOpen: (cusip: 
         {shown.map((row) => (
           <li key={row.cusip}>
             <button type="button" className="link-button" data-testid={`stock-${row.cusip}`} onClick={() => onOpen(row.cusip)}>{row.company}</button>
-            <span>{row.funds} {row.funds === 1 ? "fund" : "funds"}</span>
-            <span className={`num ${row.flow >= 0 ? "buy" : "sell"}`}>{row.flow >= 0 ? "▲" : "▼"} {signedUsd(row.flow)}</span>
+            <span>{row.company} · {row.holders} of {row.inScope} hold · ▲{row.bought} ▼{row.sold} · {signedUsd(row.flow)}</span>
           </li>
         ))}
       </ol>

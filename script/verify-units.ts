@@ -60,10 +60,15 @@ const aaaQ3 = q3.moves.find((m) => m.cusip === "AAA000001")!;
 assert.equal(Number(aaaQ3.weightBefore.toFixed(2)), 10);
 assert.equal(Number(aaaQ3.weightAfter.toFixed(2)), Number((2_000 / 11_000 * 100).toFixed(2)));
 
-// 4. Current 2026 snapshots are not rescaled
+// 4. Duquesne and Baupost resolve to thousands. Every other starter stays in dollars.
 const live = loadResearch(undefined, "data");
 const starterIds = new Set(floorInvestors().filter((i) => i.category === "13F").map((i) => i.id));
-assert.ok(live.coverage.filter((c) => starterIds.has(c.investorId)).flatMap((c) => c.filings).every((f) => f.valueScale === undefined || f.valueScale === 1), "starter 2026 filings must stay in whole dollars");
+const thousandsIds = new Set(["druckenmiller", "klarman"]);
+for (const c of live.coverage.filter((c) => starterIds.has(c.investorId))) {
+  for (const f of c.filings) {
+    assert.equal(f.valueScale, thousandsIds.has(c.investorId) ? 1000 : 1, `${c.investorId} ${f.period}`);
+  }
+}
 const raw = JSON.parse(fs.readFileSync("data/buffett.json", "utf8")) as FilingSet;
 const latest = raw.docs.filter((x) => !x.amendmentType).sort((a, b) => b.period.localeCompare(a.period))[0];
 const total = latest.rows.reduce((t, r) => t + r.value, 0);
