@@ -11,6 +11,7 @@ import { FOLLOW_CAP } from "../shared/limits";
 import { overCap, SEARCH_TOO_FAST, SEARCH_TOO_LONG, QUEUED, SCHEDULED, FAIL_LOAD } from "../shared/copy";
 import type { TrackedView } from "../shared/tracked";
 import { buildRotation } from "./rotationRoute";
+import { buildDeskHome } from "./deskHomeRoute";
 
 interface Env {
   ASSETS: Fetcher;
@@ -124,6 +125,15 @@ export default {
       const built = await meta(request, env);
       if (request.method === "GET" && url.pathname === "/api/home") {
         const period = periodOf(url, built);
+        const scope = url.searchParams.get("scope") === "desk" ? "desk" : "floor";
+        if (scope === "desk") {
+          const ws = await store.getWorkspace();
+          const ids = rotationIds("desk", ws.investors);
+          const names = Object.fromEntries(ws.investors.map((i) => [i.id, i.name]));
+          const page = await buildDeskHome(ids, names, built, period, (file) => cfJson(env, request, file));
+          headers.set("cache-control", "private, max-age=60");
+          return json(page, 200, headers);
+        }
         const name = period === built.defaultPeriod && !url.searchParams.get("period") ? "home-default.json" : `home-${period}.json`;
         const page = await cfJson<unknown>(env, request, `/cf/${name}`);
         if (!page) return fail(404, "That quarter's summary is not built.", headers);

@@ -22,6 +22,7 @@ import type { TrackedView } from "@shared/tracked";
 import { pendingFollows } from "@shared/pending";
 import { PendingFunds, FundNotLoaded } from "./components/PendingFunds";
 import { LoadedFunds } from "./components/LoadedFunds";
+import { StocksIndex } from "./components/StocksIndex";
 import { trackedId } from "@shared/ids";
 
 const badQuarterNote = (q: string) => `"${q}" isn't a quarter like 2026-Q2, so the latest comparison is shown.`;
@@ -386,6 +387,15 @@ function Dashboard() {
     scopeBoot.current = false;
     if (!state.investors.some((i) => i.category === "13F" && !i.removed)) setScope("floor");
   }, [state]);
+  // A viewer who already follows loaded funds lands on My Desk once. The Floor toggle still switches back.
+  const deskSwitch = useRef(false);
+  useEffect(() => {
+    if (deskSwitch.current || !state || scope !== "floor") return;
+    if (state.investors.some((i) => i.category === "13F" && !i.removed && i.id.startsWith("cik-"))) {
+      deskSwitch.current = true;
+      setScope("desk");
+    }
+  }, [state, scope]);
   // State -> hash. View changes add a history entry; filter and quarter changes replace the current one.
   const lastView = useRef(PAGE_SLUGS[view] ? `${view}|${target}` : view);
   useEffect(() => {
@@ -562,6 +572,7 @@ function Dashboard() {
       onSuccess: () => {
         const already = trackedQuery.data?.filers.some((t) => t.id === inv.id && t.state === "ready")
           || research.data?.coverage.some((c) => c.investorId === inv.id);
+        if (inv.category === "13F") setScope("desk");
         setNotice(
           inv.category === "13F" && !isBuiltin(inv.id) && !already
             ? `Following ${inv.name}. ${QUEUED_HELP}`
@@ -755,7 +766,7 @@ function Dashboard() {
             onOpen={openFiler}
           />
           <div className="top-meta">
-            <StatusPill period={data.period} filed={data.coverage.flatMap((c) => c.filings.map((f) => f.filed)).sort().at(-1)} checkedAt={data.observedAt} check={data.filingCheck} fundCount={floor.filter((i) => i.category === "13F").length} />
+            <StatusPill period={data.period} filed={data.coverage.flatMap((c) => c.filings.map((f) => f.filed)).sort().at(-1)} checkedAt={data.observedAt} check={data.filingCheck} fundCount={(onFloor ? floor : investors).filter((i) => i.category === "13F" && !i.paused && !i.muted && (onFloor || data.coverage.some((c) => c.investorId === i.id && c.filings.length))).length} />
             <DetailToggle />
             <ThemeToggle />
           </div>
@@ -827,6 +838,7 @@ function Dashboard() {
                       ? "The investors you follow. Change the list any time."
                       : view === "Dossiers" ? "One fund's full 13F: what it holds, what changed and how concentrated it is."
                       : view === "Compare" ? "How much of two share books is the same names."
+                      : view === "Stocks" ? "Stocks the funds in this view bought or sold, largest estimated flow first."
                       : view === "Sources"
                         ? "What data is included, when it was filed, and what is missing."
                         : "Set how big a move must be before it shows up."}
@@ -878,6 +890,7 @@ function Dashboard() {
             ) : null}
             </div>
           </div>
+          {view === "Stocks" && !deskEmpty && <StocksIndex moves={eligible} onOpen={openName} />}
           {view === "Home" && <HomeView period={period} scope={scope} onScope={(sc) => {
             setScope(sc);
             if (sc === "desk" && investorFilter !== "all" && !investors.some((i) => i.id === investorFilter)) setInvestorFilter("all");
