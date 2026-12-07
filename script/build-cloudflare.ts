@@ -13,6 +13,7 @@ import { sectors } from "../server/sectors";
 import { aggregateConstituents, aggregateRotation, historyColumn } from "../shared/rotation";
 import { buildHome } from "../server/home";
 import { tallyFilings } from "../shared/filingCheck";
+import { crowdRank, statsFromLines, type StockLine } from "../shared/stockStats";
 import { floorInvestors } from "../shared/follows";
 import { readStatus, readTracked } from "../server/tracked";
 
@@ -114,6 +115,7 @@ const trackedView = readTracked().filers.map((t) => {
 fs.writeFileSync(path.join(outDir, "tracked.json"), JSON.stringify({ filers: trackedView }));
 
 const sample = ["594918104", ...[...nameIndex(prepared, defaultPeriod).keys()].filter((_, i) => i % 400 === 0)].slice(0, 24);
+const starterIds = new Set(floorInvestors().filter((i) => i.category === "13F").map((i) => i.id));
 
 for (const period of periodsAvailable) {
   const research = loadResearch(undefined, "data", { period });
@@ -150,6 +152,39 @@ for (const period of periodsAvailable) {
       continue;
     }
     assert.deepEqual(roundTrip(built), live, `${cusip} ${period}`);
+  }
+  const lines: StockLine[] = [];
+  const moved = new Set<string>();
+  for (const m of research.moves) {
+    const key = `${m.investorId}|${m.cusip}`;
+    moved.add(key);
+    lines.push({ cusip: m.cusip, company: m.company, investorId: m.investorId, shares: m.current, flow: m.flow || 0, kind: m.kind });
+  }
+  for (const [cusip, page] of names) {
+    for (const row of page.rows) {
+      if (!(row.shares > 0) || moved.has(`${row.investorId}|${cusip}`)) continue;
+      lines.push({ cusip, company: page.company, investorId: row.investorId, shares: row.shares, flow: 0, kind: "Hold" });
+    }
+  }
+  fs.writeFileSync(path.join(outDir, `stocks-lines-${period}.json`), JSON.stringify(lines));
+  const floorStats = statsFromLines(lines, starterIds, starterIds.size).slice(0, 500);
+  fs.writeFileSync(path.join(outDir, `stocks-${period}-floor.json`), JSON.stringify(floorStats));
+  const ranked = crowdRank(floorStats);
+  const crowd = { in: ranked.filter((r) => r.bought >= r.sold && r.bought > 0).slice(0, 50), out: ranked.filter((r) => r.sold > r.bought).slice(0, 50) };
+  fs.writeFileSync(path.join(outDir, `crowd-${period}-floor.json`), JSON.stringify(crowd));
+  if (period === defaultPeriod) {
+    fs.writeFileSync(path.join(outDir, "stocks-index.json"), JSON.stringify(floorStats.map((r) => ({ cusip: r.cusip, company: r.company, holders: r.holders }))));
+  }
+  const byFund = new Map<string, unknown[]>();
+  for (const m of research.moves) {
+    const list = byFund.get(m.investorId) || [];
+    list.push(m);
+    byFund.set(m.investorId, list);
+  }
+  for (const [id, moves] of byFund) {
+    const dir = path.join(outDir, "research", period);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify(moves));
   }
   console.log(`cloudflare ${period}: ${research.moves.length} moves, ${names.size} names, ${shards.size} shards, research ${body.length} bytes`);
 }

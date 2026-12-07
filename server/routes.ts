@@ -16,6 +16,18 @@ import {rotation} from "./rotation";
 import {buildHome} from "./home";
 import {rotationIds} from "@shared/rotation";
 import {readStatus,readTracked} from "./tracked";
+import {builtCrowd,builtStocks} from "../worker/stocksRoute";
+const readCf=async <T,>(file:string)=>fs.existsSync(path.join("dist/public",file))?JSON.parse(fs.readFileSync(path.join("dist/public",file),"utf8")) as T:undefined;
+async function stockPage(req:Request,kind:"stocks"|"crowd"){
+  const period=typeof req.query.period==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(req.query.period)?req.query.period:undefined;
+  const scope=req.query.scope==="floor"?"floor":"desk";
+  const id=scope==="desk"?await requestVisitor(req):undefined;
+  const ws=scope==="desk"&&id?await storage.getWorkspace(id):undefined;
+  const ids=rotationIds(scope,ws?.investors||[]);
+  const built=JSON.parse(fs.readFileSync("dist/public/cf/meta.json","utf8")) as {defaultPeriod:string};
+  const p=period||built.defaultPeriod;
+  return kind==="stocks"?builtStocks(scope,ids,p,readCf):builtCrowd(scope,ids,p,readCf);
+}
 export async function registerRoutes(httpServer:Server,app:Express):Promise<Server>{
  app.use("/api",(_req,res,next)=>{res.setHeader("Cache-Control","private, no-store");next();});
  recoverInterruptedRefreshes();
@@ -32,6 +44,13 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
    const active=ws?.investors.filter(i=>i.category==="13F"&&!i.removed&&!i.paused).map(i=>i.id);
    res.json(buildHome(period,scope,active));
  });
+ app.get("/api/meta",(_req,res)=>{
+   const file="dist/public/cf/meta.json";
+   if(fs.existsSync(file)){res.type("application/json").send(fs.readFileSync(file));return;}
+   res.json({});
+ });
+ app.get("/api/stocks",async(req,res)=>{res.json(await stockPage(req,"stocks"));});
+ app.get("/api/crowd",async(req,res)=>{res.json(await stockPage(req,"crowd"));});
  app.get("/api/research",async(req,res)=>{
    const id=await requestVisitor(req);
    const period=typeof req.query.period==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(req.query.period)?req.query.period:undefined;

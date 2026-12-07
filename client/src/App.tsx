@@ -23,6 +23,7 @@ import { pendingFollows } from "@shared/pending";
 import { PendingFunds, FundNotLoaded } from "./components/PendingFunds";
 import { LoadedFunds } from "./components/LoadedFunds";
 import { StocksIndex } from "./components/StocksIndex";
+import { CrowdPage } from "./components/CrowdPage";
 import { trackedId } from "@shared/ids";
 
 const badQuarterNote = (q: string) => `"${q}" isn't a quarter like 2026-Q2, so the latest comparison is shown.`;
@@ -120,6 +121,8 @@ import { MobileNav, useMobileNavigation } from "./components/MobileNav";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { hotTape } from "@shared/tape";
 
+const NEEDS_RESEARCH = new Set(["Changes", "Options", "Watchlist", "Compare"]);
+type MetaFile = { checkedAt?: string; defaultPeriod?: string; rowCheck?: { rowMatch: number; rowMismatch: number }; valueCheck?: { valueMatch: number; valueMismatch: number; valueNotReported: number } };
 const num = (n: number) => n.toLocaleString("en-US");
 const pct = (n: number) => `${n.toFixed(2)}%`;
 const quarter = (s: string) =>
@@ -286,10 +289,18 @@ function Dashboard() {
   useLayoutEffect(() => { setSelected(null); }, [view, target, period, scope, investorFilter, category]);
   // Same cache entry SourceRefresh polls; read here for the Follow button's Loading / Failed states.
   const trackedQuery = useQuery<{ filers: TrackedView[] }>({ queryKey: ["/api/tracked"], staleTime: 60_000 });
+  const needsResearch = NEEDS_RESEARCH.has(view);
   const research = useQuery<ResearchData>({
     queryKey: ["/api/research", period],
+    enabled: needsResearch,
     queryFn: async () => (await apiRequest("GET", `/api/research${period ? `?period=${period}` : ""}`)).json(),
     placeholderData: keepPreviousData,
+  });
+  const metaQuery = useQuery<MetaFile>({
+    queryKey: ["/api/meta"],
+    enabled: !needsResearch,
+    staleTime: 120_000,
+    queryFn: async () => (await apiRequest("GET", "/api/meta")).json(),
   });
   const mutation = useMutation({
     mutationFn: async (s: WorkspaceState) =>
@@ -306,8 +317,21 @@ function Dashboard() {
       setNotice(reason ? `${reason} Your previous settings are unchanged.` : "Could not save. Your previous settings are unchanged. Please try again.");
     },
   });
-  const state = workspace.data,
-    data = research.data;
+  const state = workspace.data;
+  const meta = metaQuery.data;
+  const data: ResearchData = research.data ?? {
+    observedAt: meta?.checkedAt || "",
+    period: meta?.defaultPeriod || period || "",
+    previousPeriod: "",
+    moves: [],
+    coverage: [],
+    filingCount: 0,
+    filingCheck: meta?.valueCheck ? {
+      match: 0, mismatch: 0,
+      rowMatch: meta.rowCheck?.rowMatch || 0, rowMismatch: meta.rowCheck?.rowMismatch || 0,
+      valueMatch: meta.valueCheck.valueMatch, valueMismatch: meta.valueCheck.valueMismatch, valueNotReported: meta.valueCheck.valueNotReported,
+    } : undefined,
+  };
   const addNotice = (msg: string) => setNotice((n) => (n && n !== msg ? `${n} ${msg}` : msg));
   function navigate(v: string) {
     setView(v);
@@ -637,7 +661,7 @@ function Dashboard() {
       onInfo={openPending}
     />
   );
-  if (workspace.isLoading || research.isLoading)
+  if (workspace.isLoading || (needsResearch && research.isLoading))
     return (
       <div className="boot">
         <Activity size={28} />
@@ -645,7 +669,7 @@ function Dashboard() {
         <p>Loading your research workspace…</p>
       </div>
     );
-  if (!state || !data)
+  if (!state || (needsResearch && !research.data))
     return (
       <div className="boot">
         <h1>Workspace unavailable</h1>
@@ -891,7 +915,7 @@ function Dashboard() {
             ) : null}
             </div>
           </div>
-          {view === "Stocks" && !deskEmpty && <StocksIndex moves={data.moves.filter((m) => { const i = scopedMap[m.investorId]; return !!i && !i.removed && !i.paused && !i.muted; })} visible={eligible} holders={new Map()} inScope={Object.values(scopedMap).filter((i) => i.category === "13F" && !i.removed && !i.paused && !i.muted).length} minChange={state?.settings.minChange ?? 0} minWeight={state?.settings.minWeight ?? 0} onOpen={openName} />}
+          {view === "Stocks" && !deskEmpty && <StocksIndex period={period} scope={scope} onOpen={openName} />}
           {view === "Home" && <HomeView period={period} scope={scope} onScope={(sc) => {
             setScope(sc);
             if (sc === "desk" && investorFilter !== "all" && !investors.some((i) => i.id === investorFilter)) setInvestorFilter("all");
@@ -1516,105 +1540,7 @@ function Dashboard() {
               </div>
             </>
           )}
-          {view === "Cross-investor" && !deskEmpty && (
-            <>
-              <div className="scope-line">
-                <Info size={16} />
-                <span>
-                  Same CUSIP · {quarter(data.previousPeriod)} → {quarter(data.period)} · Your current thresholds
-                  · Unpaused, unmuted names only
-                </span>
-                <QuarterPicker data={data} value={period} onChange={setPeriod} busy={research.isFetching && research.isPlaceholderData} />
-              </div>
-              <AwaitingNote data={data} investors={scoped} />
-              <div className="feed-tools">
-                <label className="searchbox">
-                  <Search size={17} />
-                  <input
-                    data-testid="search-overlap"
-                    aria-label="Search overlaps"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search security or CUSIP"
-                  />
-                </label>
-                <select
-                  aria-label="Overlap pattern"
-                  data-testid="overlap-filter"
-                  value={overlapMode}
-                  onChange={(e) => setOverlapMode(e.target.value)}
-                >
-                  {[
-                    "All patterns",
-                    "Shared additions",
-                    "Shared reductions",
-                    "Opposing moves",
-                  ].map((p) => (
-                    <option key={p}>{p}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="overlap-grid">
-                {groups
-                  .filter(
-                    (g) =>
-                      (overlapMode === "All patterns" ||
-                        g.label === overlapMode) &&
-                      `${g.name} ${g.cusip}`
-                        .toLowerCase()
-                        .includes(search.toLowerCase()),
-                  )
-                  .map((g) => (
-                    <section key={g.cusip} className="overlap-card">
-                      <div className="overlap-heading">
-                        <div>
-                          <span className="section-label">
-                            {g.moves.length} INVESTORS
-                          </span>
-                          <h2>
-                            <button type="button" className="link-button" data-testid={`name-link-${g.cusip}`} onClick={() => openName(g.cusip)}>{g.name}</button>
-                          </h2>
-                          <small>CUSIP {g.cusip} · <button type="button" className="link-button" onClick={() => openName(g.cusip)}>Name Check</button></small>
-                        </div>
-                        <span className="tag neutral">{g.label}</span>
-                      </div>
-                      {g.moves.map((m) => (
-                        <button
-                          className="overlap-row"
-                          key={m.id}
-                          data-testid={`overlap-move-${m.id}`}
-                          onClick={e => openEvidence(m,e.currentTarget)}
-                        >
-                          <span>
-                            {shortName(investorMap[m.investorId].name)}
-                            <small>{m.kind}</small>
-                          </span>
-                          <strong className={tone(m)} title={moveTag(m).detail || (m.previous != null && m.current != null ? `Shares ${m.previous.toLocaleString("en-US")} → ${m.current.toLocaleString("en-US")}` : undefined)}>{changeLabel(m)}</strong>
-                          <ChevronRight size={15} />
-                        </button>
-                      ))}
-                    </section>
-                  ))}
-              </div>
-              <p className="page-fine">Share changes above 999% show as &gt;+999%. The exact percent and the share counts are on the row.</p>
-              {!groups.some(
-                (g) =>
-                  (overlapMode === "All patterns" || g.label === overlapMode) &&
-                  `${g.name} ${g.cusip}`
-                    .toLowerCase()
-                    .includes(search.toLowerCase()),
-              ) && (
-                <div className="empty">
-                  <GitCompareArrows size={30} />
-                  <h2>No overlaps in this view</h2>
-                  <p>
-                    Broaden the filters or lower your relevance threshold. Only
-                    imported, qualifying changes are compared.
-                  </p>
-                </div>
-              )}
-            </>
-          )}
+          {view === "Cross-investor" && !deskEmpty && <CrowdPage period={period} scope={scope} onOpen={openName} />}
           {view === "Options" && !deskEmpty && (
             <>
               <div className="scope-line">

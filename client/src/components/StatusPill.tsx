@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
 import { SNAPSHOT_LINE } from "@shared/labels";
 import { FLOW_RULE } from "@shared/delta";
 import { nextRun } from "@shared/schedule";
@@ -29,13 +27,7 @@ export function StatusPill({ period, filed, checkedAt, check, fundCount, notes =
 }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
-  const noteQuery = useQuery<{ notes?: ValueNote[] }>({
-    queryKey: ["/api/home", period || "", "floor"],
-    enabled: !!period,
-    staleTime: 120_000,
-    queryFn: async () => (await apiRequest("GET", `/api/home?scope=floor${period ? `&period=${encodeURIComponent(period)}` : ""}`)).json(),
-  });
-  const shown = noteQuery.data?.notes || notes;
+  const shown = notes;
   function close() {
     setOpen(false);
     try { localStorage.setItem("seen13f", "1"); } catch { /* ignore */ }
