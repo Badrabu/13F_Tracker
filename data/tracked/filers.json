@@ -1,4 +1,292 @@
 {
   "schemaVersion": 1,
-  "filers": []
+  "filers": [
+    {
+      "cik": "0000921669",
+      "id": "cik-0000921669",
+      "name": "ICAHN CARL C",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0000934639",
+      "id": "cik-0000934639",
+      "name": "MAVERICK CAPITAL LTD",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001020066",
+      "id": "cik-0001020066",
+      "name": "SANDS CAPITAL MANAGEMENT, LLC",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001029160",
+      "id": "cik-0001029160",
+      "name": "SOROS FUND MANAGEMENT LLC",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001035674",
+      "id": "cik-0001035674",
+      "name": "PAULSON & CO. INC.",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001061165",
+      "id": "cik-0001061165",
+      "name": "LONE PINE CAPITAL LLC",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001103804",
+      "id": "cik-0001103804",
+      "name": "VIKING GLOBAL INVESTORS LP",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001112520",
+      "id": "cik-0001112520",
+      "name": "AKRE CAPITAL MANAGEMENT LLC",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001135730",
+      "id": "cik-0001135730",
+      "name": "COATUE MANAGEMENT LLC",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001166559",
+      "id": "cik-0001166559",
+      "name": "GATES FOUNDATION TRUST",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001167483",
+      "id": "cik-0001167483",
+      "name": "TIGER GLOBAL MANAGEMENT LLC",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001224962",
+      "id": "cik-0001224962",
+      "name": "PERCEPTIVE ADVISORS LLC",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001263508",
+      "id": "cik-0001263508",
+      "name": "BAKER BROS. ADVISORS LP",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001345471",
+      "id": "cik-0001345471",
+      "name": "TRIAN FUND MANAGEMENT, L.P.",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001346824",
+      "id": "cik-0001346824",
+      "name": "RA CAPITAL MANAGEMENT, L.P.",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001387322",
+      "id": "cik-0001387322",
+      "name": "Whale Rock Capital Management LLC",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001418814",
+      "id": "cik-0001418814",
+      "name": "ValueAct Holdings, L.P.",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001423686",
+      "id": "cik-0001423686",
+      "name": "CADIAN CAPITAL MANAGEMENT, LP",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001503174",
+      "id": "cik-0001503174",
+      "name": "SRS Investment Management, LLC",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001511881",
+      "id": "cik-0001511881",
+      "name": "Theleme Partners LLP",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001517137",
+      "id": "cik-0001517137",
+      "name": "Starboard Value LP",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001535472",
+      "id": "cik-0001535472",
+      "name": "Corvex Management LP",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001537530",
+      "id": "cik-0001537530",
+      "name": "SCGE MANAGEMENT, L.P.",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001540358",
+      "id": "cik-0001540358",
+      "name": "a16z Capital Management, L.L.C.",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001541617",
+      "id": "cik-0001541617",
+      "name": "Altimeter Capital Management, LP",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001549575",
+      "id": "cik-0001549575",
+      "name": "CIK 0001549575",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001559706",
+      "id": "cik-0001559706",
+      "name": "Slate Path Capital LP",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001569049",
+      "id": "cik-0001569049",
+      "name": "LIGHT STREET CAPITAL MANAGEMENT, LLC",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001582090",
+      "id": "cik-0001582090",
+      "name": "Sachem Head Capital Management LP",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001602189",
+      "id": "cik-0001602189",
+      "name": "Dragoneer Investment Group, LLC",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001647251",
+      "id": "cik-0001647251",
+      "name": "TCI Fund Management Ltd",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001665012",
+      "id": "cik-0001665012",
+      "name": "CIK 0001665012",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001697233",
+      "id": "cik-0001697233",
+      "name": "GQG Partners LLC",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001747057",
+      "id": "cik-0001747057",
+      "name": "D1 Capital Partners L.P.",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001762304",
+      "id": "cik-0001762304",
+      "name": "HHLR ADVISORS, LTD.",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001765681",
+      "id": "cik-0001765681",
+      "name": "CIK 0001765681",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001777813",
+      "id": "cik-0001777813",
+      "name": "Atreides Management, LP",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001791786",
+      "id": "cik-0001791786",
+      "name": "Elliott Investment Management L.P.",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001798849",
+      "id": "cik-0001798849",
+      "name": "Durable Capital Partners LP",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001840735",
+      "id": "cik-0001840735",
+      "name": "GREENOAKS LLC",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    },
+    {
+      "cik": "0001998597",
+      "id": "cik-0001998597",
+      "name": "CIK 0001998597",
+      "addedAt": "2026-12-07",
+      "source": "refresh-2026-12-07"
+    }
+  ]
 }
