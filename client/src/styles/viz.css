@@ -1,0 +1,78 @@
+/* Data-viz system. One language for every chart:
+   blue = buying, orange = selling (colour-blind safe), and LIGHTNESS carries the second meaning:
+   deep = decisive (new position / full exit), light = incremental (added / trimmed).
+   Light-theme tints are kept >= 3:1 against the card for WCAG 1.4.11. */
+:root,:root[data-theme="dark"]{
+  --viz-buy-1:#3D8BFF;--viz-buy-2:#8CBFFF;--viz-buy-ink:#8CBFFF;
+  --viz-sell-1:#FF6A1F;--viz-sell-2:#FFB27A;--viz-sell-ink:#FFB273;
+  --viz-flat:#7A8397;--viz-grid:rgba(255,255,255,.07);--viz-axis:rgba(255,255,255,.30);
+  --viz-ink:#ECEEF3;--viz-ink-2:#B4BBC9;--viz-mute:#8A93A6;--viz-card:var(--surface);
+  --viz-hover:rgba(255,255,255,.045);--viz-tint-buy:rgba(61,139,255,.05);--viz-tint-sell:rgba(255,106,31,.05);
+}
+:root[data-theme="light"]{
+  --viz-buy-1:#1559C4;--viz-buy-2:#4F90E4;--viz-buy-ink:#1559C4;
+  --viz-sell-1:#C2540A;--viz-sell-2:#DD7A2D;--viz-sell-ink:#B45509;
+  --viz-flat:#6B7385;--viz-grid:rgba(15,23,42,.08);--viz-axis:rgba(15,23,42,.38);
+  --viz-ink:#0F172A;--viz-ink-2:#334155;--viz-mute:#5B6579;--viz-card:var(--surface);
+  --viz-hover:rgba(15,23,42,.045);--viz-tint-buy:rgba(21,89,196,.05);--viz-tint-sell:rgba(194,84,10,.05);
+}
+
+.viz{position:relative;width:100%;min-width:0;contain:inline-size;font-family:var(--font-sans)}
+.viz svg{display:block;overflow:visible}
+.viz text{font-family:var(--font-sans)}
+.viz .t-label{font-size:13px;fill:var(--viz-ink);font-weight:500}
+.viz .t-tick{font-size:11px;fill:var(--viz-mute);font-variant-numeric:tabular-nums}
+.viz .t-val{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;font-family:var(--font-mono)}
+.viz .t-val.buy{fill:var(--viz-buy-ink)} .viz .t-val.sell{fill:var(--viz-sell-ink)} .viz .t-val.flat{fill:var(--viz-ink-2)}
+.viz .t-mute{fill:var(--viz-mute);font-size:11px}
+.viz .grid{stroke:var(--viz-grid);stroke-width:1}
+.viz .axis{stroke:var(--viz-axis);stroke-width:1.25}
+.viz .row-bg{fill:transparent;transition:fill var(--dur-1) var(--ease)}
+.viz .row-bg.on{fill:var(--viz-hover)}
+.viz .row-bg.sel{fill:var(--viz-hover);stroke:var(--viz-axis);stroke-width:1}
+.viz .net-mark{fill:var(--viz-ink);stroke:var(--viz-card);stroke-width:1.5}
+.viz .net-line{stroke:var(--viz-ink);stroke-width:2;stroke-linecap:round}
+.viz .pip-b{fill:var(--viz-buy-1)} .viz .pip-s{fill:var(--viz-sell-1)}
+.viz-hit{position:absolute;left:0;right:0;background:transparent;border:0;padding:0;margin:0;cursor:pointer;border-radius:8px}
+.viz-hit:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+div.viz-hit{cursor:default}
+
+.viz-tip{position:absolute;z-index:5;transform:translate(-50%,calc(-100% - 8px));pointer-events:none;min-width:190px;max-width:280px;
+  padding:10px 12px;border-radius:10px;background:var(--surface-3);color:var(--text);border:1px solid var(--border-strong);
+  box-shadow:0 12px 32px rgba(0,0,0,.35);font-size:12px;line-height:1.45}
+.viz-tip strong{display:block;font-size:13px;margin-bottom:4px}
+.viz-tip dl{display:grid;grid-template-columns:1fr auto;gap:2px 14px;margin:0}
+.viz-tip dt{color:var(--text-2)} .viz-tip dd{margin:0;text-align:right;font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.viz-tip dd.buy{color:var(--viz-buy-ink)} .viz-tip dd.sell{color:var(--viz-sell-ink)}
+.viz-tip small{display:block;margin-top:6px;color:var(--muted)}
+
+.viz-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:0;list-style:none;font-size:12px;color:var(--viz-ink-2)}
+.viz-legend li{display:inline-flex;align-items:center;gap:7px}
+.viz-legend i{display:inline-block;width:18px;height:10px;border-radius:3px}
+.viz-legend .l-b1{background:var(--viz-buy-1)} .viz-legend .l-b2{background:var(--viz-buy-2)}
+.viz-legend .l-s1{background:var(--viz-sell-1)} .viz-legend .l-s2{background:var(--viz-sell-2)}
+.viz-legend .l-net{width:3px;height:14px;background:var(--viz-ink);border-radius:2px}
+.viz-legend .l-dot{width:12px;height:12px;border-radius:50%;background:var(--viz-buy-1)}
+.viz-legend .l-ring{width:12px;height:12px;border-radius:50%;border:2.5px solid var(--viz-sell-1);background:transparent}
+.viz-legend .l-new{width:12px;height:12px;border-radius:50%;background:var(--viz-buy-1);box-shadow:inset 0 0 0 3.5px var(--viz-buy-1),inset 0 0 0 6px var(--viz-card)}
+
+.viz-toggle{display:inline-flex;padding:3px;gap:2px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border)}
+.viz-toggle button{border:0;background:transparent;color:var(--text-2);font-size:12px;padding:5px 12px;border-radius:999px;cursor:pointer;min-height:0}
+.viz-toggle button[aria-pressed="true"]{background:var(--accent-soft);color:var(--text);box-shadow:inset 0 0 0 1px var(--border-strong)}
+.viz-toolbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:var(--space-3)}
+
+@keyframes viz-grow{from{transform:scaleX(0);opacity:.2}to{transform:scaleX(1);opacity:1}}
+@keyframes viz-rise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:no-preference){
+  .viz-grow{animation:viz-grow .7s var(--ease) both;transform-box:view-box}
+  .viz-rise{animation:viz-rise .5s var(--ease) both}
+}
+.viz .dim{opacity:.18;transition:opacity var(--dur-2) var(--ease)}
+.viz .dot{transition:opacity var(--dur-2) var(--ease)}
+
+.viz-panel{margin:var(--space-4) 0;padding:var(--space-4);border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface-2)}
+.viz-panel>summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;font-weight:650;list-style:none;margin-bottom:var(--space-3)}
+.viz-panel>summary::-webkit-details-marker{display:none}
+.viz-panel>summary small{font-weight:400;color:var(--muted);font-size:12px}
+.viz-panel .viz-legend{margin-bottom:var(--space-3)}
+.viz-legend .l-dot.sell{background:var(--viz-sell-1)}

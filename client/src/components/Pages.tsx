@@ -15,6 +15,8 @@ import { ChartFrame, ColumnSeries, DivergingBars, FlowLegend, LineSeries } from 
 import { fundStory, stockStory } from "@shared/stories";
 import { FundAvatar, KpiCard } from "./ui/desk";
 import { quarterArrow } from "@shared/charts";
+import { BalanceBar } from "./viz/BalanceBar";
+import { SlopeChart } from "./viz/SlopeChart";
 const quarter = quarterLabel;
 
 const num = (n: number) => n.toLocaleString("en-US");
@@ -353,12 +355,22 @@ function DossierFlow({ d }: { d: DossierData }) {
     <>
       <ChartFrame title="Buys vs sells" headingLevel={2}
         unit="USD, estimated trading flow at implied 13F prices. Each pair compares a quarter with the one before it."
-        legend={<ul className="chart-legend" aria-label="Legend"><li><span className="swatch pos" aria-hidden="true" />▲ Estimated buys</li><li><span className="swatch neg hatch" aria-hidden="true" />▼ Estimated sells</li></ul>}
+        legend={<ul className="viz-legend" aria-label="Legend"><li><i className="l-b1" />Estimated buys</li><li><i className="l-s1" />Estimated sells</li></ul>}
         table={seriesTable("Estimated buys and sells by quarter, oldest first", "Quarter", series, rows, chartUsd)}
         note={<>Oldest quarter is on the left. Reported value change for this pair is {signedUsd(pair.valueChange)}, includes price movement. {FLOW_RULE}</>}
         testId="dossier-flow-chart">
-        <ColumnSeries rows={rows} series={series} format={chartUsd} axisFormat={axisUsd} testId="dossier-buys-sells" />
+        {rows.length < 2
+          ? <BalanceBar buys={Number(rows[0]?.buys ?? 0)} sells={Number(rows[0]?.sells ?? 0)} testId="dossier-buys-sells" />
+          : <ColumnSeries rows={rows} series={series} format={chartUsd} axisFormat={axisUsd} testId="dossier-buys-sells" />}
       </ChartFrame>
+      {d.top.length > 1 && d.previousPeriod && (
+        <section className="page-card" aria-labelledby="slope-h" data-testid="dossier-slope">
+          <div className="page-card-head"><h2 id="slope-h">How the top holdings shifted</h2><span>Share of this fund's book, {quarterLabel(d.previousPeriod)} to {quarterLabel(d.shownPeriod)}</span></div>
+          <SlopeChart beforeLabel={quarterLabel(d.previousPeriod)} afterLabel={quarterLabel(d.shownPeriod)}
+            items={d.top.map((t) => ({ key: t.cusip, label: t.company, before: t.previousShares > 0 ? t.previousWeight : null, after: t.weight }))} />
+          <p className="page-fine">Lines lean up where a position grew as a share of the book and down where it shrank. That can come from the fund trading it, or from other positions growing faster. A dashed line is a new position and heavier lines are bigger positions. The scale is square-root so small positions stay readable.</p>
+        </section>
+      )}
       <section className="page-card" aria-labelledby="turn-h" data-testid="dossier-turnover">
         <div className="page-card-head"><h2 id="turn-h">Share-book turnover</h2><span>Implied 13F prices · not official AUM turnover</span></div>
         <dl className="dossier-metrics">

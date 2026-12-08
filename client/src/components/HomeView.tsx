@@ -3,7 +3,8 @@ import { apiRequest } from "@/lib/queryClient";
 import { pct1, signedUsd, usd } from "@shared/charts";
 import type { HomeCard } from "@shared/home";
 import type { HomeDesk } from "@shared/home";
-import { DebugGallery, DivergingBars, Footnotes, FundAvatar, HeroInsight, KpiCard, Segmented, StockChip } from "./ui/desk";
+import { DebugGallery, Footnotes, FundAvatar, HeroInsight, KpiCard, Segmented, StockChip } from "./ui/desk";
+import { AnatomyLegend, FlowAnatomy } from "./viz/FlowAnatomy";
 
 export type HomePayload = {
   period: string;
@@ -59,7 +60,8 @@ export function HomeView({ period, scope, onScope }: { period: string; scope: st
               </>
             }
           >
-            <DivergingBars rows={desk.hero.bars.map((b) => ({ id: b.id, label: b.name, value: b.flow, previous: b.previous }))} />
+            <FlowAnatomy compact testId="home-flow" rows={desk.hero.bars.map((b) => ({ key: b.id, label: b.name, flow: b.flow, opened: b.opened ?? Math.max(0, b.flow), added: b.added ?? 0, trimmed: b.trimmed ?? Math.min(0, b.flow), exited: b.exited ?? 0 }))} />
+            <AnatomyLegend />
           </HeroInsight>
           <div className="home-side">
             {desk.inflow && (
