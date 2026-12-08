@@ -121,6 +121,7 @@ import { MobileNav, useMobileNavigation } from "./components/MobileNav";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { hotTape } from "@shared/tape";
 import { quarterLabel as quarter, quarterArrow, pairLabel } from "@shared/charts";
+const ConvictionPanel = lazy(() => import("./components/viz/ConvictionStrips").then((m) => ({ default: m.ConvictionPanel })));
 
 const NEEDS_RESEARCH = new Set(["Changes", "Options", "Watchlist", "Compare"]);
 type MetaFile = { checkedAt?: string; defaultPeriod?: string; rowCheck?: { rowMatch: number; rowMismatch: number }; valueCheck?: { valueMatch: number; valueMismatch: number; valueNotReported: number } };
@@ -1121,6 +1122,11 @@ function Dashboard() {
                       </>
                     )}
                   </div>
+                  {category !== "Congress" && category !== "Commentary" && filtered.length > 0 && (
+                    <Suspense fallback={null}>
+                      <ConvictionPanel moves={filtered} names={Object.fromEntries(Object.entries(investorMap).map(([id, i]) => [id, i.name]))} onOpen={openEvidence} />
+                    </Suspense>
+                  )}
                   {category==="Congress"?<CongressFeed data={data.congress} readouts={data.readouts} investors={scoped} search={search} filter={investorFilter}/>:category==="Commentary"?<CommentaryFeed data={data.commentary} search={search} enabled={scoped.some(i=>i.id==="burry"&&!i.paused&&!i.muted)&&(investorFilter==="all"||investorFilter==="burry")}/>:filtered.length === 0 ? (
                     <div className="empty">
                       <ListFilter size={30} />

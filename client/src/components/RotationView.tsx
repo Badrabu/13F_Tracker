@@ -10,7 +10,9 @@ import { FLOW_RULE } from "@shared/delta";
 import { FUNDS, LOW_COVERAGE, UNCLASSIFIED } from "@shared/sectors";
 import { chartCsv, divergingTable, formatMoneyTriplet, heatTable, pairLabel, pct1, quarterLabel, signedUsd, toneOf, toneWord, usd, type DivergingDatum } from "@shared/charts";
 import { parseRoute, routeHash } from "@/lib/routes";
-import { ChartFrame, DivergingBars, FlowLegend, HeatGrid } from "./charts";
+import { ChartFrame } from "./charts";
+import { AnatomyLegend, FlowAnatomy } from "./viz/FlowAnatomy";
+import { QuarterTrails, TrailsLegend } from "./viz/QuarterTrails";
 import { Footnotes, KpiCard, Segmented, Waterfall } from "./ui/desk";
 
 export const ROTATION_SUBTITLE = "Estimated trading flow among funds you follow, from quarter-end share-count changes. Sectors are SIC-derived (SEC), not GICS. 13F is not a trade feed.";
@@ -26,6 +28,7 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
   const [mode, setMode] = useState<"bars" | "heat" | "quad">(initial.rotationView || "bars");
   const [level, setLevel] = useState<"story" | "chart" | "data">("story");
   const [exitsOnly, setExitsOnly] = useState(false);
+  const [flowMode, setFlowMode] = useState<"usd" | "rel">("usd");
   const [fund, setFund] = useState(initial.fund || "");
   const q = useQuery<RotationData>({
     queryKey: ["/api/rotation", scope, period, fund, scope === "desk" ? deskKey : ""],
@@ -95,7 +98,7 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
             <div className="filter-row">
               <div className="scope-toggle" role="group" aria-label="Sector map view">
                 {(["bars", "heat", "quad"] as const).map((m) => (
-                  <button key={m} type="button" className={mode === m ? "selected" : ""} aria-pressed={mode === m} onClick={() => pickMode(m)}>{m === "bars" ? "Bars" : m === "heat" ? "Heat map" : "Quadrant"}</button>
+                  <button key={m} type="button" className={mode === m ? "selected" : ""} aria-pressed={mode === m} onClick={() => pickMode(m)}>{m === "bars" ? "Anatomy" : m === "heat" ? "Trends" : "Quadrant"}</button>
                 ))}
               </div>
               <label>One fund
@@ -138,14 +141,24 @@ export function RotationView({ scope, period, deskKey, investorMap, onOpenName, 
             <ChartFrame
               title="Net estimated trading flow by sector" headingLevel={2}
               unit={`USD, ${pair}, implied 13F prices`}
-              legend={<FlowLegend />}
+              legend={<AnatomyLegend pips />}
               table={divergingTable(`Net estimated trading flow by sector, ${pair}`, "Net flow", data)}
               state={data.length ? "ready" : "empty"}
               stateText="These funds report no share positions for this pair."
               note={<>Select a sector to see the positions behind it. {FLOW_RULE}</>}
               testId="rotation-chart"
             >
-              <DivergingBars data={data} onSelect={(k) => setSector(k === sector ? undefined : k)} selected={sector} testId="rotation-bars" />
+              <div className="viz-toolbar">
+                <div className="viz-toggle" role="group" aria-label="Bar scale">
+                  <button type="button" aria-pressed={flowMode === "usd"} onClick={() => setFlowMode("usd")}>Dollars</button>
+                  <button type="button" aria-pressed={flowMode === "rel"} onClick={() => setFlowMode("rel")}>% of sector value</button>
+                </div>
+                <span className="page-fine">{flowMode === "usd" ? "Bars show gross buying and selling; the marker is the net." : "Same bars as a share of each sector's prior value, so small sectors can stand out."}</span>
+              </div>
+              <FlowAnatomy
+                rows={d.sectors.map((x) => ({ key: x.id, label: x.name, flow: x.flow, opened: x.opened, added: x.added, trimmed: x.trimmed, exited: x.exited, valueBefore: x.valueBefore, fundsBuying: x.fundsBuying, fundsSelling: x.fundsSelling }))}
+                fundCount={compared} mode={flowMode} selected={sector} onSelect={(k) => setSector(k === sector ? undefined : k)} testId="rotation-bars"
+              />
             </ChartFrame>
           )}
 
@@ -263,10 +276,10 @@ function Heat({ d, onSelect }: { d: RotationData; onSelect: (s: string) => void 
   const rows = d.sectors.map((s) => ({ key: s.id, label: s.name }));
   const cells = d.history.flatMap((h) => Object.entries(h.sectors).map(([row, value]) => ({ row, col: h.period, value })));
   return (
-    <ChartFrame title="Net flow by quarter" unit="USD, implied 13F prices, same funds" legend={<FlowLegend />}
+    <ChartFrame title="Net flow by quarter" unit="USD, implied 13F prices, same funds" legend={<TrailsLegend />}
       table={heatTable("Net estimated trading flow by sector and quarter", rows, cols, cells)}
       note="Each column compares a quarter with the one before it. A fund appears only in columns where both quarters are on file." testId="rotation-heat">
-      <HeatGrid rows={rows} cols={cols} cells={cells} onSelect={onSelect} testId="rotation-heat-grid" />
+      <QuarterTrails rows={rows} cols={cols} cells={cells} onSelect={onSelect} testId="rotation-heat-grid" />
     </ChartFrame>
   );
 }

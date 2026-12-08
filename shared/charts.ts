@@ -5,7 +5,7 @@
 
 export type Tone = "pos" | "neg" | "zero";
 export const toneOf = (n: number): Tone => (n > 0 ? "pos" : n < 0 ? "neg" : "zero");
-export const TONE_VAR: Record<Tone, string> = { pos: "var(--flow-pos)", neg: "var(--flow-neg)", zero: "var(--text-muted)" };
+export const TONE_VAR: Record<Tone, string> = { pos: "var(--viz-buy-1)", neg: "var(--viz-sell-1)", zero: "var(--text-muted)" };
 export const toneWord = (n: number) => (n > 0 ? "net buying" : n < 0 ? "net selling" : "no net flow");
 const MINUS = "\u2212";
 
@@ -38,7 +38,10 @@ export function axisUsd(n: number): string {
 }
 const PERIOD_RE = /^\d{4}-\d{2}/;
 /** "Q3 2026". Empty string for a missing or malformed period, never "Q0 undefined". */
-export const quarterLabel = (p?: string | null) => (p && PERIOD_RE.test(p) ? `Q${Math.ceil(Number(p.slice(5, 7)) / 3)} ${p.slice(0, 4)}` : "");
+export const quarterLabel = (p?: string | null) => {
+  const month = p && PERIOD_RE.test(p) ? Number(p.slice(5, 7)) : 0;
+  return month >= 1 && month <= 12 ? `Q${Math.ceil(month / 3)} ${p!.slice(0, 4)}` : "";
+};
 /** "Q2 2026 → Q3 2026", or just the one quarter that exists. */
 export const quarterArrow = (prev?: string | null, cur?: string | null) => {
   const a = quarterLabel(prev), b = quarterLabel(cur);

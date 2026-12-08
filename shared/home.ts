@@ -147,7 +147,7 @@ export type HomeDesk = {
   hero: {
     sectorId: string; sector: string; flow: number; funds: number;
     concentration?: { fundId: string; fund: string; share: number; bookBefore: number; bookAfter: number; without: number };
-    bars: { id: string; name: string; flow: number; previous?: number }[];
+    bars: { id: string; name: string; flow: number; previous?: number; opened?: number; added?: number; trimmed?: number; exited?: number }[];
   } | null;
   inflow: { sectorId: string; sector: string; flow: number; funds: number; top: { id: string; name: string; flow: number }[] } | null;
   totals: { bought: number; sold: number; net: number; books: { period: string; value: number }[] };
@@ -188,7 +188,7 @@ export function homeDesk(input: HomeDeskInput): HomeDesk {
         fundId: lead.id, fund: lead.name, share, bookBefore: lead.valueBefore, bookAfter: lead.valueAfter, without: swing.flow - lead.flow,
       } : undefined,
       bars: [...input.sectorsDetail].filter((s) => s.id !== "unclassified").sort((a, b) => Math.abs(b.flow) - Math.abs(a.flow)).slice(0, 7)
-        .map((s) => ({ id: s.id, name: s.name, flow: s.flow, previous: s.previous })),
+        .map((s) => ({ id: s.id, name: s.name, flow: s.flow, previous: s.previous, opened: s.opened, added: s.added, trimmed: s.trimmed, exited: s.exited })),
     };
   }
   const inflowSector = boughtSector;
