@@ -76,3 +76,8 @@ div.viz-hit{cursor:default}
 .viz-panel>summary small{font-weight:400;color:var(--muted);font-size:12px}
 .viz-panel .viz-legend{margin-bottom:var(--space-3)}
 .viz-legend .l-dot.sell{background:var(--viz-sell-1)}
+.fund-crest{flex-shrink:0;border-radius:28%;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.playbook{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;line-height:1.7;border:1px solid var(--border-strong);color:var(--text-2);background:var(--surface-2);white-space:nowrap}
+.playbook.concentrated{color:var(--viz-buy-ink);border-color:var(--viz-buy-1)}
+.playbook.rotator{color:var(--viz-sell-ink);border-color:var(--viz-sell-1)}
+.playbook.patient{color:var(--viz-ink-2)}

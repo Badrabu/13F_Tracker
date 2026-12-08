@@ -9,12 +9,29 @@ export function avatarHue(name: string): number {
   return (h >>> 0) % 360;
 }
 
+/** Generated crest: a gradient and a geometric glyph seeded from the fund's name, so every fund is recognisable at a glance. */
 export function FundAvatar({ name, size = 32 }: { name: string; size?: number }) {
+  const id = `crest${useId().replace(/[^a-z0-9]/gi, "")}`;
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+  const h1 = avatarHue(name), h2 = (h1 + 38 + (avatarHue(name + "·") % 52)) % 360, glyph = avatarHue(name + "#") % 6;
+  const g = "rgba(255,255,255,.2)";
+  const shapes = [
+    <circle key="a" cx="26" cy="6" r="13" fill={g} />,
+    <path key="b" d="M0 24 L32 8 V0 H0Z" fill={g} />,
+    <g key="c" fill={g}><rect x="-4" y="6" width="44" height="4" transform="rotate(-24 16 16)" /><rect x="-4" y="14" width="44" height="4" transform="rotate(-24 16 16)" /></g>,
+    <path key="d" d="M16 -2 L34 16 L16 34 L-2 16Z" fill={g} />,
+    <g key="e" fill={g}><circle cx="6" cy="6" r="3" /><circle cx="16" cy="6" r="3" /><circle cx="26" cy="6" r="3" /><circle cx="11" cy="14" r="3" /><circle cx="21" cy="14" r="3" /></g>,
+    <path key="f" d="M0 32 A32 32 0 0 1 32 0 V32Z" fill={g} />,
+  ];
   return (
-    <span className="fund-avatar" style={{ width: size, height: size, background: `hsl(${avatarHue(name)} 42% 42%)` }} aria-hidden="true">
-      {initials}
-    </span>
+    <svg className="fund-crest" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={`hsl(${h1} 58% 40%)`} /><stop offset="1" stopColor={`hsl(${h2} 62% 27%)`} /></linearGradient>
+        <clipPath id={`${id}c`}><rect width="32" height="32" rx="9" /></clipPath>
+      </defs>
+      <g clipPath={`url(#${id}c)`}><rect width="32" height="32" fill={`url(#${id})`} />{shapes[glyph]}</g>
+      <text x="16" y="20.6" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#fff" style={{ fontFamily: "var(--font-sans)", letterSpacing: ".02em" }}>{initials}</text>
+    </svg>
   );
 }
 

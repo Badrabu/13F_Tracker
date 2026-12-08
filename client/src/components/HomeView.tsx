@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { pct1, signedUsd, usd } from "@shared/charts";
@@ -5,6 +6,10 @@ import type { HomeCard } from "@shared/home";
 import type { HomeDesk } from "@shared/home";
 import { DebugGallery, Footnotes, FundAvatar, HeroInsight, KpiCard, Segmented, StockChip } from "./ui/desk";
 import { AnatomyLegend, FlowAnatomy } from "./viz/FlowAnatomy";
+import { playbooks } from "@shared/playbook";
+import type { StockStat } from "@shared/stockStats";
+const ConsensusBoard = lazy(() => import("./viz/ConsensusBoard").then((m) => ({ default: m.ConsensusBoard })));
+const ConsensusLegend = lazy(() => import("./viz/ConsensusBoard").then((m) => ({ default: m.ConsensusLegend })));
 
 export type HomePayload = {
   period: string;
@@ -25,6 +30,10 @@ export function HomeView({ period, scope, onScope }: { period: string; scope: st
     queryFn: async () => (await apiRequest("GET", `/api/home?scope=${scope}${period ? `&period=${encodeURIComponent(period)}` : ""}`)).json(),
   });
   const tracked = useQuery<{ filers: { state: string }[] }>({ queryKey: ["/api/tracked"], staleTime: 60_000 });
+  const crowd = useQuery<{ in: StockStat[]; out: StockStat[] }>({
+    queryKey: ["/api/crowd", period, scope],
+    queryFn: async () => (await apiRequest("GET", `/api/crowd?scope=${scope}${period ? `&period=${encodeURIComponent(period)}` : ""}`)).json(),
+  });
   const loaded = (tracked.data?.filers || []).filter((f) => f.state === "ready").length;
   const debug = import.meta.env.DEV && typeof window !== "undefined" && window.location.hash.includes("debug=ui");
   if (home.isLoading) return <p data-testid="home-loading">Reading the stored filings…</p>;
@@ -101,6 +110,15 @@ export function HomeView({ period, scope, onScope }: { period: string; scope: st
           <KpiCard testId="home-crowd" label="Crowd move" value={desk.crowd ? `${desk.crowd.added.count} of ${data.fundCount}` : "Not available"} note={desk.crowd ? `added ${desk.crowd.added.company}. ${desk.crowd.cut.count} of ${data.fundCount} cut ${desk.crowd.cut.company}.` : undefined} />
         </div>
       )}
+      {desk && crowd.data && (crowd.data.in.length > 0 || crowd.data.out.length > 0) && (
+        <section className="page-card home-crowd" data-testid="home-crowd-board" aria-labelledby="home-crowd-h">
+          <div className="page-card-head"><h2 id="home-crowd-h">Where the crowd agrees</h2><a href="#/crowd">See every stock →</a></div>
+          <Suspense fallback={null}>
+            <ConsensusLegend />
+            <ConsensusBoard compact limit={8} rows={[...crowd.data.in.slice(0, 6), ...crowd.data.out.slice(0, 6)]} onOpen={(c) => { window.location.hash = `#/names/${c}`; }} />
+          </Suspense>
+        </section>
+      )}
       {desk && (
         <div className="home-lower">
           <section>
@@ -124,10 +142,10 @@ export function HomeView({ period, scope, onScope }: { period: string; scope: st
                   <FundAvatar name={f.name} />
                   <div className="fund-id">
                     <a href={`#/funds/${f.id}`}>{f.name}</a>
-                    {((f.manager && f.manager !== f.name) || f.positions < 10) && (
+                    {((f.manager && f.manager !== f.name) || playbooks(f).length > 0) && (
                       <small>
                         {f.manager && f.manager !== f.name && <span>{f.manager}</span>}
-                        {f.positions < 10 && <span className="k-chip">{f.positions} positions</span>}
+                        {playbooks(f).slice(0, 2).map((p) => <span key={p.id} className={`playbook ${p.id}`} title={p.why}>{p.label}</span>)}
                       </small>
                     )}
                   </div>
