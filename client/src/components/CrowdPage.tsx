@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { signedUsd } from "@shared/charts";
 import type { StockStat } from "@shared/stockStats";
+import { ConsensusBoard, ConsensusLegend } from "./viz/ConsensusBoard";
 
 /** Two columns from the unfiltered stock counts. This page does not download the research file. */
 export function CrowdPage({ period, scope, onOpen }: { period: string; scope: string; onOpen: (cusip: string) => void }) {
@@ -26,9 +27,20 @@ export function CrowdPage({ period, scope, onOpen }: { period: string; scope: st
     </section>
   );
   return (
-    <div className="home-lower" data-testid="crowd-page">
-      {col("Crowd in", data.in, "crowd-in")}
-      {col("Crowd out", data.out, "crowd-out")}
+    <div className="page-stack" data-testid="crowd-page">
+      <section className="page-card">
+        <div className="page-card-head"><h2>Where the funds agree, and where they pull apart</h2><span>Each dot is one fund · strongest buying first</span></div>
+        <ConsensusLegend />
+        <ConsensusBoard rows={[...data.in.slice(0, 10), ...data.out.slice(0, 10)]} limit={18} onOpen={onOpen} testId="crowd-board" />
+        <p className="page-fine">Counts come from quarter-end share changes among the funds in view. A lopsided rope is a crowd; an even one is a contested stock. Estimated flow is not a trade record.</p>
+      </section>
+      <details className="viz-panel">
+        <summary><span>Show as lists</span><small>The same stocks, as plain text</small></summary>
+        <div className="home-lower">
+          {col("Crowd in", data.in, "crowd-in")}
+          {col("Crowd out", data.out, "crowd-out")}
+        </div>
+      </details>
     </div>
   );
 }
