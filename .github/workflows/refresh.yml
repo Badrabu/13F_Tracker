@@ -2,8 +2,9 @@ name: Data refresh
 
 on:
   schedule:
-    - cron: "0 16 * * 1"
-    - cron: "0 16 14-28 2,5,8,11 *"
+    # Wakes every day. script/should-refresh.ts idles unless it is Monday, or a
+    # filing window is open and a registry fund is still missing that quarter.
+    - cron: "0 16 * * *"
   workflow_dispatch:
     inputs:
       add_ciks:
@@ -62,7 +63,29 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Refresh gate
+        id: gate
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+            echo "Manual run. Refreshing." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          decision=$(npx tsx script/should-refresh.ts)
+          echo "Gate says ${decision}." >> "$GITHUB_STEP_SUMMARY"
+          if [ "$decision" = "run" ]; then
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=no" >> "$GITHUB_OUTPUT"
+          fi
       - name: Raw archive (orphan branch raw-archive, pushed with a real remote)
+        if: steps.gate.outputs.run == 'yes'
         run: |
           set -euo pipefail
           if git ls-remote --exit-code --heads origin raw-archive >/dev/null 2>&1; then
@@ -73,16 +96,12 @@ jobs:
             git -C .raw-archive init --initial-branch=raw-archive
             git -C .raw-archive remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           fi
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
       - name: poppler
-        if: ${{ inputs.include_congress != false }}
+        if: steps.gate.outputs.run == 'yes' && inputs.include_congress != false
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: Refresh
         id: refresh
+        if: steps.gate.outputs.run == 'yes'
         run: |
           ARGS=(--filers "$IN_FILERS" --quarters "$IN_QUARTERS" --bootstrap-quarters "$IN_BOOT_Q" --rps 5 --out-summary refresh-summary.md --archive-dir .raw-archive)
           if [ -n "${ADD_CIKS// /}" ]; then ARGS+=(--add-ciks "$ADD_CIKS"); fi
@@ -105,10 +124,10 @@ jobs:
           echo "Stopped. Exit $code leaves the last-good files in place and does not open a pull request."
           exit "$code"
       - name: Check
-        if: ${{ inputs.dry_run != true }}
+        if: steps.gate.outputs.run == 'yes' && inputs.dry_run != true
         run: npm run check && npm run build && npm run verify
       - name: Archive raw files, then open the data pull request
-        if: ${{ inputs.dry_run != true }}
+        if: steps.gate.outputs.run == 'yes' && inputs.dry_run != true
         run: |
           set -euo pipefail
           git add -A data

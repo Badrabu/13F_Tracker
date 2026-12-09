@@ -12,11 +12,12 @@ export const VIEW_SLUGS: Record<string, string> = {
   Sources: "sources",
   Preferences: "preferences",
   Congress: "congress",
+  Index: "index",
 };
 export const SCOPE_VIEWS = ["Home", "Changes", "Cross-investor", "Rotation", "Options", "Name Check", "Dossiers", "Dossier", "Compare", "Stocks"];
 export const PAGE_SLUGS: Record<string, string> = { Dossier: "funds", "Name Check": "names" };
 export type Scope = "desk" | "floor";
-export const QUARTER_VIEWS = ["Home", "Changes", "Cross-investor", "Rotation", "Options", "Sources", "Dossier", "Name Check", "Dossiers", "Compare", "Stocks"];
+export const QUARTER_VIEWS = ["Home", "Changes", "Cross-investor", "Rotation", "Options", "Sources", "Dossier", "Name Check", "Dossiers", "Compare", "Stocks", "Index"];
 export type RotationView = "bars" | "heat" | "quad";
 export type FlowMetric = "usd" | "pct";
 export type MovesTab = "all" | "crowd" | "options";
@@ -101,6 +102,7 @@ export function parseRoute(hash: string): Route {
   else if (head === "watchlist") route.view = "Watchlist";
   else if (head === "sources") route.view = "Sources";
   else if (head === "preferences") route.view = "Preferences";
+  else if (head === "index") route.view = "Index";
   else if (head === "filers" && parts[1]) {
     if (CONGRESS_IDS.has(parts[1])) {
       route.view = "Congress";

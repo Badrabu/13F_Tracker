@@ -194,6 +194,19 @@ export default {
         headers.set("cache-control", scope === "floor" ? "public, max-age=300" : "private, max-age=60");
         return json(page, 200, headers);
       }
+      if (request.method === "GET" && url.pathname === "/api/registry") {
+        const page = await cfJson<unknown>(env, request, "/cf/registry.json");
+        if (!page) return fail(404, "The fund registry is not built.", headers);
+        headers.set("cache-control", "public, max-age=300");
+        return json(page, 200, headers);
+      }
+      if (request.method === "GET" && url.pathname === "/api/holdings") {
+        const period = periodOf(url, built);
+        const page = await cfJson<unknown>(env, request, `/cf/holdings-${period}.json`);
+        if (!page) return fail(404, "That quarter's holdings are not built.", headers);
+        headers.set("cache-control", "public, max-age=300");
+        return json(page, 200, headers);
+      }
       if (request.method === "GET" && url.pathname === "/api/meta") {
         const page = await cfJson<unknown>(env, request, "/cf/meta.json");
         headers.set("cache-control", "public, max-age=300");

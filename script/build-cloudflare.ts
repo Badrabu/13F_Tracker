@@ -16,6 +16,7 @@ import { tallyFilings } from "../shared/filingCheck";
 import { crowdRank, statsFromLines, type StockLine } from "../shared/stockStats";
 import { floorInvestors } from "../shared/follows";
 import { readStatus, readTracked } from "../server/tracked";
+import { compactHoldings } from "../server/holdings";
 
 const outDir = path.resolve("dist/public/cf");
 type Book = NonNullable<Prepared["books"]>[number];
@@ -253,6 +254,13 @@ for (const period of floorPeriods) {
   assert.ok(home.cards.length >= 3 && home.cards.length <= 5, `${period} home cards`);
   console.log(`cloudflare ${period}: home ${home.cards.length} cards, ${body.length} bytes`);
 }
+const allPeriods = selectPeriod(prepared).periodsAvailable;
+for (const period of allPeriods) {
+  const body = JSON.stringify(compactHoldings(prepared, period, allPeriods));
+  fs.writeFileSync(path.join(outDir, `holdings-${period}.json`), body);
+  console.log(`cloudflare ${period}: holdings ${body.length} bytes`);
+}
+fs.copyFileSync(path.resolve("data/registry/top50.json"), path.join(outDir, "registry.json"));
 const bakedMeta = fs.existsSync("data/meta.json") ? JSON.parse(fs.readFileSync("data/meta.json", "utf8")) : {};
 const filingTally = tallyFilings(prepared.map((x) => x.s));
 fs.writeFileSync(path.join(outDir, "meta.json"), JSON.stringify({
