@@ -143,6 +143,20 @@ export function comparePortfolio(rows: PortfolioRow[], books: Book[], mode: Blen
   };
 }
 
+/** Search stocks by ticker, company name or CUSIP. Exact ticker first, then ticker prefix, name prefix, name contains. */
+export function searchIssuers(issuers: Record<string, string>, tickers: Record<string, string>, query: string, limit = 8): { cusip: string; name: string; ticker?: string }[] {
+  const t = query.trim().toLowerCase();
+  if (t.length < 2) return [];
+  const scored: { cusip: string; name: string; ticker?: string; score: number }[] = [];
+  for (const [cusip, name] of Object.entries(issuers)) {
+    const tk = tickers[cusip];
+    const n = name.toLowerCase(), k = (tk || "").toLowerCase();
+    const score = k && k === t ? 0 : k && k.startsWith(t) ? 1 : n.startsWith(t) ? 2 : n.includes(t) ? 3 : cusip.toLowerCase().startsWith(t) ? 4 : -1;
+    if (score >= 0) scored.push({ cusip, name, ticker: tk || undefined, score });
+  }
+  return scored.sort((a, b) => a.score - b.score || a.name.localeCompare(b.name)).slice(0, limit).map(({ score, ...r }) => r);
+}
+
 export function asBooks(funds: { id: string; name: string; total: number; lines: { c: string; n: string; v: number }[] }[]): Book[] {
   return funds.map((fund) => ({
     id: fund.id,

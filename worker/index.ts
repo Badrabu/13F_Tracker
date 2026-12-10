@@ -13,8 +13,9 @@ import type { TrackedView } from "../shared/tracked";
 import { buildRotation } from "./rotationRoute";
 import { buildDeskHome } from "./deskHomeRoute";
 import { builtCrowd, builtStocks } from "./stocksRoute";
+import { handleAccounts, type AccountEnv } from "./accountsRoute";
 
-interface Env {
+interface Env extends AccountEnv {
   ASSETS: Fetcher;
   WORKSPACE: DurableObjectNamespace<WorkspaceStore>;
 }
@@ -116,6 +117,8 @@ export default {
     const { id, headers } = visitor(request);
     try {
       if (request.method === "GET" && url.pathname === "/api/storage") return json({ mode: "cloudflare" }, 200, headers);
+      const account = await handleAccounts(request, env, url);
+      if (account) return account;
       const store = env.WORKSPACE.get(env.WORKSPACE.idFromName(id));
       if (request.method === "GET" && url.pathname === "/api/workspace") return json(await store.getWorkspace(), 200, headers);
       if (request.method === "GET" && url.pathname === "/api/refresh") return json(await store.getRefresh(), 200, headers);

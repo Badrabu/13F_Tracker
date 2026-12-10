@@ -16,7 +16,7 @@ import { tallyFilings } from "../shared/filingCheck";
 import { crowdRank, statsFromLines, type StockLine } from "../shared/stockStats";
 import { floorInvestors } from "../shared/follows";
 import { readStatus, readTracked } from "../server/tracked";
-import { compactHoldings } from "../server/holdings";
+import { compactHoldings, withTickers } from "../server/holdings";
 
 const outDir = path.resolve("dist/public/cf");
 type Book = NonNullable<Prepared["books"]>[number];
@@ -256,7 +256,7 @@ for (const period of floorPeriods) {
 }
 const allPeriods = selectPeriod(prepared).periodsAvailable;
 for (const period of allPeriods) {
-  const body = JSON.stringify(compactHoldings(prepared, period, allPeriods));
+  const body = JSON.stringify(withTickers(compactHoldings(prepared, period, allPeriods)));
   fs.writeFileSync(path.join(outDir, `holdings-${period}.json`), body);
   console.log(`cloudflare ${period}: holdings ${body.length} bytes`);
 }

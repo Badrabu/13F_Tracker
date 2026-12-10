@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { usd } from "@shared/charts";
-import { asBooks, blend, comparePortfolio, type BlendMode } from "@shared/smartIndex";
+import { asBooks, blend, comparePortfolio, searchIssuers, type BlendMode } from "@shared/smartIndex";
 import type { RegistryFile } from "@shared/registry";
 
 type HoldingsFile = {
   period: string;
   periods: string[];
   funds: { id: string; name: string; total: number; lines: { c: string; n: string; v: number }[] }[];
+  tickers?: Record<string, string>;
 };
 
 const MODE_KEY = "fw-index-mode";
@@ -71,8 +72,20 @@ export function IndexView({ period, onPeriod, onOpen }: { period: string; onPeri
     const selected = new Set(chosen);
     return asBooks((holdings.data?.funds || []).filter((fund) => selected.has(fund.id)));
   }, [holdings.data, chosen]);
+  const issuers = useMemo(() => {
+    const out: Record<string, string> = {};
+    for (const fund of holdings.data?.funds || []) for (const line of fund.lines) if (!out[line.c]) out[line.c] = line.n;
+    return out;
+  }, [holdings.data]);
+  const tickers = holdings.data?.tickers || {};
   const rows = useMemo(() => blend(books, mode).slice(0, 20), [books, mode]);
-  const compared = useMemo(() => comparePortfolio(parsePortfolio(portfolio), books, mode), [portfolio, books, mode]);
+  const compared = useMemo(() => comparePortfolio(parsePortfolio(portfolio).map((row) => {
+    const hit = searchIssuers(issuers, tickers, row.label, 8).find((item) => {
+      const q = row.label.trim().toLowerCase();
+      return item.ticker?.toLowerCase() === q || item.cusip.toLowerCase() === q || item.name.toLowerCase() === q;
+    });
+    return hit ? { label: hit.cusip, value: row.value } : row;
+  }), books, mode), [portfolio, books, mode, issuers, tickers]);
   const styleOf = new Map(funds.map((fund) => [fund.id, fund.style]));
 
   if (registry.isLoading || holdings.isLoading) return <p data-testid="index-loading">Reading the stored filings…</p>;
@@ -108,7 +121,7 @@ export function IndexView({ period, onPeriod, onOpen }: { period: string; onPeri
         <ol className="move-board" data-testid="index-weights">
           {rows.map((row) => (
             <li key={row.cusip}>
-              <button type="button" className="link-button" onClick={() => onOpen(row.cusip)}>{row.name}</button>
+              <button type="button" className="link-button" onClick={() => onOpen(row.cusip)}>{row.name}{tickers[row.cusip] && <small className="ix-tk"> {tickers[row.cusip]}</small>}</button>
               <span className="num">{pct(row.weight)}</span>
               <span className="num">{usd(row.value)}</span>
             </li>
@@ -120,7 +133,7 @@ export function IndexView({ period, onPeriod, onOpen }: { period: string; onPeri
           <h2>Funds like mine</h2>
           <span>Saved in this browser</span>
         </div>
-        <p className="page-fine">One line per holding: the CUSIP or the company name as the 13F prints it, then the value. Example: 67066G104, 100000</p>
+        <p className="page-fine">One line per holding: the ticker, the CUSIP, or the company name as the 13F prints it, then the value. Example: 67066G104, 100000</p>
         <textarea className="index-input" value={portfolio} onChange={(e) => setPortfolio(e.target.value)} aria-label="Your portfolio" spellCheck={false} />
         {portfolio.trim() && (
           <div data-testid="index-compare">
@@ -139,7 +152,7 @@ export function IndexView({ period, onPeriod, onOpen }: { period: string; onPeri
             <ol className="move-board">
               {compared.tilts.map((row) => (
                 <li key={row.cusip}>
-                  <button type="button" className="link-button" onClick={() => onOpen(row.cusip)}>{row.name}</button>
+                  <button type="button" className="link-button" onClick={() => onOpen(row.cusip)}>{row.name}{tickers[row.cusip] && <small className="ix-tk"> {tickers[row.cusip]}</small>}</button>
                   <span>you {pct(row.mine)}</span>
                   <span className="num">index {pct(row.other)}</span>
                 </li>
@@ -149,7 +162,7 @@ export function IndexView({ period, onPeriod, onOpen }: { period: string; onPeri
             <ol className="move-board">
               {compared.missing.map((row) => (
                 <li key={row.cusip}>
-                  <button type="button" className="link-button" onClick={() => onOpen(row.cusip)}>{row.name}</button>
+                  <button type="button" className="link-button" onClick={() => onOpen(row.cusip)}>{row.name}{tickers[row.cusip] && <small className="ix-tk"> {tickers[row.cusip]}</small>}</button>
                   <span />
                   <span className="num">{pct(row.other)}</span>
                 </li>

@@ -1,9 +1,12 @@
+import fs from "node:fs";
 import { loadSets, prepareBooks, selectPeriod, type Prepared } from "./research";
+import { tickerFor, type TickerEntry } from "../shared/tickers";
 
 export type HoldingsFile = {
   period: string;
   periods: string[];
   funds: { id: string; name: string; total: number; lines: { c: string; n: string; v: number }[] }[];
+  tickers?: Record<string, string>;
 };
 
 /** One quarter of share books, dollars already scaled, options left out. */
@@ -41,5 +44,18 @@ export function holdingsFor(period?: string): HoldingsFile {
   const chosen = period && cached.files.has(period) ? period : cached.defaultPeriod;
   const file = cached.files.get(chosen);
   if (!file) throw new Error("No stored quarter is available for the index.");
-  return file;
+  return withTickers(file);
+}
+
+/** CUSIP to ticker for every line in the book. Missing map means no tickers. */
+export function withTickers(file: HoldingsFile): HoldingsFile {
+  const tickerFile = "data/ticker-map.json";
+  const map: Record<string, TickerEntry> = fs.existsSync(tickerFile) ? JSON.parse(fs.readFileSync(tickerFile, "utf8")) : {};
+  const tickers: Record<string, string> = {};
+  for (const fund of file.funds) for (const line of fund.lines) {
+    if (tickers[line.c]) continue;
+    const ticker = tickerFor(map, line.c);
+    if (ticker) tickers[line.c] = ticker;
+  }
+  return { ...file, tickers };
 }

@@ -1,0 +1,22 @@
+// Local-only config for trying accounts and billing without touching production:
+//   npx wrangler d1 migrations apply DB --local -c wrangler.accounts.jsonc
+//   npx wrangler dev -c wrangler.accounts.jsonc
+// DEV_LOGIN=1 returns the sign-in link in the API response instead of emailing it. NEVER set it in production.
+// For production, see docs/SETUP-ACCOUNTS.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "13f-tracker-accounts-local",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist/public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*"]
+  },
+  "durable_objects": { "bindings": [{ "name": "WORKSPACE", "class_name": "WorkspaceStore" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WorkspaceStore"] }],
+  "d1_databases": [{ "binding": "DB", "database_name": "filing-watch-local", "database_id": "local-only", "migrations_dir": "migrations" }],
+  "vars": { "DEV_LOGIN": "1" }
+}

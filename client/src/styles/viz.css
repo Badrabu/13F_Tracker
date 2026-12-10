@@ -3,6 +3,7 @@
    deep = decisive (new position / full exit), light = incremental (added / trimmed).
    Light-theme tints are kept >= 3:1 against the card for WCAG 1.4.11. */
 :root,:root[data-theme="dark"]{
+  --acct-primary:#2563EB;
   --viz-buy-1:#3D8BFF;--viz-buy-2:#8CBFFF;--viz-buy-ink:#8CBFFF;
   --viz-sell-1:#FF6A1F;--viz-sell-2:#FFB27A;--viz-sell-ink:#FFB273;
   --viz-flat:#7A8397;--viz-grid:rgba(255,255,255,.07);--viz-axis:rgba(255,255,255,.30);
@@ -10,6 +11,7 @@
   --viz-hover:rgba(255,255,255,.045);--viz-tint-buy:rgba(61,139,255,.05);--viz-tint-sell:rgba(255,106,31,.05);
 }
 :root[data-theme="light"]{
+  --acct-primary:#1559C4;
   --viz-buy-1:#1559C4;--viz-buy-2:#4F90E4;--viz-buy-ink:#1559C4;
   --viz-sell-1:#C2540A;--viz-sell-2:#DD7A2D;--viz-sell-ink:#B45509;
   --viz-flat:#6B7385;--viz-grid:rgba(15,23,42,.08);--viz-axis:rgba(15,23,42,.38);
@@ -81,3 +83,24 @@ div.viz-hit{cursor:default}
 .playbook.concentrated{color:var(--viz-buy-ink);border-color:var(--viz-buy-1)}
 .playbook.rotator{color:var(--viz-sell-ink);border-color:var(--viz-sell-1)}
 .playbook.patient{color:var(--viz-ink-2)}
+
+/* Account */
+.account-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);font-size:13px;text-decoration:none;min-height:36px}
+.account-btn:hover{background:var(--accent-soft)}
+@media (max-width:640px){.account-btn span{display:none}.account-btn{padding:8px}}
+.acct{max-width:720px} .acct h2{margin:0 0 6px}
+.acct-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:var(--space-3) 0}
+.acct-row .ix-input{flex:1 1 240px;max-width:360px}
+.ix-input{font:inherit;color:inherit;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:10px;padding:9px 12px;min-height:40px}
+.acct-btn{border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);padding:9px 16px;border-radius:10px;font-size:14px;cursor:pointer;min-height:40px}
+.acct-btn:hover:not(:disabled){background:var(--accent-soft)} .acct-btn:disabled{opacity:.5;cursor:default}
+.acct-btn.primary{background:var(--acct-primary);border-color:var(--acct-primary);color:#fff;font-weight:600}
+.acct-btn.primary:hover:not(:disabled){filter:brightness(1.12);background:var(--acct-primary)}
+.acct-btn.danger{border-color:var(--viz-sell-1);color:var(--viz-sell-ink)}
+.acct-btn small{display:block;font-weight:400;color:inherit;opacity:.92;font-size:11.5px}
+.acct-note{margin:var(--space-2) 0;font-size:13.5px} .acct-note.error{color:var(--viz-sell-ink)} .acct-note.ok{color:var(--viz-buy-ink)}
+.plan-badge{padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--border-strong)} .plan-badge.plus{color:var(--viz-buy-ink);border-color:var(--viz-buy-1)}
+.acct-features{list-style:none;margin:var(--space-3) 0;padding:0;display:grid;gap:8px}
+.acct-features li{display:flex;gap:10px;align-items:center;font-size:14px}
+.feat{font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;border:1px solid var(--border-strong);color:var(--muted)} .feat.live{color:var(--viz-buy-ink);border-color:var(--viz-buy-1)}
+.ix-tk{color:var(--muted);font-family:var(--font-mono);font-size:12px}
