@@ -7,6 +7,8 @@ assert.deepEqual(parseRoute("#/"), { view: "Home" });
 assert.deepEqual(parseRoute("#/nope"), { view: "Home" });
 assert.deepEqual(parseRoute("#/home"), { view: "Home" });
 assert.equal(routeHash("Home"), "#/home");
+assert.equal(parseRoute("#/index").view, "Index");
+assert.equal(routeHash("Index", undefined, "2026-09-30"), "#/index?q=2026-Q3");
 
 assert.deepEqual(parseRoute("#/moves"), { view: "Changes", tab: "all" });
 assert.equal(parseRoute("#/crowd").view, "Cross-investor");

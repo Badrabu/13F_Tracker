@@ -16,6 +16,7 @@ export const VIEW_LABELS: Record<string, string> = {
   Sources: "About the data",
   Preferences: "Preferences",
   Congress: "Congress",
+  Index: "Index",
 };
 export const viewLabel = (view: string) => VIEW_LABELS[view] || view;
 /** Sidebar labels. The Options page H1 stays "The Options Book". */

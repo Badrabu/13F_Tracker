@@ -17,6 +17,7 @@ import {buildHome} from "./home";
 import {rotationIds} from "@shared/rotation";
 import {readStatus,readTracked} from "./tracked";
 import {builtCrowd,builtStocks} from "../worker/stocksRoute";
+import {holdingsFor} from "./holdings";
 const readCf=async <T,>(file:string)=>fs.existsSync(path.join("dist/public",file))?JSON.parse(fs.readFileSync(path.join("dist/public",file),"utf8")) as T:undefined;
 async function stockPage(req:Request,kind:"stocks"|"crowd"){
   const period=typeof req.query.period==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(req.query.period)?req.query.period:undefined;
@@ -43,6 +44,13 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
    const ws=scope==="desk"&&id?await storage.getWorkspace(id):undefined;
    const active=ws?.investors.filter(i=>i.category==="13F"&&!i.removed&&!i.paused).map(i=>i.id);
    res.json(buildHome(period,scope,active));
+ });
+ app.get("/api/registry",(_req,res)=>{
+   res.type("application/json").send(fs.readFileSync(path.join("data","registry","top50.json")));
+ });
+ app.get("/api/holdings",(req,res)=>{
+   const period=typeof req.query.period==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(req.query.period)?req.query.period:undefined;
+   res.json(holdingsFor(period));
  });
  app.get("/api/meta",(_req,res)=>{
    const file="dist/public/cf/meta.json";

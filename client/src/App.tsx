@@ -81,6 +81,7 @@ import {
   Loader2,
   Layers,
   Landmark,
+  PieChart,
 } from "lucide-react";
 import {
   Dialog,
@@ -111,6 +112,7 @@ const OptionsView = lazy(() => import("./components/OptionsView").then((m) => ({
 const DossierView = lazy(() => import("./components/Pages").then((m) => ({ default: m.DossierView })));
 const NameCheckView = lazy(() => import("./components/Pages").then((m) => ({ default: m.NameCheckView })));
 const RotationView = lazy(() => import("./components/RotationView").then((m) => ({ default: m.RotationView })));
+const IndexView = lazy(() => import("./components/IndexView").then((m) => ({ default: m.IndexView })));
 import { HotTape } from "./components/HotTape";
 import { MovesTable, movesCsv } from "./components/MovesTable";
 import { CompareView } from "./components/CompareView";
@@ -698,6 +700,7 @@ function Dashboard() {
     ["Congress", Landmark],
     ["Watchlist", Users],
     ["Dossiers", FolderOpen],
+    ["Index", PieChart],
     ["Sources", FileText],
     ["Preferences", SlidersHorizontal],
   ] as const;
@@ -720,7 +723,7 @@ function Dashboard() {
         </div>
         {!mobileNav && <nav aria-label="Primary">
           {([
-            ["Explore", ["Home", "Rotation", "Dossiers", "Stocks", "Cross-investor"]],
+            ["Explore", ["Home", "Rotation", "Dossiers", "Stocks", "Cross-investor", "Index"]],
             ["More", ["Options", "Congress", "Watchlist", "Sources"]],
           ] as const).map(([group, keys]) => (
           <div key={group}>
@@ -815,6 +818,8 @@ function Dashboard() {
                     ? "DOSSIER · 13F FILER"
                     : view === "Name Check"
                     ? `NAME CHECK · CUSIP ${target}`
+                    : view === "Index"
+                    ? "SMART-MONEY INDEX · STORED 13F SHARE BOOKS"
                     : "YOUR RESEARCH DESK"}
               </div>
               <h1>
@@ -842,6 +847,8 @@ function Dashboard() {
                         ? "Stocks"
                       : view === "Sources"
                         ? "About the data"
+                        : view === "Index"
+                        ? "Smart-money index"
                         : "Preferences"}
               </h1>
               <p>
@@ -866,6 +873,8 @@ function Dashboard() {
                       : view === "Stocks" ? "Stocks the funds in this view bought or sold, largest estimated flow first."
                       : view === "Sources"
                         ? "What data is included, when it was filed, and what is missing."
+                        : view === "Index"
+                        ? "A blend of the stored share books. Your own list stays in this browser."
                         : "Set how big a move must be before it shows up."}
               </p>
             </div>
@@ -916,6 +925,7 @@ function Dashboard() {
             </div>
           </div>
           {view === "Stocks" && !deskEmpty && <StocksIndex period={period} scope={scope} onOpen={openName} />}
+          {view === "Index" && <IndexView period={period} onPeriod={setPeriod} onOpen={openName} />}
           {view === "Home" && <HomeView period={period} scope={scope} onScope={(sc) => {
             setScope(sc);
             if (sc === "desk" && investorFilter !== "all" && !investors.some((i) => i.id === investorFilter)) setInvestorFilter("all");

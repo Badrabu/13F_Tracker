@@ -1,0 +1,324 @@
+{
+  "asOf": "2026-09-30",
+  "note": "Each fund has stored 13F filings. The style is a short label for the list, not a fact from the filing.",
+  "funds": [
+    {
+      "id": "leopold",
+      "cik": "2045724",
+      "name": "Situational Awareness LP",
+      "style": "Concentrated growth"
+    },
+    {
+      "id": "druckenmiller",
+      "cik": "1536411",
+      "name": "Duquesne Family Office LLC",
+      "style": "Macro"
+    },
+    {
+      "id": "buffett",
+      "cik": "1067983",
+      "name": "BERKSHIRE HATHAWAY INC",
+      "style": "Value"
+    },
+    {
+      "id": "ackman",
+      "cik": "2026053",
+      "name": "PERSHING SQUARE INC.",
+      "style": "Activist"
+    },
+    {
+      "id": "tepper",
+      "cik": "1656456",
+      "name": "Appaloosa LP",
+      "style": "Event-driven"
+    },
+    {
+      "id": "wood",
+      "cik": "1697748",
+      "name": "ARK Investment Management LLC",
+      "style": "Growth"
+    },
+    {
+      "id": "loeb",
+      "cik": "1040273",
+      "name": "Third Point LLC",
+      "style": "Activist"
+    },
+    {
+      "id": "einhorn",
+      "cik": "1489933",
+      "name": "DME Capital Management, LP",
+      "style": "Value"
+    },
+    {
+      "id": "klarman",
+      "cik": "1061768",
+      "name": "BAUPOST GROUP LLC/MA",
+      "style": "Value"
+    },
+    {
+      "id": "cohen",
+      "cik": "1603466",
+      "name": "Point72 Asset Management, L.P.",
+      "style": "Multi-strategy"
+    },
+    {
+      "id": "griffin",
+      "cik": "1423053",
+      "name": "CITADEL ADVISORS LLC",
+      "style": "Multi-strategy"
+    },
+    {
+      "id": "lilu",
+      "cik": "1709323",
+      "name": "Himalaya Capital Management LLC",
+      "style": "Value"
+    },
+    {
+      "id": "cik-0000921669",
+      "cik": "921669",
+      "name": "ICAHN CARL C",
+      "style": "Activist"
+    },
+    {
+      "id": "cik-0000934639",
+      "cik": "934639",
+      "name": "MAVERICK CAPITAL LTD",
+      "style": "Long/short equity"
+    },
+    {
+      "id": "cik-0001020066",
+      "cik": "1020066",
+      "name": "SANDS CAPITAL MANAGEMENT, LLC",
+      "style": "Growth"
+    },
+    {
+      "id": "cik-0001029160",
+      "cik": "1029160",
+      "name": "SOROS FUND MANAGEMENT LLC",
+      "style": "Macro"
+    },
+    {
+      "id": "cik-0001035674",
+      "cik": "1035674",
+      "name": "PAULSON & CO. INC.",
+      "style": "Event-driven"
+    },
+    {
+      "id": "cik-0001061165",
+      "cik": "1061165",
+      "name": "LONE PINE CAPITAL LLC",
+      "style": "Long/short equity"
+    },
+    {
+      "id": "cik-0001103804",
+      "cik": "1103804",
+      "name": "VIKING GLOBAL INVESTORS LP",
+      "style": "Long/short equity"
+    },
+    {
+      "id": "cik-0001112520",
+      "cik": "1112520",
+      "name": "AKRE CAPITAL MANAGEMENT LLC",
+      "style": "Quality growth"
+    },
+    {
+      "id": "cik-0001135730",
+      "cik": "1135730",
+      "name": "COATUE MANAGEMENT LLC",
+      "style": "Growth"
+    },
+    {
+      "id": "cik-0001166559",
+      "cik": "1166559",
+      "name": "GATES FOUNDATION TRUST",
+      "style": "Endowment"
+    },
+    {
+      "id": "cik-0001167483",
+      "cik": "1167483",
+      "name": "TIGER GLOBAL MANAGEMENT LLC",
+      "style": "Growth"
+    },
+    {
+      "id": "cik-0001224962",
+      "cik": "1224962",
+      "name": "PERCEPTIVE ADVISORS LLC",
+      "style": "Healthcare"
+    },
+    {
+      "id": "cik-0001263508",
+      "cik": "1263508",
+      "name": "BAKER BROS. ADVISORS LP",
+      "style": "Healthcare"
+    },
+    {
+      "id": "cik-0001345471",
+      "cik": "1345471",
+      "name": "TRIAN FUND MANAGEMENT, L.P.",
+      "style": "Activist"
+    },
+    {
+      "id": "cik-0001346824",
+      "cik": "1346824",
+      "name": "RA CAPITAL MANAGEMENT, L.P.",
+      "style": "Healthcare"
+    },
+    {
+      "id": "cik-0001387322",
+      "cik": "1387322",
+      "name": "Whale Rock Capital Management LLC",
+      "style": "Growth"
+    },
+    {
+      "id": "cik-0001418814",
+      "cik": "1418814",
+      "name": "ValueAct Holdings, L.P.",
+      "style": "Activist"
+    },
+    {
+      "id": "cik-0001423686",
+      "cik": "1423686",
+      "name": "CADIAN CAPITAL MANAGEMENT, LP",
+      "style": "Event-driven"
+    },
+    {
+      "id": "cik-0001503174",
+      "cik": "1503174",
+      "name": "SRS Investment Management, LLC",
+      "style": "Concentrated"
+    },
+    {
+      "id": "cik-0001511881",
+      "cik": "1511881",
+      "name": "Theleme Partners LLP",
+      "style": "Long/short equity"
+    },
+    {
+      "id": "cik-0001517137",
+      "cik": "1517137",
+      "name": "Starboard Value LP",
+      "style": "Activist"
+    },
+    {
+      "id": "cik-0001535472",
+      "cik": "1535472",
+      "name": "Corvex Management LP",
+      "style": "Activist"
+    },
+    {
+      "id": "cik-0001537530",
+      "cik": "1537530",
+      "name": "SCGE MANAGEMENT, L.P.",
+      "style": "Multi-strategy"
+    },
+    {
+      "id": "cik-0001540358",
+      "cik": "1540358",
+      "name": "a16z Capital Management, L.L.C.",
+      "style": "Venture crossover"
+    },
+    {
+      "id": "cik-0001541617",
+      "cik": "1541617",
+      "name": "Altimeter Capital Management, LP",
+      "style": "Growth"
+    },
+    {
+      "id": "cik-0001549575",
+      "cik": "1549575",
+      "name": "Dalal Street, LLC",
+      "style": "Concentrated"
+    },
+    {
+      "id": "cik-0001559706",
+      "cik": "1559706",
+      "name": "Slate Path Capital LP",
+      "style": "Long/short equity"
+    },
+    {
+      "id": "cik-0001569049",
+      "cik": "1569049",
+      "name": "LIGHT STREET CAPITAL MANAGEMENT, LLC",
+      "style": "Growth"
+    },
+    {
+      "id": "cik-0001582090",
+      "cik": "1582090",
+      "name": "Sachem Head Capital Management LP",
+      "style": "Activist"
+    },
+    {
+      "id": "cik-0001602189",
+      "cik": "1602189",
+      "name": "Dragoneer Investment Group, LLC",
+      "style": "Growth"
+    },
+    {
+      "id": "cik-0001647251",
+      "cik": "1647251",
+      "name": "TCI Fund Management Ltd",
+      "style": "Concentrated"
+    },
+    {
+      "id": "cik-0001665012",
+      "cik": "1665012",
+      "name": "NAYA CAPITAL MANAGEMENT UK LTD",
+      "style": "Long/short equity"
+    },
+    {
+      "id": "cik-0001697233",
+      "cik": "1697233",
+      "name": "GQG Partners LLC",
+      "style": "Quality"
+    },
+    {
+      "id": "cik-0001747057",
+      "cik": "1747057",
+      "name": "D1 Capital Partners L.P.",
+      "style": "Long/short equity"
+    },
+    {
+      "id": "cik-0001762304",
+      "cik": "1762304",
+      "name": "HHLR ADVISORS, LTD.",
+      "style": "Growth"
+    },
+    {
+      "id": "cik-0001765681",
+      "cik": "1765681",
+      "name": "Thrive Capital Management, LLC",
+      "style": "Venture crossover"
+    },
+    {
+      "id": "cik-0001777813",
+      "cik": "1777813",
+      "name": "Atreides Management, LP",
+      "style": "Growth"
+    },
+    {
+      "id": "cik-0001791786",
+      "cik": "1791786",
+      "name": "Elliott Investment Management L.P.",
+      "style": "Activist"
+    },
+    {
+      "id": "cik-0001798849",
+      "cik": "1798849",
+      "name": "Durable Capital Partners LP",
+      "style": "Quality growth"
+    },
+    {
+      "id": "cik-0001840735",
+      "cik": "1840735",
+      "name": "GREENOAKS LLC",
+      "style": "Growth"
+    },
+    {
+      "id": "cik-0001998597",
+      "cik": "1998597",
+      "name": "JANA Partners Management, LP",
+      "style": "Activist"
+    }
+  ]
+}
