@@ -45,6 +45,11 @@ export async function registerRoutes(httpServer:Server,app:Express):Promise<Serv
    const active=ws?.investors.filter(i=>i.category==="13F"&&!i.removed&&!i.paused).map(i=>i.id);
    res.json(buildHome(period,scope,active));
  });
+ app.get("/api/auth/me",(_req,res)=>{
+   res.json({accounts:false,billing:false,user:null});
+ });
+ app.use("/api/auth",(_req,res)=>{res.status(501).json({error:"Accounts are not set up on this deployment."});});
+ app.use("/api/billing",(_req,res)=>{res.status(501).json({error:"Accounts are not set up on this deployment."});});
  app.get("/api/registry",(_req,res)=>{
    res.type("application/json").send(fs.readFileSync(path.join("data","registry","top50.json")));
  });

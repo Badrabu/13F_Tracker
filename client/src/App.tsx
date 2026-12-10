@@ -113,6 +113,7 @@ const DossierView = lazy(() => import("./components/Pages").then((m) => ({ defau
 const NameCheckView = lazy(() => import("./components/Pages").then((m) => ({ default: m.NameCheckView })));
 const RotationView = lazy(() => import("./components/RotationView").then((m) => ({ default: m.RotationView })));
 const IndexView = lazy(() => import("./components/IndexView").then((m) => ({ default: m.IndexView })));
+const AccountPage = lazy(() => import("./components/AccountPage").then((m) => ({ default: m.AccountPage })));
 import { HotTape } from "./components/HotTape";
 import { MovesTable, movesCsv } from "./components/MovesTable";
 import { CompareView } from "./components/CompareView";
@@ -121,6 +122,7 @@ import { DossiersIndex } from "./components/DossiersIndex";
 import { EvidenceSurface, useDesktopEvidence } from "./components/EvidenceSurface";
 import { MobileNav, useMobileNavigation } from "./components/MobileNav";
 import { ThemeToggle } from "./components/ThemeToggle";
+import { AccountButton } from "./lib/account";
 import { hotTape } from "@shared/tape";
 import { quarterLabel as quarter, quarterArrow, pairLabel } from "@shared/charts";
 const ConvictionPanel = lazy(() => import("./components/viz/ConvictionStrips").then((m) => ({ default: m.ConvictionPanel })));
@@ -434,7 +436,9 @@ function Dashboard() {
       : view === "Compare"
         ? { compareA: compareA || current.compareA, compareB: compareB || current.compareB }
         : undefined;
-    const hash = routeHash(view, investorFilter, period, scope, target, congressPage, extra);
+    let hash = routeHash(view, investorFilter, period, scope, target, congressPage, extra);
+    // The sign-in link and the Stripe return URL carry a query the route table does not own.
+    if ((view === "Sign in" || view === "Account") && window.location.hash.startsWith(hash)) hash = window.location.hash;
     // Opening another Dossier or Name Check is a new page too, so it gets its own history entry.
     const page = congressPage ? "Congress" : PAGE_SLUGS[view] ? `${view}|${target}` : view;
     if (window.location.hash !== hash) {
@@ -796,6 +800,7 @@ function Dashboard() {
           <div className="top-meta">
             <StatusPill period={data.period} filed={data.coverage.flatMap((c) => c.filings.map((f) => f.filed)).sort().at(-1)} checkedAt={data.observedAt} check={data.filingCheck} fundCount={(onFloor ? floor : investors).filter((i) => i.category === "13F" && !i.paused && !i.muted && (onFloor || data.coverage.some((c) => c.investorId === i.id && c.filings.length))).length} />
             <DetailToggle />
+            <AccountButton />
             <ThemeToggle />
           </div>
         </header>
@@ -818,6 +823,8 @@ function Dashboard() {
                     ? "DOSSIER · 13F FILER"
                     : view === "Name Check"
                     ? `NAME CHECK · CUSIP ${target}`
+                    : view === "Account" || view === "Sign in"
+                    ? "YOUR ACCOUNT"
                     : view === "Index"
                     ? "SMART-MONEY INDEX · STORED 13F SHARE BOOKS"
                     : "YOUR RESEARCH DESK"}
@@ -847,6 +854,8 @@ function Dashboard() {
                         ? "Stocks"
                       : view === "Sources"
                         ? "About the data"
+                        : view === "Account" || view === "Sign in"
+                        ? "Your account"
                         : view === "Index"
                         ? "Smart-money index"
                         : "Preferences"}
@@ -873,6 +882,8 @@ function Dashboard() {
                       : view === "Stocks" ? "Stocks the funds in this view bought or sold, largest estimated flow first."
                       : view === "Sources"
                         ? "What data is included, when it was filed, and what is missing."
+                        : view === "Account" || view === "Sign in"
+                        ? "Sign in with an email link, manage your plan, or delete your account."
                         : view === "Index"
                         ? "A blend of the stored share books. Your own list stays in this browser."
                         : "Set how big a move must be before it shows up."}
@@ -926,6 +937,7 @@ function Dashboard() {
           </div>
           {view === "Stocks" && !deskEmpty && <StocksIndex period={period} scope={scope} onOpen={openName} />}
           {view === "Index" && <IndexView period={period} onPeriod={setPeriod} onOpen={openName} />}
+          {(view === "Account" || view === "Sign in") && <Suspense fallback={null}><AccountPage view={view} /></Suspense>}
           {view === "Home" && <HomeView period={period} scope={scope} onScope={(sc) => {
             setScope(sc);
             if (sc === "desk" && investorFilter !== "all" && !investors.some((i) => i.id === investorFilter)) setInvestorFilter("all");

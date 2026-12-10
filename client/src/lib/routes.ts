@@ -13,6 +13,8 @@ export const VIEW_SLUGS: Record<string, string> = {
   Preferences: "preferences",
   Congress: "congress",
   Index: "index",
+  "Account": "account",
+  "Sign in": "signin",
 };
 export const SCOPE_VIEWS = ["Home", "Changes", "Cross-investor", "Rotation", "Options", "Name Check", "Dossiers", "Dossier", "Compare", "Stocks"];
 export const PAGE_SLUGS: Record<string, string> = { Dossier: "funds", "Name Check": "names" };
@@ -103,6 +105,8 @@ export function parseRoute(hash: string): Route {
   else if (head === "sources") route.view = "Sources";
   else if (head === "preferences") route.view = "Preferences";
   else if (head === "index") route.view = "Index";
+  else if (head === "account") route.view = "Account";
+  else if (head === "signin") route.view = "Sign in";
   else if (head === "filers" && parts[1]) {
     if (CONGRESS_IDS.has(parts[1])) {
       route.view = "Congress";
